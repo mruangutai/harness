@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2688-auto-rename-session",
   "branch": "feat/FEAT-2688-auto-rename-session",
   "pr": null,
-  "review_sha": "453f31d6b1e3681ba63cb903731fcb0f84dfac66",
+  "review_sha": "b8a91e85597fa82f78601a31d949e68de0ab23c8",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
