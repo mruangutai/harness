@@ -26,8 +26,16 @@
       "id": "2026-11-28-02-validate-validator",
       "squad": "validator",
       "agent": "harness-validator-lead",
-      "verdict": "PENDING",
-      "started_at": "2026-11-28T14:45:44+00:00"
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T14:45:44+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-02-validate-validator/digest.md",
+        "sha256": "53fde797115c3fef17ceb1de90722e1f99a25a0ebc23c87c1849ad3803255a58"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T14:58:29+00:00"
     }
   ],
   "judgements": [
