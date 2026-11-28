@@ -42,7 +42,7 @@ tasks:
     execution_mode: main-session-direct
     execution_reason: DEC-174 makes the omp hook adapter and its test main-session-direct; built in the FEAT-2688 worktree.
     depends_on: []
-    status: review
+    status: done
     files:
       - .omp/extensions/harness-hooks.ts
       - tests/unit/omp-hooks.test.ts
