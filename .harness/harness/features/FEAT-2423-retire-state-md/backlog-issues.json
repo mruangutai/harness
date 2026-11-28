@@ -1,0 +1,22 @@
+{
+  "chore:Budget-routing test should exclude Done-when and load-failure diagnostics beside the handoff cap (FEAT-2423 F1)": {
+    "number": 2739,
+    "typed": true
+  },
+  "chore:Clean-tracked sweep witness should bind the feature.json budget text, not any diagnostic (FEAT-2423 F2)": {
+    "number": 2740,
+    "typed": true
+  },
+  "chore:DEC-120 should say in-flight features are listed from plan.yaml station, not feature.json (FEAT-2423 A-1)": {
+    "number": 2741,
+    "typed": true
+  },
+  "chore:succession.md disk-only path should point to the latest accepted digest, not cited digests (FEAT-2423 A-2)": {
+    "number": 2742,
+    "typed": true
+  },
+  "bug:bash-write-guard reads a > inside a quoted heredoc body as a redirect target": {
+    "number": 2743,
+    "typed": true
+  }
+}
