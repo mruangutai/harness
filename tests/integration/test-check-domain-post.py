@@ -905,38 +905,51 @@ def _routing_lines(stderr):
     return [l.strip() for l in stderr.splitlines() if l.strip().startswith("Routing:")]
 
 
+def _denied_with(result, present=(), absent=()):
+    """Exit 2, every `present` needle in stderr, no `absent` needle in it."""
+    err = result.stderr
+    return (result.returncode == 2 and all(n in err for n in present)
+            and not any(n in err for n in absent))
+
+
+def _budget_denials(root):
+    """The three surviving budget denials, fired once each: feature.json, handoff, CLAUDE.md."""
+    notes, target = _handoff_done_when_fixture(root)
+    _write_manifest(root, _ORCHESTRATOR_MANIFEST)
+    feature_dir = os.path.dirname(notes)
+    rf = fire(root, os.path.relpath(os.path.join(feature_dir, "feature.json"), root),
+              _legal_feature_json(301), agent="harness-orchestrator")
+    _write_handoff_plan(feature_dir, "T-03")
+    handoff = _handoff_text("Scope: build complete\nAuthority: plan-task:T-03.verify",
+                            trust_lines=60)
+    assert len(handoff.splitlines()) == 70
+    rh = fire_write_payload(root, target, handoff)
+    rc = fire_write_payload(root, os.path.join(root, "CLAUDE.md"),
+                            "\n".join(f"line {i}" for i in range(81)))
+    return rf, rh, rc
+
+
 def run_budget_denials_route_to_live_records():
     """FEAT-2423 SC-06: the surviving budget rules still deny, each with its own diagnostic,
     and every routing line they print names the live records (station in plan.yaml, findings
     and open questions in the run digest)."""
     checks = Checks()
     with tempfile.TemporaryDirectory() as root:
-        notes, target = _handoff_done_when_fixture(root)
-        _write_manifest(root, _ORCHESTRATOR_MANIFEST)
-        feature = os.path.join(os.path.dirname(notes), "feature.json")
-        rf = fire(root, os.path.relpath(feature, root), _legal_feature_json(301),
-                  agent="harness-orchestrator")
-        checks.check("(a) an over-budget feature.json is denied on its own budget diagnostic",
-                     rf.returncode == 2 and "It is data a script parses, not a journal." in rf.stderr
-                     and "schema" not in rf.stderr.lower(), rf.stderr.strip()[:300])
-        _write_handoff_plan(os.path.dirname(notes), "T-03")
-        valid = "Scope: build complete\nAuthority: plan-task:T-03.verify"
-        handoff = _handoff_text(valid, trust_lines=60)
-        rh = fire_write_payload(root, target, handoff)
-        checks.check("(b) a 70-line handoff is denied on its line cap alone",
-                     len(handoff.splitlines()) == 70 and rh.returncode == 2
-                     and "handoff note is 70 lines — cap is 60." in rh.stderr
-                     and "missing required section" not in rh.stderr
-                     and "Authority pointer" not in rh.stderr, rh.stderr.strip()[:300])
-        rc = fire_write_payload(root, os.path.join(root, "CLAUDE.md"),
-                                "\n".join(f"line {i}" for i in range(81)))
-        checks.check("(b) an 81-line CLAUDE.md is denied on its budget",
-                     rc.returncode == 2 and "CLAUDE.md is 81 lines — budget is 80 (DEC-181)." in rc.stderr,
-                     rc.stderr.strip()[:300])
-        routes = [_routing_lines(r.stderr) for r in (rf, rh, rc)]
-        checks.check("(c) every routing line names the live records, and (a) prints one",
-                     bool(routes[0]) and all(l == ROUTING for ls in routes for l in ls),
-                     f"{routes}")
+        rf, rh, rc = _budget_denials(root)
+    checks.check("(a) an over-budget feature.json is denied on its own budget diagnostic",
+                 _denied_with(rf, ("It is data a script parses, not a journal.",), ("schema",)),
+                 rf.stderr.strip()[:300])
+    checks.check("(b) a 70-line handoff is denied on its line cap alone",
+                 _denied_with(rh, ("handoff note is 70 lines — cap is 60.",),
+                              ("missing required section", "Authority pointer")),
+                 rh.stderr.strip()[:300])
+    checks.check("(b) an 81-line CLAUDE.md is denied on its budget",
+                 _denied_with(rc, ("CLAUDE.md is 81 lines — budget is 80 (DEC-181).",)),
+                 rc.stderr.strip()[:300])
+    routes = [_routing_lines(r.stderr) for r in (rf, rh, rc)]
+    checks.check("(c) every routing line names the live records, and (a) prints one",
+                 bool(routes[0]) and all(l == ROUTING for ls in routes for l in ls),
+                 f"{routes}")
     return len(checks.failed)
 
 
