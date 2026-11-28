@@ -1,0 +1,59 @@
+{
+  "batches": [
+    {
+      "after_sha256": "f9a290cf5a7337cc975f5cd97e95bd12849111a1b14d121b2dc00166723a24eb",
+      "before_sha256": "548ef4bd565df01847ce29bb2114dd9cf626e7b018e81b99a12bae9f255fc930",
+      "destination": ".harness/harness/expertise/harness-pm.md",
+      "id": "3c5dba06701f25efb16e678450b536850b5373f3424a50e466a7d2a6aa69d86c",
+      "ops": [
+        {
+          "entry": "WHEN proving a gate's behaviour across refs or running mutants DO work in git archives outside the tree (candidate overlaying only HEAD's bin and tests), node_modules symlinked, HARNESS_PROJECT_DIR set to each: bash-write-guard refuses in-tree mutation, and archives vary only the code.",
+          "op": "replace",
+          "section": "Outcomes",
+          "target": "O-02",
+          "why": "Validate c1: my in-tree mutation run was refused by bash-write-guard and produced no evidence; c2 ran 7 mutants in a /tmp git archive with node_modules symlinked and all ran. Widens the existing archive outcome to cover mutation."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN proving a harness bin gate behaves the same before and after a change DO run both sides from a git archive of the base, the candidate overlaying only HEAD's bin and tests, with HARNESS_PROJECT_DIR set to each archive: identical plans and corpus leave only the code varying.",
+          "section": "Outcomes",
+          "target": "O-02"
+        }
+      ],
+      "recorded_at_ns": 1795901541565830000,
+      "seq": 1,
+      "supersedes": []
+    },
+    {
+      "after_sha256": "1ade828dc73d26ed9b4648e3b933a2d82123373988c623f66adbba58a4ae85d8",
+      "before_sha256": "64e61754c4f9584b91d689c5c1ce7db5d525300c77d7c76fb9bd7c41ee3e2a0b",
+      "destination": ".harness/expertise/harness-pm.md",
+      "id": "bce565918d829534403fd26b4a3de270449900dc99d50ae73288427b9433ec97",
+      "ops": [
+        {
+          "entry": "WHEN intent prescribes a mechanism for a criterion DO, authoring and grading, test each recipe condition against the criterion's words and your research both ways (unstated conditions; verbs like runs that substring matching approximates) with an input satisfying one only. Grade the words, report recipe status separately; escalate each divergence.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-22",
+          "why": "Validate c2: I measured echoed create text renaming yet graded the 'neither trigger' criterion met under the plan's substring recipe; the reviewer's literal 'runs' reading failed it. P-22 fired only at authoring; the goal-check needs the same both-ways probe and separate statuses."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN intent prescribes a mechanism for a criterion DO check each recipe condition against the criterion's clauses both ways (conditions it never states; verbs like runs that the recipe only approximates, such as substring matching) and against your own research findings: each mismatch becomes a blocking escalation.",
+          "section": "Patterns",
+          "target": "P-22"
+        }
+      ],
+      "recorded_at_ns": 1795901541586476000,
+      "seq": 2,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2688-auto-rename-session",
+  "parent_id": "DistillValidator",
+  "persona": "harness-pm",
+  "runtime_id": "DistillValidator.PhysicalRhinoceros",
+  "schema": 1
+}

@@ -71,8 +71,16 @@
       "id": "distill-validator",
       "squad": "validator",
       "agent": "harness-validator-lead",
-      "verdict": "PENDING",
-      "started_at": "2026-11-28T21:29:14+00:00"
+      "verdict": "PASS",
+      "started_at": "2026-11-28T21:29:14+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-validator/digest.md",
+        "sha256": "0fc5baba98d85174ac9210001f79b3938cfedb550ff25215aa990f6e3b3d912f"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T21:35:50+00:00"
     }
   ],
   "judgements": [
