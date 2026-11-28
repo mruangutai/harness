@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2682-backlog-exposure",
   "branch": "feat/FEAT-2682-backlog-exposure",
   "pr": null,
-  "review_sha": "none",
+  "review_sha": "ec9e975dccff5fcfb98c06cd4a6c479c5bfc25bc",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -20,6 +20,13 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T14:00:38+00:00"
+    },
+    {
+      "id": "2026-11-28-02-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PENDING",
+      "started_at": "2026-11-28T18:17:26+00:00"
     }
   ],
   "judgements": [
