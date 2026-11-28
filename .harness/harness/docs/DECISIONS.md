@@ -2477,7 +2477,8 @@ same trap DEC-119 recorded. The `SubagentStop` hook that makes it mandatory is t
 ## DEC-123 — The lead verdict roll-up is computed, not trusted
 
 SPEC 10.4 states the rule: the team verdict is the worst member verdict,
-`BLOCKED > ESCALATE > FAIL > PASS`. `ESCALATE` outranks `FAIL` deliberately — a decision only the
+`BLOCKED > ESCALATE > FAIL > PASS`. Since BUG-2582 the rule has one exception, the plan-team reader
+carve-out stated below. `ESCALATE` outranks `FAIL` deliberately — a decision only the
 user can make must not be masked by a failure the team could have fixed.
 
 That was prose, with a validator sitting next to it that could check it and did not. Verified live
@@ -2487,8 +2488,23 @@ and the most consequential digest error
 available — **the orchestrator routes on `VERDICT` and never opens member entries** (SPEC 8), so a
 masked `FAIL` ships.
 
-`validate-digest.py` now computes the roll-up and rejects a return that reports better than its
-worst member. Reporting **worse** stays legal: a lead may know something its members could not see.
+`validate-digest.py` computes the roll-up and rejects a return that reports better than its worst
+member, with one exception, the plan-team reader carve-out (BUG-2582). In a
+`harness-product-lead` digest with `team: plan`, for a feature whose `feature.json` records
+`mission: plan`, under a live dispatch whose mission is `plan` (offline, `feature.json` decides
+alone), and carrying exactly one member entry per reader step (a skipped one counts) with the
+persona `teams/plan.yaml` declares for that step, a reader member (`scope`, `should-not-exist` or
+`design`) at `verdict: FAIL` ranks as `PASS` when every finding the team digest attributes to it
+matches exactly one row of that feature's `plan.yaml` `panel.findings` by recomputed PF id,
+carrying the same reader string; every on-disk row attributed to it is `disposition: resolved`
+or, under the practicality rule (DEC-260), open with both the row and the team digest's current
+finding with its id discounted at a non-gating severity; and the team's `must_fix` is empty. An
+open row that is not so discounted, a discounted row whose current finding is omitted or not
+discounted, a non-empty team `must_fix`, an absent, mismatched, unattributable or ambiguous
+finding, a malformed panel row, a missing, duplicated or mislabelled reader step, a non-plan
+dispatch, an unloadable plan, `ESCALATE` or `BLOCKED`, and every other team or mission keep
+worst-wins.
+Reporting **worse** stays legal: a lead may know something its members could not see.
 Every member that ran therefore needs its own `verdict:`. Only the optional external
 `fable-advisor` may instead record `status: skipped`, its persona, and the host reason; a skip
 makes no claim about unperformed work and is excluded from worst-wins. At least one member must
@@ -2520,6 +2536,10 @@ Both templates are now verified rather than read: extracted from the source file
 filled, run through the validator. Flipping SPEC's own example to `PASS` gets it blocked.
 
 **Why the roll-up is the lead's one irreplaceable act (moved from `harness-team` under FEAT-60).** A stapled digest means the orchestrator paid the lead's spawn for nothing; a merge that leaves three copies of one root cause spends three fix cycles on one problem; and reporting weak work up with a note is zero-micro-management's failure from the other side. The digest-file hook is the backstop, not the rule.
+
+**Amended by BUG-2582 (2026-11-27):** the plan-team reader carve-out above. Plan readers return
+`FAIL` to carry findings that pm's `apply` resolves in the same run, so worst-wins had made a ready
+plan indistinguishable from a failed one. Refs: DEC-228, DEC-229.
 
 ---
 
@@ -6255,7 +6275,7 @@ feature; the branch is not to be merged or revived.
 **Why this is forced by the goal rather than preferred syntax.** A role whose frontmatter says `opus`
 or `sonnet` cannot run unchanged on OpenAI, and a hook present only in Claude settings is absent when
 OMP disables the Claude discovery provider. The pre-port probe at
-`.harness/notes/omp-port-baseline.md` measured exactly that split: all 16 roles and both required
+`d35aa81a:.harness/notes/omp-port-baseline.md` (pruned from the tree by FEAT-71) measured exactly that split: all 16 roles and both required
 three-level spawn chains were discoverable, while Expertise injection, domain denial, reviewer Bash
 denial, branch gating and digest rejection were all absent. Two providers agreeing after the port
 would not prove preservation, so that measured baseline is the third comparison point.
@@ -6748,7 +6768,9 @@ will not rate, and the lead TRANSCRIBES an absence rather than inventing a value
 
 **Shape versus content is the line the lead may not cross.** The lead owns SHAPE — schema
 conformance, finding identity, de-duplication, ranking, and roll-up. The lead never owns CONTENT —
-whether a defect exists at all, and how severe the reader judged it. A lead that supplies a severity
+whether a defect exists at all — and never raises the severity the reader judged; it may lower a
+finding to at most `med`, or drop it, only when the practicality rule (DEC-260) discounts it, with
+a one-line reason beside the finding. A lead that supplies a severity
 the reader did not emit has manufactured evidence and put its own judgement behind the reader's name,
 which is the one failure an unvalidated return makes easy and invisible.
 
@@ -7595,7 +7617,10 @@ deps, verify-versus-delete, and architecture per `harness-codebase-design`; ther
 eng-lead review at plan time), `should-not-exist` (`fable-advisor`, skipped and recorded when it does
 not resolve) and `design` (`harness-ui-reviewer`, self-scoping out on non-UI). `apply` fixes every
 `form` finding in place, applies `substance` findings, records the panel with `plan-merge.py
-record-panel` and runs `plan-merge.py check`; then pm's `goalcheck` grades one result per
+record-panel`, marks resolved with `plan-merge.py set-panel` each finding whose remedy it applied
+in that step (BUG-2582; `resolved_by` names the carrying task where one exists, and a
+`scope: mission` finding and any finding it did not remedy stay open), and runs `plan-merge.py
+check`; then pm's `goalcheck` grades one result per
 perspective. Every finding carries `kind: substance | form | proportionality`; `form` never re-gates.
 A `proportionality` finding also carries `scope: task | mission`, and the validator and
 `record-panel` refuse one without it. `scope: task` — one task over-builds — is pm's at `apply`,
@@ -8404,7 +8429,11 @@ index and DEC and retain the existing nonzero check result and unrelated anchor/
 **Creation, not signature, determines the era.** New-plan creation stamps `drafted_at` once from
 the writer's UTC clock. Callers cannot supply it on creation or insert, rewrite, backdate,
 forward-date or null it later through set-key or apply/merge; an unchanged existing stamp may be
-preserved. Ordinary edits neither stamp an undated legacy plan nor change an existing stamp.
+preserved. Apart from one case, ordinary edits never stamp an undated legacy plan and never change
+an existing stamp. The case (BUG-2582): when `apply` or `add-tasks` converts a station-only record
+(`station_only: true`, empty `tasks:`, a non-finished station) into a task-bearing plan, that
+conversion is plan creation — the writer drops `station_only`, seeds `approval: {status: pending}`
+when absent and stamps `drafted_at` from its own clock when absent.
 This decision adds the per-project `decision_dispositions_era_start` key in `harness.json`: a
 timezone-qualified UTC activation instant. The drafting requirement applies when approval is
 pending, the station is nonterminal, and the writer stamp is at or after activation, including
@@ -8774,6 +8803,99 @@ The rule has three homes:
 **Record:** FEAT-2557 (#2557), plan decision D-01, signed by Mike Ruangutai on 2026-11-27.
 Executed main-session-direct under the operator's INV-32 ruling. Refs: DEC-149, DEC-158, DEC-202,
 DEC-205, DEC-235.
+
+## DEC-260 — The practicality rule: every reader finding states its exposure, and a contrived finding no worse than today never gates
+
+**Chose:** every reader finding carries `exposure`, recorded before it is rated. The digest
+finding schema (`schemas/digest/common.json` `$defs.finding`) requires it, and `plan.yaml` panel
+rows carry it.
+
+- **The record (D-01).** `exposure` is a mapping of `trigger` (`routine`, `plausible` or
+  `contrived`: how often its cause occurs in real use), `vs_today` (`regression` or `no_worse`:
+  the consequence compared with the status quo) and `control` (`harness`, `chance`, `user` or
+  `adversary`: who controls the trigger). The string `unrated` is legal only in a product-lead or
+  validator-lead digest, where it transcribes a non-harness reader that gave none, and it is never
+  discounted. The code, security and UI reviewers and the eng lead state their own.
+- **The discount (D-02).** A finding is discounted when it is `contrived`, `no_worse` and not
+  `adversary`-controlled. A discounted finding is at most `med`, DEC-31's non-gating band, so it
+  never gates. `validate-digest.py` refuses one rated above `med`, and refuses a `must_fix` entry
+  that names it by normalized summary or by a PF id prefix of at least eight hex characters. The
+  predicate and the non-gating set live once, in `bin/panel_findings.py`.
+- **The adversary exception.** An adversary-controlled trigger at a real trust boundary (external
+  input, credentials, a gate meant to refuse) is not discounted by likelihood, because the
+  attacker chooses the timing.
+- **Lead triage (D-03; amends DEC-206).** The validator lead and the product lead apply the rule
+  at collation, before routing. Each may lower a discounted finding to at most `med` or drop it,
+  with a one-line reason naming the reader's severity, and never raise one. A remedy that touches
+  signed text reaches the operator only if its finding survives the triage. In the plan team the
+  lead lowers rather than drops, so the panel row exists.
+- **Forward only (D-04).** What is validated enforces it: live yields and the run being closed. No
+  era marker exists, and INV-15 never re-validates a historical digest against the live schema.
+- **The panel row (D-05).** `exposure` is an optional key of a `plan.yaml` panel row, so legacy
+  rows stay legal. `plan-merge.py record-panel` requires it on every row it newly writes and
+  refuses a discounted finding above `med`.
+- **The verdict (D-06; amends DEC-123).** A discounted finding never decides a verdict.
+  `validate-digest.py` refuses a `severity_max` of high or critical that only discounted findings
+  support. It also refuses a code, security or UI review FAIL whose every finding is discounted,
+  with `must_fix` empty, a non-gating `severity_max` and no failed code grade. In DEC-123's
+  plan-team carve-out, an open row discounted at a non-gating severity does not deny relief,
+  provided the team digest carries a current finding with that id, discounted at a non-gating
+  severity too, and the team's `must_fix` is empty; a stale discounted row never stands in for a
+  re-rated or omitted finding.
+- **Tests.** Tests target the code's plausible inputs. Adversarial and malformed-input tests
+  belong only where input crosses a trust boundary (`harness-tdd-enforcement` and the QA
+  guidance).
+
+**Over:**
+- reading a missing exposure as unrated-and-gating for every persona, which lets a reviewer skip
+  the three questions at no cost;
+- free-text trigger prose, which nothing mechanical can read;
+- a structured `must_fix` of finding references, which changes every persona's `must_fix` and the
+  validator lead's non-finding entries;
+- a `low` ceiling, which makes an honest unlikely-but-real `med` unreportable at its true size;
+- leaving the product lead unamended, which gives `record-panel`'s refusal of a discounted gating
+  fable-advisor finding no lawful remedy;
+- an era key or a digest `schema_version` bump, which defends a re-grade no reader performs;
+- `exposure` required in the panel row shape, which reddens every live plan with a panel;
+- letting a lead outrank a member verdict after its own triage, which DEC-123 refuses.
+
+**Because:** #2622 measured the cost of rating by mechanism alone. BUG-2565's fix rounds 2–4 took
+about 60 of 113 rework minutes chasing exotic YAML fed to a generator that only ever reads the
+agent files Harness writes itself. BUG-2566 E-01 was rated high by one reader and med by another,
+though its outcome was the pre-feature behaviour, never a bypass, and the operator judged it not
+worth documenting.
+
+**Tradeoff accepted:** a reader can misstate exposure, and only the lead's triage and the
+operator's reading catch it. Eval is excluded, so the outcome (fewer contrived findings reaching
+the operator) is unmeasured.
+
+**Record:** FEAT-2622-practicality-rule (#2622), plan decisions D-01 to D-06, signed by the
+operator on 2026-11-28. Executed main-session-direct (DEC-174). Amends DEC-206 and DEC-123. Refs:
+DEC-31, DEC-123, DEC-174, DEC-206, DEC-228, DEC-230, DEC-237.
+
+## DEC-261 — Verification output is scratch; only its summary is committed
+
+**Chose:** raw verification output is scratch: runner logs, measurement stores, divergence
+ledgers, generated receipts, receipt scripts and captured stdout/stderr. It is written outside the
+repository and deleted once the check that reads it has run; it is never committed. A feature
+commits one short summary per check: what ran, at which commit, the verdict, the counts and any
+operator rulings. PR CI is the independent proof that tests pass at merge. `runs/` records and QA
+manifests stay as DEC-238, DEC-255 and DEC-257 set them.
+
+**Over:**
+- committing it at the pin: nothing reuses it after its one verification;
+- CI artifacts: still storage for data nobody reads;
+- pasting logs into review notes: a review states the result, not the output.
+
+**Because:** this output is read by one verification and never again. FEAT-2581's raw proof was
+2.8 MB of a 3.4 MB feature directory; FEAT-2488 committed five QA notes of about 1 MB each. The
+repository and the disk grew with data that has no reader.
+
+**Tradeoff accepted:** a later reader cannot re-derive a verdict, only read its summary and CI's
+run. An operator ruling on a divergence is recorded in the summary, not beside the bytes it ruled
+on. What has already been committed stays in history.
+
+**Record:** operator ruling, 2026-11-28. Refs: DEC-238, DEC-252, DEC-255, DEC-257.
 
 ## DEC-262 — Ship writes the feature's final records on its branch before the merge; shipped is derived from the default branch
 
