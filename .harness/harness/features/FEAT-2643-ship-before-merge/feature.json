@@ -100,8 +100,16 @@
       "id": "2026-11-28-07-fix-c3-validator",
       "squad": "validator",
       "agent": "harness-validator-lead",
-      "verdict": "PENDING",
-      "started_at": "2026-11-28T17:13:00+00:00"
+      "verdict": "FAIL",
+      "started_at": "2026-11-28T17:13:00+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-07-fix-c3-validator/digest.md",
+        "sha256": "4d8724ba6d593b2dad6130e1edb788ede47c0aa677d9889ad5b9b0bc716e0d0c"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T17:34:22+00:00"
     }
   ],
   "judgements": [
@@ -188,6 +196,13 @@
       "kind": "regate",
       "decision": "validate cycle 4 (fix c3)",
       "reason": "fix c2 FAIL: SC-04 reader regression and D-06 form; main session fixed at bf54a8583fd98e894f6fecc88b99f9443f85e819; re-verify (round 3 of 3, operator extension)"
+    },
+    {
+      "at": "2026-11-28T17:34:25+00:00",
+      "by": "operator",
+      "kind": "amendment",
+      "decision": "GC-2: T-03 intake-abandon text records feature.json branch before the station-only plan.yaml",
+      "reason": "Accepted at plan run 03 (notes/answers-2026-11-28-plan-escalate.md); landed in SKILL.md and DEC-262 D-06 during fix c1/c3"
     }
   ],
   "mission": "plan",

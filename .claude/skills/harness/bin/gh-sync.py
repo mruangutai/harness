@@ -1880,8 +1880,8 @@ def _unsigned_preflight(run, plan):
     code = _discard_worktree(target, run.discard_uncommitted, dry_run=True)
     if code == 4:
         die("abandon refused: discarding would destroy the uncommitted or untracked work listed "
-            "above. No GitHub write was made. Commit or move what must be kept, or re-run with "
-            "--discard-uncommitted.")
+            "above. No GitHub write was made. Save what must be kept outside this worktree or on "
+            "another branch (abandon deletes this one), or re-run with --discard-uncommitted.")
     if code != 0:
         die("abandon refused: the discard target is not eligible, as the lines above name (not "
             "a linked worktree, not the checkout abandon runs in, a detached HEAD, the default "

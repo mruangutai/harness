@@ -92,37 +92,38 @@ panel:
     reader: code-reviewer
     kind: substance
     summary: SC-17 is orphaned.
-    disposition: open
+    disposition: resolved
+    resolved_by: T-03
   - id: PF-fcf4e92e18a65b30f79507324d8cf62d
     severity: med
     reader: code-reviewer
     kind: form
-    summary: T-03 omits DEC-200's live read-back clause and misclassifies the displaced
-      open-time choice.
-    disposition: open
+    summary: T-03 omits DEC-200's live read-back clause and misclassifies the displaced open-time choice.
+    disposition: resolved
+    resolved_by: T-03
   - id: PF-707500ee5fcfedb6b65285808b4b72aa
     severity: med
     reader: should-not-exist
     kind: substance
-    summary: D-02/SC-11 pre-merge record-pr should not be built; deleting ship's _record_pr
-      call satisfies every stated goal
-    disposition: open
+    summary: D-02/SC-11 pre-merge record-pr should not be built; deleting ship's _record_pr call satisfies every stated goal
+    disposition: resolved
+    resolved_by: T-02
   - id: PF-74e3b87340ee562811888cd09d34ce24
     severity: low
     reader: should-not-exist
     kind: proportionality
-    summary: T-01's SHIPPED_PREDICATE_BASE env toggle ships a permanently dead branch
-      in test-shipped.py
-    disposition: open
+    summary: T-01's SHIPPED_PREDICATE_BASE env toggle ships a permanently dead branch in test-shipped.py
+    disposition: resolved
     scope: task
+    resolved_by: T-01
   - id: PF-8b55dd4b0617b73ad310011ca18a3e10
     severity: low
     reader: should-not-exist
     kind: proportionality
-    summary: SC-08's live-repo no-migration assertion is a one-time proof frozen as
-      a permanent, ref-coupled integration test
-    disposition: open
+    summary: SC-08's live-repo no-migration assertion is a one-time proof frozen as a permanent, ref-coupled integration test
+    disposition: resolved
     scope: task
+    resolved_by: T-01
   - id: PF-2234024b533cd3f8ea0f979bc7244cb3
     severity: high
     reader: code-reviewer

@@ -1325,25 +1325,40 @@ def _note_fixture(tmp, feature):
     return fx, notes
 
 
+_LATER = "FEAT-999-later"
+
+
+def _land_later(fx):
+    """A second feature, finalized on its own branch and squash-landed, whose worktree the same
+    sweep must also remove: the witness that the sweep went on past the first record. Returns
+    its worktree path."""
+    _commit_branch_feature(fx["repo"], _LATER, "review", "opened", (), None)
+    dest = _add_wt(fx["repo"], _LATER, new_branch=f"feat/{_LATER}")
+    _ghsync(fx, ["finalize"], feat=os.path.join(dest, feature_rel("harness", _LATER)))
+    _squash_land({"repo": fx["repo"], "branch": f"feat/{_LATER}"})
+    return dest
+
+
 def case_sc04_directory_note_skipped():
     """A ship-review-*.md that is a directory is skipped, never aborts the sweep: the newest
-    regular note is posted and the worktree is still removed."""
+    regular note is posted, the worktree is still removed, and so is a later record's."""
     with tempfile.TemporaryDirectory() as tmp:
         fx, notes = _note_fixture(tmp, "FEAT-949-dir-note")
         os.makedirs(os.path.join(notes, "ship-review-2026-11-30.md"))
         with open(os.path.join(notes, "ship-review-2026-11-30.md", "x"), "w") as f:
             f.write("x\n")
         _commit_all(fx["dest"], "notes")
-        r, log = _sweep_posts(fx, tmp)
+        later = []
+        r, log = _sweep_posts(fx, tmp, before_sweep=lambda: later.append(_land_later(fx)))
         return [("SC-04: a ship-review directory is skipped; the regular note is posted and the "
-                 "sweep goes on to remove the worktree",
-                 "BODY<<ship review\n>>" in log and not os.path.isdir(fx["dest"]),
-                 f"log={log!r}\n{r.stdout + r.stderr}")]
+                 "sweep goes on to remove this worktree and a later record's",
+                 "BODY<<ship review\n>>" in log and not os.path.isdir(fx["dest"])
+                 and not os.path.isdir(later[0]), f"log={log!r}\n{r.stdout + r.stderr}")]
 
 
 def case_sc04_unreadable_note_keeps_worktree():
     """The newest note exists but cannot be read: the sweep never ships with no review or an
-    older one; it keeps the worktree and says why."""
+    older one; it keeps the worktree, says why, and still handles a later record."""
     with tempfile.TemporaryDirectory() as tmp:
         fx, notes = _note_fixture(tmp, "FEAT-950-unreadable-note")
         with open(os.path.join(notes, "ship-review-2026-11-29.md"), "w") as f:
@@ -1351,12 +1366,19 @@ def case_sc04_unreadable_note_keeps_worktree():
         _commit_all(fx["dest"], "notes")
         landed = os.path.join(fx["repo"], feature_rel("harness", "FEAT-950-unreadable-note",
                                                       "notes", "ship-review-2026-11-29.md"))
-        r, log = _sweep_posts(fx, tmp, before_sweep=lambda: os.chmod(landed, 0))
+        later = []
+
+        def before():
+            later.append(_land_later(fx))
+            os.chmod(landed, 0)
+
+        r, log = _sweep_posts(fx, tmp, before_sweep=before)
         out = r.stdout + r.stderr
-        return [("SC-04: an unreadable newest note keeps the worktree, ships nothing, and names "
-                 "the cause",
-                 "could not be read" in out and "ship " not in log and os.path.isdir(fx["dest"]),
-                 f"log={log!r}\n{out}")]
+        mine = [l for l in log.splitlines() if l.startswith("ship ") and "FEAT-950" in l]
+        return [("SC-04: an unreadable newest note keeps the worktree, ships nothing for it, "
+                 "names the cause, and the sweep still removes a later record's worktree",
+                 "could not be read" in out and not mine and os.path.isdir(fx["dest"])
+                 and not os.path.isdir(later[0]), f"log={log!r}\n{out}")]
 
 
 def case_sc04_parent_comment_body():
