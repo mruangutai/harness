@@ -705,7 +705,7 @@ def _ledger_fixture():
 
 
 def case_distill_ledger_commits_working_files_stay_local():
-    """FEAT-2641 (DEC-262): a distill commits feature.json and the Expertise file only; its
+    """FEAT-2641 (DEC-263): a distill commits feature.json and the Expertise file only; its
     receipts, run records and observation logs stay local, and the merge removes them."""
     fx, feature_rel, working, claimed, unclaimed = _ledger_fixture()
     refused_before_merge("FEAT-2641 merge-distill refuses while the feature.json change is uncommitted",

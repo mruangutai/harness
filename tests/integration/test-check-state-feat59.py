@@ -284,7 +284,7 @@ def case_inv39():
 def case_inv40():
     """SC-21: every autonomous judgement leaves a ledger entry; the checks are independent; a
     record predating the ledger is noted. The handoff-note succession clause retired with the
-    notes it read (DEC-262)."""
+    notes it read (DEC-263)."""
     results = []
 
     _, out = _check(_in_era(mission="patch"))

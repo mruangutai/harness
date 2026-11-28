@@ -972,7 +972,7 @@ def case_gitignored_does_not_mask_a_real_miss(fx):
 
 def case_remove_refuses_aborted_run_evidence(fx):
     """BUG-2399, FEAT-2641 GATE 2b — an ABORTED run (written, never closed) is an ignored working
-    file under the canonical repository ignore rules (DEC-262), so GATE 2 sees a clean tree and
+    file under the canonical repository ignore rules (DEC-263), so GATE 2 sees a clean tree and
     GATE 2b refuses (exit 4), naming the runs/ directory with its file count and the clean
     command, and keeps the tree and both records byte-identical."""
     info = create_ok(fx, "harness", "FEAT-75")
@@ -1010,7 +1010,7 @@ def case_remove_refuses_aborted_run_evidence(fx):
           os.path.isdir(dest) and survived, dest)
 
 
-# FEAT-2641 (DEC-262): the five working-file ignore rules the repository carries.
+# FEAT-2641 (DEC-263): the five working-file ignore rules the repository carries.
 WORKING_IGNORE = (".harness/*/features/*/notes/\n.harness/*/features/*/runs/\n"
                   ".harness/*/features/*/observations/\n.harness/*/features/*/scratch/\n"
                   ".harness/notes/\n")

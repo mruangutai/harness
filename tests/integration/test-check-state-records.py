@@ -5,7 +5,7 @@ Sliced out of tests/integration/test-check-state.py (issue #1527). A plan approv
 no complete panel result (INV-32, plus BUG-1071's era guard), a review_sha that is stale
 rather than absent (INV-33), INV-7's cycle arithmetic, plus BUG-1309's Build-entry mirror
 receipt (INV-37). The run-checkpoint and run-digest rows (INV-36, INV-46) retired with the run
-directories they read (DEC-262).
+directories they read (DEC-263).
 """
 from integration_support import ROOT, BIN
 import json  # noqa: E402

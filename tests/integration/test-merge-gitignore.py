@@ -131,7 +131,7 @@ def case_explicit_project_root_ignores_caller_cwd():
         require(caller_target.read_bytes() == caller_before, "caller cwd .gitignore changed")
 
 
-# --- DEC-262: notes/, runs/, observations/, scratch/ and .harness/notes/ are local working files ---
+# --- DEC-263: notes/, runs/, observations/, scratch/ and .harness/notes/ are local working files ---
 REPO_GITIGNORE = ROOT / ".gitignore"
 SCRATCH_RULE = ".harness/*/features/*/scratch/"
 WORKING_RULES = [
@@ -186,8 +186,8 @@ def require_record_tracked_and_working_files_excluded(repo, label):
     staged = z_paths(repo, "diff", "--cached", "--name-only")
     missing = sorted(set(RECORD_FILES) - staged)
     leaked = sorted(set(WORKING_FILES) & staged)
-    require(not missing, "DEC-262 %s: ordinary git add left the record untracked: %r" % (label, missing))
-    require(not leaked, "DEC-262 %s: working files or locks were staged: %r" % (label, leaked))
+    require(not missing, "DEC-263 %s: ordinary git add left the record untracked: %r" % (label, missing))
+    require(not leaked, "DEC-263 %s: working files or locks were staged: %r" % (label, leaked))
 
 
 def case_repository_rules_exclude_working_files():
@@ -204,9 +204,9 @@ def case_fresh_install_excludes_working_files():
         require(result.returncode == 0, result.stderr)
         content = (repo / ".gitignore").read_text(encoding="utf-8").splitlines()
         require(all(rule in content for rule in WORKING_RULES + [LOCK_RULE]),
-                "DEC-262 fresh install lacks a working-file or lock rule: %r" % content)
-        require(not any(rule in content for rule in OBSOLETE), "DEC-262 fresh install ships an obsolete run rule")
-        require(not any(line.startswith("!") for line in content), "DEC-262 fresh install ships a negation")
+                "DEC-263 fresh install lacks a working-file or lock rule: %r" % content)
+        require(not any(rule in content for rule in OBSOLETE), "DEC-263 fresh install ships an obsolete run rule")
+        require(not any(line.startswith("!") for line in content), "DEC-263 fresh install ships a negation")
         require_record_tracked_and_working_files_excluded(repo, "fresh snippet install")
 
 
@@ -228,11 +228,11 @@ def case_check_reports_obsolete_and_missing_and_is_read_only():
             obsolete = {line[len("  x "):] for line in result.stderr.splitlines() if line.startswith("  x ")}
             missing = {line[len("  - "):] for line in result.stderr.splitlines() if line.startswith("  - ")}
             present = {rule for rule in OBSOLETE if rule in text.splitlines()}
-            require(result.returncode == 1, "DEC-262 %s: --check accepted an obsolete run rule" % label)
-            require(obsolete == present, "DEC-262 %s: obsolete bullets %r, want %r" % (label, obsolete, present))
+            require(result.returncode == 1, "DEC-263 %s: --check accepted an obsolete run rule" % label)
+            require(obsolete == present, "DEC-263 %s: obsolete bullets %r, want %r" % (label, obsolete, present))
             require(set(WORKING_RULES) <= missing,
-                    "DEC-262 %s: --check did not name every working-file rule missing: %r" % (label, missing))
-            require(target.read_bytes() == original, "DEC-262 %s: --check modified .gitignore" % label)
+                    "DEC-263 %s: --check did not name every working-file rule missing: %r" % (label, missing))
+            require(target.read_bytes() == original, "DEC-263 %s: --check modified .gitignore" % label)
 
 
 def case_check_names_all_three_obsolete_and_five_missing():
@@ -243,10 +243,10 @@ def case_check_names_all_three_obsolete_and_five_missing():
         result = run(project, check=True)
         obsolete = [line[len("  x "):] for line in result.stderr.splitlines() if line.startswith("  x ")]
         missing = [line[len("  - "):] for line in result.stderr.splitlines() if line.startswith("  - ")]
-        require(result.returncode == 1, "DEC-262: --check exited %d, want 1" % result.returncode)
-        require(obsolete == OBSOLETE, "DEC-262: obsolete bullets %r, want %r" % (obsolete, OBSOLETE))
-        require(missing == WORKING_RULES, "DEC-262: missing bullets %r, want %r" % (missing, WORKING_RULES))
-        require(target.read_bytes() == original, "DEC-262: --check modified .gitignore")
+        require(result.returncode == 1, "DEC-263: --check exited %d, want 1" % result.returncode)
+        require(obsolete == OBSOLETE, "DEC-263: obsolete bullets %r, want %r" % (obsolete, OBSOLETE))
+        require(missing == WORKING_RULES, "DEC-263: missing bullets %r, want %r" % (missing, WORKING_RULES))
+        require(target.read_bytes() == original, "DEC-263: --check modified .gitignore")
 
 
 def case_merge_replaces_obsolete_rules():
@@ -257,17 +257,17 @@ def case_merge_replaces_obsolete_rules():
             after_first = target.read_bytes()
             require(first.returncode == 0, first.stderr)
             lines = after_first.decode("utf-8").splitlines()
-            require(not any(rule in lines for rule in OBSOLETE), "DEC-262 %s: obsolete run rule survived merge" % label)
+            require(not any(rule in lines for rule in OBSOLETE), "DEC-263 %s: obsolete run rule survived merge" % label)
             require(all(lines.count(rule) == 1 for rule in WORKING_RULES),
-                    "DEC-262 %s: working-file rules not installed once each" % label)
-            require(not any(line.startswith("!") for line in lines), "DEC-262 %s: merge wrote a negation" % label)
+                    "DEC-263 %s: working-file rules not installed once each" % label)
+            require(not any(line.startswith("!") for line in lines), "DEC-263 %s: merge wrote a negation" % label)
             kept = [line for line in lines if line in ("custom-first", "# my run notes", "custom-last")]
             require(kept == ["custom-first", "# my run notes", "custom-last"],
-                    "DEC-262 %s: unrelated project lines lost or reordered: %r" % (label, kept))
+                    "DEC-263 %s: unrelated project lines lost or reordered: %r" % (label, kept))
             second = run(project)
             require(second.returncode == 0 and target.read_bytes() == after_first,
-                    "DEC-262 %s: second merge was not byte-identical" % label)
-            require(run(project, check=True).returncode == 0, "DEC-262 %s: --check red after migration" % label)
+                    "DEC-263 %s: second merge was not byte-identical" % label)
+            require(run(project, check=True).returncode == 0, "DEC-263 %s: --check red after migration" % label)
 
 
 def case_bug2399_merge_corrects_shipped_rationale_only():
@@ -301,10 +301,10 @@ def case_previous_header_rationale_removed():
         lines = content.splitlines()
         require(result.returncode == 0, result.stderr)
         stale = [line for line in PREVIOUS_HEADER.splitlines()[1:] if line in lines]
-        require(not stale, "DEC-262: previous HEADER rationale survived merge: %r" % stale)
-        require(content.startswith(project_lines), "DEC-262: project prose was rewritten:\n%s" % content)
-        require("my-project-rule" in lines and LOCK_RULE in lines, "DEC-262: project line inside block lost:\n%s" % content)
-        require(all(lines.count(rule) == 1 for rule in WORKING_RULES), "DEC-262: working-file rules not added once")
+        require(not stale, "DEC-263: previous HEADER rationale survived merge: %r" % stale)
+        require(content.startswith(project_lines), "DEC-263: project prose was rewritten:\n%s" % content)
+        require("my-project-rule" in lines and LOCK_RULE in lines, "DEC-263: project line inside block lost:\n%s" % content)
+        require(all(lines.count(rule) == 1 for rule in WORKING_RULES), "DEC-263: working-file rules not added once")
 
 
 def case_bug2399_line_endings_preserved():
@@ -322,7 +322,7 @@ def case_bug2399_line_endings_preserved():
         require(merged.startswith(b"no-newline-first\nno-newline-last\n"),
                 "BUG-2399: unterminated last line not preserved before appended rules: %r" % merged[:80])
         require(all(rule.encode() + b"\n" in merged for rule in WORKING_RULES),
-                "DEC-262: working-file rules missing after unterminated input")
+                "DEC-263: working-file rules missing after unterminated input")
 
 
 def case_scratch_rule_checked_then_added():

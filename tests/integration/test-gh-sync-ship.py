@@ -450,11 +450,11 @@ def main():
               rS.returncode == 0 and "gh-sync: SKIP" in (rS.stdout + rS.stderr),
               f"exit {rS.returncode}; out={(rS.stdout + rS.stderr)[-400:]!r}")
 
-    # ---- BUG-1129 / DEC-262: SHIP READS THE VALIDATE PASS FROM feature.json ------------------
+    # ---- BUG-1129 / DEC-263: SHIP READS THE VALIDATE PASS FROM feature.json ------------------
     # The post-merge sweep fires on `git pull` the moment a PR merges, which can be while the
     # validate is still in flight. The cards it lands at Done and the milestone it closes are
     # irreversible, so the refusal sits in ship itself, before the first write. Ship runs in the
-    # main checkout or a plain clone where notes/ never exists (DEC-262), so the precondition is
+    # main checkout or a plain clone where notes/ never exists (DEC-263), so the precondition is
     # the validator run recorded PASS in feature.json - never a notes file.
     def _ship_validation_case(tmp, name, runs, all_direct=False, break_plan=False):
         install_gh(tmp, FAKE_GH_STATIONS)
@@ -485,7 +485,7 @@ def main():
                            [("fix-c1-validator", "validator", "pass")])):
         with tempfile.TemporaryDirectory() as tmpP:
             featP, rP, outP, _writesP, _ = _ship_validation_case(tmpP, "FEAT-59-validated", runsP)
-            check(f"DEC-262: {labelP} passes the precondition and ships",
+            check(f"DEC-263: {labelP} passes the precondition and ships",
                   rP.returncode == 0 and read_plan_station(featP) == "done"
                   and "validation incomplete" not in outP
                   and not os.path.exists(os.path.join(featP, "notes")),

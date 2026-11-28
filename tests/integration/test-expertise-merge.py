@@ -2045,7 +2045,7 @@ def case_replay_local_receipts(root):
 
 def case_replay_base_tracked_receipt(root):
     """SC-10 (validate c0 must_fix 9): no base-tree exclusion. A receipt the base already tracks
-    (a branch cut before DEC-262 untracked them) is read like any other local receipt; restoring
+    (a branch cut before DEC-263 untracked them) is read like any other local receipt; restoring
     the old base exclusion drops it and the replay no longer reproduces the checkout."""
     co = new_checkout(root, "sel-base", craft=BASE_DOC)
     base0 = head(co)

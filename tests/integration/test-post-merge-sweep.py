@@ -201,7 +201,7 @@ def _commit_feature(repo, feature_id, status, milestone=None, repo_segment="harn
     doc = {"feature_id": feature_id}
     if milestone is not None:
         doc["github"] = {"repo": "acme/repo-x", "milestone": milestone, "build_entry": "opened"}
-    # BUG-1129 / DEC-262: ship refuses a feature whose feature.json records no validator run at
+    # BUG-1129 / DEC-263: ship refuses a feature whose feature.json records no validator run at
     # PASS; these fixtures model VALIDATED features unless `validated=False`.
     if validated:
         doc["runs"] = [{"id": "validate-c0-validator", "squad": "validator", "verdict": "PASS"}]
@@ -586,7 +586,7 @@ def case_unvalidated_feature_is_not_shipped():
     running; the sweep shipped (cards to Done, parent closed) before the validate landed. ship
     now refuses before its first write (exit 1, no SKIP), and the sweep's existing gate keeps
     the worktree on a non-zero ship. The fixture is the ordinary terminal one whose landed
-    feature.json records no validator run at PASS (DEC-262: ship reads the ledger)."""
+    feature.json records no validator run at PASS (DEC-263: ship reads the ledger)."""
     results = []
     with tempfile.TemporaryDirectory() as tmp:
         repo, sweep, _, log, env = _fixture(tmp)
@@ -608,7 +608,7 @@ def case_unvalidated_feature_is_not_shipped():
 
 
 def case_working_files_keep_worktree():
-    """SC-09 (DEC-262 D-08): a terminal feature whose worktree holds an ignored notes/x.md is
+    """SC-09 (DEC-263 D-08): a terminal feature whose worktree holds an ignored notes/x.md is
     shipped, but feature-worktree.py remove refuses while the working file exists, so the
     worktree survives until distill or clean has run."""
     results = []

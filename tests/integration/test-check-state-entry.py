@@ -350,7 +350,7 @@ def case_o():
     checks.append(f"feature.json counting rule shared: {counts_journal}")
 
     # The checkpoint vocabulary and the handoff headings are no longer duplicated: the rows that
-    # read run checkpoints (INV-16) and handoff notes (INV-17) retired (DEC-262), so check-domain
+    # read run checkpoints (INV-16) and handoff notes (INV-17) retired (DEC-263), so check-domain
     # is their one reader.
     check("case (o): check-domain.py and check-state.py agree on every duplicated budget",
           ok_all, "\n".join(f"| {c}" for c in checks))

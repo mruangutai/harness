@@ -173,7 +173,7 @@ def main():
         open(os.path.join(runsA, "validate-c1-validator", "ui", "evidence", "shot.webp"), "wb").write(b"RIFF")
         noteA = _reason(featA, "kept\n", "abandon-note.md")
         r = run(["abandon", featA, "--reason-file", reasonA, "--yes"], tmpA)
-        check("abandon --yes removes the feature's runs/ evidence (#1996, DEC-262)",
+        check("abandon --yes removes the feature's runs/ evidence (#1996, DEC-263)",
               not os.path.exists(runsA) and f"gh-sync: removed {runsA}" in r.stdout, r.stdout + r.stderr)
         check("abandon removes only working files: the feature's other files stay",
               os.path.exists(noteA) and os.path.exists(os.path.join(featA, "feature.json")))
@@ -1273,7 +1273,7 @@ def main():
               and "gh-sync: FAILED" in r.stdout
               and not os.path.exists(os.path.join(featP, "plan.yaml")), r.stdout + r.stderr)
 
-    # --- DEC-262 D-05: abandon and reject clean the feature's local working files ---------------
+    # --- DEC-263 D-05: abandon and reject clean the feature's local working files ---------------
     def _wf_fixture(tmp, name, script=FAKE_GH_STATIONS):
         """A git-initialised owner carrying the harness marker, a feature with notes/, runs/ and
         observations/, a project note its project_notes lists and an unlisted one beside it."""
@@ -1303,7 +1303,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmpW1:
         featW1, reasonW1, notesW1 = _wf_fixture(tmpW1, "FEAT-2641-abandon-clean")
         r = run(["abandon", featW1, "--reason-file", reasonW1, "--yes"], tmpW1, _env(tmpW1))
-        check("DEC-262: abandon --yes removes notes/, runs/, observations/ and the listed project "
+        check("DEC-263: abandon --yes removes notes/, runs/, observations/ and the listed project "
               "note, and leaves the unlisted note",
               r.returncode == 0 and read_plan_station(featW1) == "abandoned"
               and _cleaned(featW1, notesW1)
@@ -1313,7 +1313,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmpW2:
         featW2, reasonW2, notesW2 = _wf_fixture(tmpW2, "FEAT-2641-abandon-dry")
         r = run(["abandon", featW2, "--reason-file", reasonW2], tmpW2, _env(tmpW2))
-        check("DEC-262: the abandon dry run lists every working file it would remove and removes "
+        check("DEC-263: the abandon dry run lists every working file it would remove and removes "
               "nothing",
               r.returncode == 0 and _all_kept(featW2, notesW2)
               and all(f"gh-sync: would remove {p}" in r.stdout for p in _targets(featW2, notesW2))
@@ -1327,7 +1327,7 @@ def main():
         stationW3 = next((i for i, l in enumerate(linesW3)
                           if l == "gh-sync: would record feature station rejected"), None)
         removesW3 = [i for i, l in enumerate(linesW3) if l.startswith("gh-sync: would remove ")]
-        check("DEC-262: the reject numeric preview lists one remove line per working file, after "
+        check("DEC-263: the reject numeric preview lists one remove line per working file, after "
               "the station line, and removes nothing",
               r.returncode == 0 and stationW3 is not None and len(removesW3) == 4
               and all(i > stationW3 for i in removesW3)
@@ -1338,7 +1338,7 @@ def main():
         featW4, reasonW4, notesW4 = _wf_fixture(tmpW4, "FEAT-2641-reject-numeric")
         r = run(["reject", featW4, "--superseded-by", "88", "--reason-file", reasonW4, "--yes"],
                 tmpW4, _env(tmpW4))
-        check("DEC-262: reject numeric --yes records rejected and its station write removes the "
+        check("DEC-263: reject numeric --yes records rejected and its station write removes the "
               "working files, relayed by gh-sync",
               r.returncode == 0 and read_plan_station(featW4) == "rejected"
               and _cleaned(featW4, notesW4)
@@ -1353,7 +1353,7 @@ def main():
         os.remove(os.path.join(featW5, "plan.yaml"))
         r = run(["reject", featW5, "--superseded-by", "88", "--reason-file", reasonW5, "--yes"],
                 tmpW5, _env(tmpW5))
-        check("DEC-262: reject numeric with a refused station write exits 1 and removes nothing",
+        check("DEC-263: reject numeric with a refused station write exits 1 and removes nothing",
               r.returncode == 1 and _all_kept(featW5, notesW5)
               and not os.path.exists(os.path.join(featW5, "plan.yaml")), r.stdout + r.stderr)
 
@@ -1362,7 +1362,7 @@ def main():
                                                 script=FAKE_GH_STATIONS_LABEL_FAILS)
         r = run(["reject", featW6, "--superseded-by", "88", "--reason-file", reasonW6, "--yes"],
                 tmpW6, _env(tmpW6))
-        check("DEC-262: a failed reject step exits 1, writes no station and removes nothing",
+        check("DEC-263: a failed reject step exits 1, writes no station and removes nothing",
               r.returncode == 1 and read_plan_station(featW6) != "rejected"
               and _all_kept(featW6, notesW6), r.stdout + r.stderr)
 
@@ -1373,7 +1373,7 @@ def main():
             featW7, reasonW7, notesW7 = _wf_fixture(tmpW7, "FEAT-2641-reject-none")
             r = run(["reject", featW7, "--superseded-by", "none", "--reason-file", reasonW7] + yesW,
                     tmpW7, _env(tmpW7))
-            check(f"DEC-262: reject none {labelW} exits 0, removes nothing, leaves the station "
+            check(f"DEC-263: reject none {labelW} exits 0, removes nothing, leaves the station "
                   "unrejected and ends by saying set-feature-station removes them, with no remove "
                   "line and no clean command",
                   r.returncode == 0 and _all_kept(featW7, notesW7)
@@ -1386,7 +1386,7 @@ def main():
                     [sys.executable, os.path.join(HERE, "plan-merge.py"), "set-feature-station",
                      "--file", os.path.join(featW7, "plan.yaml"), "--station", "rejected"],
                     capture_output=True, text=True)
-                check("DEC-262: a following plan-merge.py set-feature-station --station rejected "
+                check("DEC-263: a following plan-merge.py set-feature-station --station rejected "
                       "removes them",
                       pm.returncode == 0 and read_plan_station(featW7) == "rejected"
                       and _cleaned(featW7, notesW7), pm.stdout + pm.stderr)

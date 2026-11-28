@@ -282,7 +282,7 @@ You still run the matrix; `validate-digest.py` no longer runs it again. An uncon
 4. A refusal names every bad receipt and the exact command that repairs it. Run that command
    and return again; the validator never falls back to a run of its own.
 
-The receipts stay in the local run record (DEC-262); nobody commits them.
+The receipts stay in the local run record (DEC-263); nobody commits them.
 Only QA dispatched by a live `harness-validator-lead` with exactly one open registered run can
 PASS this way: QA always runs under the validate or fix team.
 

@@ -180,7 +180,7 @@ def _commit_done_feature(repo, feature_id):
     sweep did NOT take the build-entry retention branch.
     THE STATION GOES IN A COMMITTED plan.yaml (FEAT-41 T-07). worktree_terminal reads the LANDED
     plan at the default branch's ref, so it must be in the SAME commit.
-    BUG-1129 / DEC-262: ship refuses a feature whose feature.json records no validator run at
+    BUG-1129 / DEC-263: ship refuses a feature whose feature.json records no validator run at
     PASS; this fixture models a VALIDATED terminal feature, so the run lands in the same commit."""
     doc = {"feature_id": feature_id,
            "github": {"repo": GITHUB_REPO, "milestone": 9001, "build_entry": "opened"},

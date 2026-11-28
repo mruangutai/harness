@@ -521,7 +521,7 @@ def case_rejected_overruled_outside_a_live_amendment():
         check(f"rejected_overruled_{label}", any("overruled" in p for p in problems), problems)
 
 
-# FEAT-2641 T-04 — project_notes (DEC-262) and the distill judgement kind (D-11).
+# FEAT-2641 T-04 — project_notes (DEC-263) and the distill judgement kind (D-11).
 
 def case_accepted_project_notes():
     doc = full_doc()

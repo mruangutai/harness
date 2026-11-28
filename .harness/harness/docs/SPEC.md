@@ -149,7 +149,7 @@ and crash recovery share one code path.
 
 **Answers are written to a named file.** The main session writes user answers to
 `.harness/features/<FEAT>/notes/answers-<runid>.md`, never only into a run dir — the answers file is a
-local working file removed after the feature's terminal write (DEC-262), and
+local working file removed after the feature's terminal write (DEC-263), and
 durable artifacts may be written from these answers. A LATERAL lead→lead resolution is recorded in
 the consolidated DIGEST's `escalations` trace instead, never a second write to this file (DEC-78
 supersedes DEC-44's file-based lateral mechanism).
@@ -254,7 +254,7 @@ so reviewers auditing the PR diff see plan and state changes.
 `features/*/feature.json` is **committed** — it is the record of what shipped. A feature's
 `notes/`, `runs/` and `observations/`, and project notes under `.harness/notes/`, are local working
 files: git-ignored, never committed, removed by one routine after the feature's terminal write
-(DEC-262).
+(DEC-263).
 
 ---
 
@@ -1067,7 +1067,7 @@ Every `expertise_update` item requires `persona`, with no `state`; ordinary runs
 candidates keep `[]`. The member reports only its own accepted ops after successful application.
 The engine persists ordered exact batches, originals or absence, before/after hashes, stable batch
 identities and caller lineage in feature-local
-`notes/expertise-receipt-<sha256-runtime-id>.json`, a local working file never committed (DEC-262).
+`notes/expertise-receipt-<sha256-runtime-id>.json`, a local working file never committed (DEC-263).
 `verify-receipt` is read-only and checks the reconstructed final effect of active batches against
 the actual file, not whether a superseded intermediate replacement still survives. Leads verify
 these receipts and files, preserving exact mixed-persona ops; the orchestrator confirms, never applies.
@@ -1691,7 +1691,7 @@ production command, the commit rule and the trust boundary; in short:
   and the exact command that rewrites it; there is no fallback run. QA's grant covers
   `runs/*/qa/manifest-*.json` only.
 - **Local with the run.** The receipts stay in the local run record, a working file nobody commits
-  (DEC-262).
+  (DEC-263).
 - **Trust boundary.** This checks recorded execution against git; it does not catch a
   deliberately forged complete receipt. The PR CI suite of §9.2 is unchanged and is that
   backstop.
@@ -2386,7 +2386,7 @@ open_questions:
   `features/*/runs/*-<its-squad>/**`.
 
 **Retention:** a run's records under `features/*/runs/<id>/` are local working files, git-ignored
-and never committed (DEC-262). One routine removes them, with the feature's `notes/` and
+and never committed (DEC-263). One routine removes them, with the feature's `notes/` and
 `observations/`, after its terminal write: abandon, the rejected write, merge-distill, skip-distill
 or clean; ship removes nothing, so distill can still read them. `feature.json` is **committed**, so
 the durable record of what shipped (branch, PR, runs, verdicts) survives either way.
@@ -2501,7 +2501,7 @@ a UAT script for that feature:
 - **A failed UAT step is a `FAIL`, not a discussion.** It loops back through the orchestrator to the
   responsible squad with your `result:` text attached, and consumes a cycle from
   `max_total_cycles`.
-- The file is a local working file, never committed (DEC-262); the ship briefing carries what you
+- The file is a local working file, never committed (DEC-263); the ship briefing carries what you
   accepted and when.
 
 ---
@@ -2620,7 +2620,7 @@ before it can be built.** This is a hard precondition on `ship-feature`, not a s
 |---|---|
 | **Who decides it's needed** | `harness-visual-designer`, during the design pass of the `plan` mission. The design pass sits at the end of the product planning cycle, so the call lands *before* any build and *inside* what you approve |
 | **What "high fidelity" means** | Interactive and real enough to judge the experience — built on the team's design-system convention (§3.2), not a static image and not a wireframe. Throwaway mockups remain a separate, ungated exploration tool |
-| **Where it lives** | `.harness/notes/prototypes/<FEAT>/` — a local working file, never committed (DEC-262); the plan signature records what you approved |
+| **Where it lives** | `.harness/notes/prototypes/<FEAT>/` — a local working file, never committed (DEC-263); the plan signature records what you approved |
 | **How you review it** | Published as an Artifact where the project supports a single-file build, otherwise run locally with instructions in the team's report |
 | **Approval** | Bundled with PLAN approval — one signature covers plan and prototype |
 

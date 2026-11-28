@@ -51,7 +51,7 @@ __pycache__/
 
 # --- harness ---
 # A feature's notes/, runs/, observations/ and scratch/ (raw verification output) and
-# .harness/notes/ are local working files, never committed (DEC-262). Everything else
+# .harness/notes/ are local working files, never committed (DEC-263). Everything else
 # under .harness/ is committed on purpose - it is the record of what shipped.
 .harness/*/features/*/notes/
 .harness/*/features/*/runs/

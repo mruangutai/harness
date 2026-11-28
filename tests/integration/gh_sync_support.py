@@ -87,7 +87,7 @@ def label_create_fails(script, response="HTTP 403: Resource not accessible by in
 def write_validate_handoff(feat_dir, run_id="validate-c0-validator", squad="validator",
                            verdict="PASS"):
     """The validate handoff `gh-sync ship` demands before its first terminal write (BUG-1129),
-    recorded where ship reads it since DEC-262 D-07: a validator run at PASS in feature.json's
+    recorded where ship reads it since DEC-263 D-07: a validator run at PASS in feature.json's
     runs, never a notes/ file. Every fixture that models a VALIDATED feature calls this; the
     ship cases that model an unvalidated feature omit it or record a different run."""
     path = os.path.join(feat_dir, "feature.json")

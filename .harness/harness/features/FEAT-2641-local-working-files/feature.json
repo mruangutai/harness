@@ -254,6 +254,20 @@
       "kind": "continue",
       "decision": "check-plan-routes receipt from a clean clone at the tested commit",
       "reason": "OQ-ROUTES-C2/C3: linked worktrees read the owner team-config lacking T-12 grants; clone run at exact HEAD is the integration receipt; gate defect B-2"
+    },
+    {
+      "at": "2026-11-28T18:25:53.761643+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-07.verify",
+      "reason": "origin/main took DEC-262 (FEAT-2643, ship before merge, #2732) while FEAT-2641 awaited merge; FEAT-2641's own decision is renumbered to DEC-263, the next free number"
+    },
+    {
+      "at": "2026-11-28T18:25:56.158059+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-08.verify",
+      "reason": "origin/main took DEC-262 (FEAT-2643, ship before merge, #2732) while FEAT-2641 awaited merge; FEAT-2641's own decision is renumbered to DEC-263, the next free number"
     }
   ],
   "mission": "plan",
