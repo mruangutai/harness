@@ -1,0 +1,4 @@
+(fail) session rename (FEAT-2688) > SC-03: a non-create worktree subcommand or a refused create never renames [3.14ms]
+(fail) session rename (FEAT-2688) > SC-02: a signature renames even when a later wrapper step exits non-zero, and a quoted spaced path [0.23ms]
+ 9 pass
+ 2 fail

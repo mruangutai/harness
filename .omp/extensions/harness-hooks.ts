@@ -1324,14 +1324,19 @@ export function spendAdvisoryFor(
 
 // FEAT-2688: the label a main-session feature trigger gives the omp session and the Herdr tab,
 // or undefined when the command is no trigger. Host-only: nothing reads it back, nothing gates on it.
-function sessionRenameLabel(command: string, output: string): string | undefined {
-  const argument = (flag: string) => command.match(new RegExp(`${flag}(?:\\s+|=)["']?([^\\s"']+)`))?.[1] ?? "";
+// The exit gate applies to create only: a signature's RESUME line is its success signal, since a
+// later wrapper step (gh-sync) may exit non-zero after the signature landed.
+function sessionRenameLabel(command: string, output: string, exitedZero: boolean): string | undefined {
+  const argument = (flag: string) => {
+    const match = command.match(new RegExp(`${flag}(?:\\s+|=)(?:"([^"]*)"|'([^']*)'|([^\\s"']+))`));
+    return match?.[1] ?? match?.[2] ?? match?.[3] ?? "";
+  };
   let id: RegExpMatchArray | null = null;
   let stage = "";
   if (command.includes("plan-merge.py") && command.includes("sign-approval") && /^RESUME: \S+/m.test(output)) {
     id = argument("--file").match(/features\/((?:FEAT|BUG)-\d+)-([a-z0-9][a-z0-9-]*)\/plan\.yaml$/);
     stage = "build";
-  } else if (command.includes("feature-worktree.py") && /\bcreate\b/.test(command)) {
+  } else if (exitedZero && /feature-worktree\.py["']?\s+create(?:\s|$)/.test(command)) {
     id = argument("--id").match(/^((?:FEAT|BUG)-\d+)-([a-z0-9][a-z0-9-]*)$/);
     stage = "plan";
   }
@@ -2022,10 +2027,11 @@ export function registerHarnessHooks(
   pi.on("tool_result", async (event: Dict, ctx: any) => {
     const toolName = text(event.toolName);
     if (toolName === "bash" && !currentAgent && runtimeAgentId === "Main" && !runtimeParentAgentId
-      && event.isError !== true && !Number((event.details as Dict | undefined)?.exitCode)) {
+      && event.isError !== true) {
       const content = Array.isArray(event.content) ? event.content : [];
       const output = content.map((item: Dict) => text(item?.text)).join("\n");
-      const label = sessionRenameLabel(text((event.input as Dict | undefined)?.command), output);
+      const exitedZero = !Number((event.details as Dict | undefined)?.exitCode);
+      const label = sessionRenameLabel(text((event.input as Dict | undefined)?.command), output, exitedZero);
       const line = label && await renameSession(label);
       if (line) return { content: [...content, { type: "text", text: line }] };
     }

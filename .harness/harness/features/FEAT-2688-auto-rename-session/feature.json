@@ -45,6 +45,13 @@
       "kind": "mission",
       "decision": "patch",
       "reason": "the behavior is fully specified and the diff is bounded to .omp/extensions/harness-hooks.ts and tests/unit/omp-hooks.test.ts; no gate, schema or interface; DEC-174 applies so it is built main-session-direct"
+    },
+    {
+      "at": "2026-11-28T21:04:14.824297+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.intent",
+      "reason": "operator ruling Q-G1 (notes/ruling-validate-c1.md): exit gate on create only; quoted --file with spaces; create as subcommand"
     }
   ],
   "mission": "patch",

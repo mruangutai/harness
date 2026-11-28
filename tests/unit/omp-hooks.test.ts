@@ -4658,6 +4658,36 @@ describe("session rename (FEAT-2688)", () => {
     expect(herdrArgv()).toEqual([]);
   });
 
+  test("SC-03: each subagent identity guard blocks on its own", async () => {
+    withHerdr();
+    for (const ctx of [ompContext("/repo", "child-1"), ompContext("/repo", "Main", "parent-1")]) {
+      const { names, result } = await host(["project"], ctx);
+      await result(CREATE);
+      await result(SIGN, RECEIPT("ready"));
+      expect(names).toEqual([]);
+    }
+    expect(herdrArgv()).toEqual([]);
+  });
+
+  test("SC-03: a non-create worktree subcommand or a refused create never renames", async () => {
+    withoutHerdr();
+    const { names, result } = await host();
+    await result("python3 .claude/skills/harness/bin/feature-worktree.py path --id FEAT-1-worktree-create", "/x\n");
+    await result(CREATE, "", { details: { exitCode: 3 } });
+    expect(names).toEqual([]);
+  });
+
+  test("SC-02: a signature renames even when a later wrapper step exits non-zero, and a quoted spaced path", async () => {
+    withoutHerdr();
+    const { names, result } = await host();
+    await result(`${WRAPPED}\npython3 gh-sync.py open x`, RECEIPT("ready"), { details: { exitCode: 1 } });
+    expect(names).toEqual([BUILD_LABEL]);
+    names.length = 0;
+    await result(`python3 plan-merge.py sign-approval --file "/My Repo/.harness/harness/features/BUG-7-a-b/plan.yaml"`, RECEIPT("review"));
+    await result(`python3 plan-merge.py sign-approval --file='/My Repo/.harness/harness/features/BUG-8-c/plan.yaml'`, RECEIPT("review"));
+    expect(names).toEqual(["BUG-7: a b · build", "BUG-8: c · build"]);
+  });
+
   test("SC-04: under Herdr the tab is renamed with the label as one argument", async () => {
     withHerdr();
     const { names, result } = await host();
