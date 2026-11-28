@@ -36,6 +36,13 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T14:58:29+00:00"
+    },
+    {
+      "id": "2026-11-28-03-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PENDING",
+      "started_at": "2026-11-28T21:05:32+00:00"
     }
   ],
   "judgements": [
