@@ -30,7 +30,7 @@ approval:
       date: '2026-11-28'
       reason: 'moot: rejected deleted, receipt gate unchanged (OQ-10)'
 drafted_at: '2026-11-28T03:38:54Z'
-status: review
+status: done
 source_issues: [2643]
 panel:
   last_run: 2026-11-28-03-plan-product
