@@ -795,7 +795,7 @@ tasks:
   execution_reason: Deleting other features' records is a main-session act in this sparse worktree; the feature is routed main-session-direct (DEC-174).
   depends_on:
   - T-05
-  status: ready
+  status: done
   files:
   - .harness/harness/features/BUG-20261006-fleet-planning-recovery/STATE.md
   - .harness/harness/features/BUG-2161-abandon-source-tickets/STATE.md
