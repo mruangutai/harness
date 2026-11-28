@@ -1,0 +1,36 @@
+{
+  "feature_id": "FEAT-2688-auto-rename-session",
+  "branch": "feat/FEAT-2688-auto-rename-session",
+  "pr": null,
+  "review_sha": "none",
+  "cycles_used": 0,
+  "max_total_cycles": 10,
+  "runs": [
+    {
+      "id": "2026-11-28-01-plan-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T14:31:48+00:00",
+      "tokens": 58131,
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-01-plan-product/digest.md",
+        "sha256": "0740970eaf8a35cf759fe87b4447685a19d1a45930f6e64b94bca15377ea831a"
+      },
+      "cycles_used": 0,
+      "ended_at": "2026-11-28T14:39:15+00:00",
+      "code_grade": "n_a"
+    }
+  ],
+  "judgements": [
+    {
+      "at": "2026-11-28T14:31:41+00:00",
+      "by": "harness-orchestrator",
+      "kind": "mission",
+      "decision": "patch",
+      "reason": "the behavior is fully specified and the diff is bounded to .omp/extensions/harness-hooks.ts and tests/unit/omp-hooks.test.ts; no gate, schema or interface; DEC-174 applies so it is built main-session-direct"
+    }
+  ],
+  "mission": "patch"
+}
