@@ -1,0 +1,80 @@
+{
+  "batches": [
+    {
+      "after_sha256": "64e61754c4f9584b91d689c5c1ce7db5d525300c77d7c76fb9bd7c41ee3e2a0b",
+      "before_sha256": "3c78b6fa973467b04777b4cc2651f295bf4ddf9307e179a195619100354ce34f",
+      "destination": ".harness/expertise/harness-pm.md",
+      "id": "7134f3f63706aec0ee29054abfc4009db4e5888ce1aafac3868e297a3a8339e5",
+      "ops": [
+        {
+          "op": "drop",
+          "section": "Patterns",
+          "target": "P-20",
+          "why": "Displaced by P-21: sequencing-after-another-branch is rare; negative criteria appear in most briefs."
+        },
+        {
+          "op": "drop",
+          "section": "Patterns",
+          "target": "P-11",
+          "why": "Displaced by P-22: its core (enumerate what a predicate accepts, per input shape) is already carried by surviving P-04 and P-18."
+        },
+        {
+          "entry": "WHEN a brief demands fail-first evidence for its criteria DO exempt negative ones (X does not happen) at authoring and name per-leg mutation as their evidence, since they pass before the work. Give each disjunctive guard input its own fixture: one fixture setting both defends neither leg.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-21",
+          "why": "A blanket fail-first preamble made a no-op criterion unsatisfiable and needed an operator ruling to re-evidence it by mutation; a two-input fixture left each guard leg undefended."
+        },
+        {
+          "entry": "WHEN intent prescribes a mechanism for a criterion DO check each recipe condition against the criterion's clauses both ways (conditions it never states; verbs like runs that the recipe only approximates, such as substring matching) and against your own research findings: each mismatch becomes a blocking escalation.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-22",
+          "why": "Two blocking brief-vs-intent escalations: an exit-status gate the criterion never stated (contradicting my own research) and substring triggers where the criterion said runs; P-08 and P-16 test literals and prose claims, not recipe-to-clause fit."
+        },
+        {
+          "entry": "WHEN adopting evidence from another commit, rebased pins included, DO compare everything that evidence reads (source, tests and their inputs, configuration, fixtures), not only the feature's files: a rebase pulls main commits that change what an unchanged test exercises. Refresh mutable external populations; never claim re-execution.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-19",
+          "why": "Binding a rebased pin by an empty product-file diff missed a main commit that stopped a named test reading the changed file; sharper same-length rule replaces the survivor."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a ruling or dependency sequences the build after another branch lands DO re-derive every position- or count-dependent literal in intent and verify at that branch's head before signature, or phrase it independent of position: the predecessor can shift the counted set, leaving the signed literal wrong at build.",
+          "section": "Patterns",
+          "target": "P-20"
+        },
+        {
+          "original": "WHEN a plan removes a branch that accepts a class of inputs DO enumerate what its predicate actually accepted, including the vacuous instance and data-carrying instances, not only the minimal example, and require a case-level test witness per signed behaviour delta before signature; otherwise deltas surface only by validation probes.",
+          "section": "Patterns",
+          "target": "P-11"
+        },
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-21"
+        },
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-22"
+        },
+        {
+          "original": "WHEN adopting execution from another commit DO bind the executed subjects to the review pin by comparing source, tests, configuration, fixtures and probe; obtain fresh evidence for mutable external populations. Keep the executed commit explicit: unchanged subjects permit evidence transfer, not a claim of re-execution.",
+          "section": "Gotchas",
+          "target": "G-19"
+        }
+      ],
+      "recorded_at_ns": 1795901228347992000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2688-auto-rename-session",
+  "parent_id": "DistillProduct",
+  "persona": "harness-pm",
+  "runtime_id": "DistillProduct.ParentalCrab",
+  "schema": 1
+}

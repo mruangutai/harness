@@ -56,8 +56,23 @@
       "id": "distill-product",
       "squad": "product",
       "agent": "harness-product-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T21:24:12+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-product/digest.md",
+        "sha256": "a801f294a98c3653c72eec804efade0fc929631fe5b1f23c9b491b1dd72b9dc3"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T21:29:10+00:00"
+    },
+    {
+      "id": "distill-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
       "verdict": "PENDING",
-      "started_at": "2026-11-28T21:24:12+00:00"
+      "started_at": "2026-11-28T21:29:14+00:00"
     }
   ],
   "judgements": [
