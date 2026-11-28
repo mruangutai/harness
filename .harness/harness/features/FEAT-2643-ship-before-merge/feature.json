@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2643-ship-before-merge",
   "branch": "feat/FEAT-2643-ship-before-merge",
   "pr": null,
-  "review_sha": "f2d3a09ce094e4df5a9e2d9423e615abf060a749",
+  "review_sha": "bf54a8583fd98e894f6fecc88b99f9443f85e819",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -95,6 +95,13 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T17:11:57+00:00"
+    },
+    {
+      "id": "2026-11-28-07-fix-c3-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PENDING",
+      "started_at": "2026-11-28T17:13:00+00:00"
     }
   ],
   "judgements": [
@@ -174,6 +181,13 @@
       "kind": "regate",
       "decision": "validate cycle 3 (fix c2)",
       "reason": "fix c1 FAIL: two T-02 security highs open; main session built fixes at f2d3a09c; re-verify (rework round 2 of 2)"
+    },
+    {
+      "at": "2026-11-28T17:13:00+00:00",
+      "by": "harness-orchestrator",
+      "kind": "regate",
+      "decision": "validate cycle 4 (fix c3)",
+      "reason": "fix c2 FAIL: SC-04 reader regression and D-06 form; main session fixed at bf54a8583fd98e894f6fecc88b99f9443f85e819; re-verify (round 3 of 3, operator extension)"
     }
   ],
   "mission": "plan",
