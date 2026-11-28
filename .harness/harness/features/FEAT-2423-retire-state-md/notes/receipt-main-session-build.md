@@ -73,3 +73,6 @@ Base is `3c49011`.
 - **T-06 and T-07 listings:** red at base, because `git ls-tree` lists 40 tracked feature status files.
 - **Green:** every task's verify exits 0 on the build (see above).
 - **code-grade:** run with `--base <merge-base> --head HEAD` on the committed tree. Its one FAIL, in the new routing case (grade 2 against bar 3), was fixed by splitting the case into helpers. There are now no FAIL lines.
+
+## SIMPLIFY
+I ran the pass myself under main-session-direct (DEC-174) over reuse, simplification, efficiency and altitude, and it found nothing to apply. The diff is mostly deletions and prose rewrites. Its one new test code, the routing case, already reuses `_handoff_text`, `_handoff_done_when_fixture` and `_write_handoff_plan` and sits below the grade bar. The suites ran after the last code edit: unit exit 0; integration fails only `test-typescript-typecheck.py`, which needs `node_modules`.
