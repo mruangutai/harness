@@ -1,0 +1,16 @@
+# FEAT-2688 security review — cycle 1
+
+**PASS with advisories.** The rename path can mislabel the operator’s session and Herdr tab, but it does not confer approval, mutate the plan, or let a subagent pass as Main. Reviewed `36ee67e584e521a1576b54cc67da734f515571bf..453f31d6b1e3681ba63cb903731fcb0f84dfac66`. The hook and its unit tests are in scope; the other changed paths are feature records/evidence, not runtime changes.
+
+## Findings
+
+- **T-01 · substance · low** — `plausible / regression / user`. Command text is not proof of execution, and a `RESUME:` line is not bound to the signer (`.omp/extensions/harness-hooks.ts:1327–1338,2024–2030`). A Main caller whose shell wrapper handles a refusal and includes unrelated output shaped like a receipt can display `· build` for an unsigned feature. Even an inspection command containing the matching create text can display `· plan` without creating a worktree. The base had neither title side effect. This is operator-facing status spoofing, not approval forgery: only the signer commits approval and emits the genuine receipt (`.claude/skills/harness/bin/plan_merge/approval.py:332–344`, DEC-229); the rename handler changes presentation only. No path from child output alone to a rename was established.
+- **T-01 · form · low** — `routine / no_worse / harness`. SC-03 has no recorded base-red evidence. Its sole child fixture sets both a non-Main ID and a parent (`tests/unit/omp-hooks.test.ts:4643–4658`); removing either one of the two guards alone leaves the other blocking that fixture. The exit-code, `isError`, missing-`RESUME`, and persona cases are isolated by inspection, not proven by mutation. Route the proof gap to QA; do not count it as an observed bypass.
+
+## Trust boundaries
+
+- **Host identity → rename (S/E):** Persona comes from the system prompt or persisted session init, and agent and parent from host `ctx.agent`, not bash input/output (`harness-hooks.ts:679–684,1681–1692,1744–1755,2024–2025`). A Main bash result with neither trigger falls through to the original no-policy early return (`:2022–2036`).
+- **Label/launch environment → subprocess (T/E/I):** The label is reconstructed from the ID/slug allowlist and passed as a single argv element, starting with `FEAT-` or `BUG-`, not via a shell. Herdr is resolved via the host `PATH`; `HERDR_ENV` and the tab ID are inherited host settings, not bash result data (`:1332–1338,2004–2015`). The installed CLI’s help identifies the tab and label as positionals. Trust in the executable, inherited environment, and tab selection remains a launch-time precondition; no result-to-PATH or result-to-tab-ID flow was found.
+- **Subprocess → transcript (I/D/R):** Herdr stdio is ignored; the result retains original content and appends one text item without setting `isError` (`:2000–2030`). The failure path does pass through host API/spawn exception messages; no flow from Herdr stderr, its tab ID, or a credential value to those diagnostics was established. The timer bounds the wait after spawn, not confirmed termination: `child.kill()` requests SIGTERM, and the handler settles without waiting for `close`. No persistent exhaustion or audit-record tampering path was established.
+
+No candidate tests or enforcement were executed for this review. Live title/tab behavior remains SC-08 pending operator UAT; no additional blocking questions.

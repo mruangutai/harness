@@ -1,0 +1,46 @@
+{
+  "batches": [
+    {
+      "after_sha256": "28bb88be804699ac4383ef1c8b5b70144668ed774d392ace22e4b4337da0605f",
+      "before_sha256": "d8211f6b0f1c8cfde7208d4ff7e9589d846238c1c725b91222c57bc345833014",
+      "destination": ".harness/expertise/harness-security-reviewer.md",
+      "id": "e8a39d89cce0a0cdd0eab3da732a53ae07278868a0f3b9cc097e7d0b177576dc",
+      "ops": [
+        {
+          "entry": "WHEN an actor can spoof a status display or receipt-shaped message DO name who controls the trigger, what state changes, and whether any downstream verifier accepts it as proof of identity or approval. Rate the reachable consequence, not the authority the message claims.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-17",
+          "why": "The explicit operator-only trigger and lack of authority effects made the spoof rating usable across review lenses. At cap, this recurrent boundary check displaces the narrower irreversibility reminder."
+        },
+        {
+          "entry": "WHEN a test claims independent guard coverage DO seek evidence it fails when each predicate is removed in isolation on each covered path. A surviving mutation is a substantive coverage gap when closure requires changing a behavioral test, not a demonstrated bypass; a record-only correction is form.",
+          "op": "replace",
+          "section": "Outcomes",
+          "target": "O-06",
+          "why": "Individual guard deletions survived a fixture that triggered both predicates; the required behavioral tests, not prose, closed the gap. This displaces the less actionable prior-review-history scope check."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN grading severity by reachability DO separately flag irreversibility of outcome — a low-severity, low-reachability finding (e.g. a possible secret write) can still warrant top priority if the failure can't be undone once it fires. An opt-in/time-window control and a containment control (permissions, gitignore) are not substitutes for each other.",
+          "section": "Patterns",
+          "target": "P-17"
+        },
+        {
+          "original": "WHEN self-scoping a diff that reads as security-irrelevant DO also ask whether its surface has ever had a security review, and say so in scope_reason — 'this delta needs none' and 'this surface has never been reviewed' are different questions; only the first licenses a decline.",
+          "section": "Outcomes",
+          "target": "O-06"
+        }
+      ],
+      "recorded_at_ns": 1795901511579856000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2688-auto-rename-session",
+  "parent_id": "DistillValidator",
+  "persona": "harness-security-reviewer",
+  "runtime_id": "DistillValidator.VicariousFlyingfish",
+  "schema": 1
+}

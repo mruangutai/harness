@@ -1322,6 +1322,27 @@ export function spendAdvisoryFor(
     : undefined;
 }
 
+// FEAT-2688: the label a main-session feature trigger gives the omp session and the Herdr tab,
+// or undefined when the command is no trigger. Host-only: nothing reads it back, nothing gates on it.
+// The exit gate applies to create only: a signature's RESUME line is its success signal, since a
+// later wrapper step (gh-sync) may exit non-zero after the signature landed.
+function sessionRenameLabel(command: string, output: string, exitedZero: boolean): string | undefined {
+  const argument = (flag: string) => {
+    const match = command.match(new RegExp(`${flag}(?:\\s+|=)(?:"([^"]*)"|'([^']*)'|([^\\s"']+))`));
+    return match?.[1] ?? match?.[2] ?? match?.[3] ?? "";
+  };
+  let id: RegExpMatchArray | null = null;
+  let stage = "";
+  if (command.includes("plan-merge.py") && command.includes("sign-approval") && /^RESUME: \S+/m.test(output)) {
+    id = argument("--file").match(/features\/((?:FEAT|BUG)-\d+)-([a-z0-9][a-z0-9-]*)\/plan\.yaml$/);
+    stage = "build";
+  } else if (exitedZero && /feature-worktree\.py["']?\s+create(?:\s|$)/.test(command)) {
+    id = argument("--id").match(/^((?:FEAT|BUG)-\d+)-([a-z0-9][a-z0-9-]*)$/);
+    stage = "plan";
+  }
+  return id ? `${id[1]}: ${id[2].replaceAll("-", " ")} · ${stage}` : undefined;
+}
+
 export function registerHarnessHooks(
   pi: any,
   policyRunner: PolicyRunner = runPolicy,
@@ -1978,8 +1999,42 @@ export function registerHarnessHooks(
     };
   });
 
+  // FEAT-2688: best-effort; returns the one notice line a failure costs, never throws.
+  async function renameSession(label: string): Promise<string | undefined> {
+    try {
+      await pi.setSessionName(label);
+    } catch (error) {
+      return `Harness: session rename failed: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    if (process.env.HERDR_ENV !== "1") return undefined;
+    const tab = process.env.HERDR_TAB_ID;
+    if (!tab) return "Harness: Herdr tab rename failed: HERDR_TAB_ID is not set";
+    const { promise, resolve } = Promise.withResolvers<string | undefined>();
+    let settled = false;
+    const finish = (failure: string | undefined) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(failure && `Harness: Herdr tab rename failed: ${failure}`);
+    };
+    const child = spawn("herdr", ["tab", "rename", tab, label], { stdio: "ignore" });
+    const timer = setTimeout(() => { child.kill(); finish("timed out after 5 s"); }, 5000);
+    child.on("error", (error) => finish(error.message));
+    child.on("close", (code, signal) => finish(code === 0 ? undefined : `exit ${code ?? signal}`));
+    return await promise;
+  }
+
   pi.on("tool_result", async (event: Dict, ctx: any) => {
     const toolName = text(event.toolName);
+    if (toolName === "bash" && !currentAgent && runtimeAgentId === "Main" && !runtimeParentAgentId
+      && event.isError !== true) {
+      const content = Array.isArray(event.content) ? event.content : [];
+      const output = content.map((item: Dict) => text(item?.text)).join("\n");
+      const exitedZero = !Number((event.details as Dict | undefined)?.exitCode);
+      const label = sessionRenameLabel(text((event.input as Dict | undefined)?.command), output, exitedZero);
+      const line = label && await renameSession(label);
+      if (line) return { content: [...content, { type: "text", text: line }] };
+    }
     const ompMainTask = !currentAgent
       && toolName === "task"
       && runtimeAgentId === "Main"

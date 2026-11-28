@@ -33,5 +33,5 @@
 - G-16: WHEN quoting a decisions_affected clause DO choose a window of the decision text free of code spans, since plan values forbid backticks, and write a line-wrapped clause as a double-quoted scalar with a literal \n at the break: plan-merge check requires an exact substring of the section, newlines included.
 ## Outcomes (max 10)
 - O-01: WHEN running a Harness gate suite as grading evidence DO clear HARNESS_AGENT_TYPE from the environment first: a pm-typed shell makes plan-merge refuse sign-approval and the plan-merge integration file returns ten FAILs that read exactly like a regression. Treat any failure naming your own persona as contamination.
-- O-02: WHEN proving a harness bin gate behaves the same before and after a change DO run both sides from a git archive of the base, the candidate overlaying only HEAD's bin and tests, with HARNESS_PROJECT_DIR set to each archive: identical plans and corpus leave only the code varying.
+- O-02: WHEN proving a gate's behaviour across refs or running mutants DO work in git archives outside the tree (candidate overlaying only HEAD's bin and tests), node_modules symlinked, HARNESS_PROJECT_DIR set to each: bash-write-guard refuses in-tree mutation, and archives vary only the code.
 ## Open (max 5)

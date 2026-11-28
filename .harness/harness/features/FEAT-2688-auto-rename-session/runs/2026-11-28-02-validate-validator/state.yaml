@@ -1,0 +1,115 @@
+schema_version: 2
+run_id: 2026-11-28-02-validate-validator
+run_uid: 3cf3ffdc51124e66803aa316abb80c23
+feature: FEAT-2688-auto-rename-session
+squad: validator
+host: harness-validator-lead
+status: complete
+steps:
+  - id: qa
+    persona: harness-qa
+    task: gate-only test_matrix and fail_first at review_sha 453f31d6
+    seq: 1
+    depends_on: []
+    outputs:
+      - notes/review-harness-qa-c1.md
+    mutates_repo: false
+    on_fail: continue
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: notes/review-harness-qa-c1.md
+    evidence:
+      matrix_ok: true
+      receipts:
+        - qa/manifest-unit.json
+        - qa/manifest-integration.json
+      sc03_legs_discriminating: 4
+      sc03_legs_total: 6
+    note: SC-01/02/04 natural red at base; SC-03 and SC-05..07 mutation tier
+  - id: code
+    persona: harness-code-reviewer
+    task: spec compliance then code quality at review_sha 453f31d6
+    seq: 1
+    depends_on: []
+    outputs:
+      - notes/review-harness-code-reviewer-c1.md
+    mutates_repo: false
+    on_fail: continue
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: notes/review-harness-code-reviewer-c1.md
+    evidence:
+      findings_high: 3
+      findings_med: 4
+      stage2_run: false
+    note: stage 1 failed; F2 remedy conflicts with signed T-01 intent recipe
+  - id: security
+    persona: harness-security-reviewer
+    task: OWASP and STRIDE audit at review_sha 453f31d6
+    seq: 1
+    depends_on: []
+    outputs:
+      - notes/review-harness-security-reviewer-c1.md
+    mutates_repo: false
+    on_fail: continue
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: notes/review-harness-security-reviewer-c1.md
+    evidence:
+      findings_low: 2
+  - id: ui
+    persona: harness-ui-reviewer
+    task: mode B audit, self-scope expected at review_sha 453f31d6
+    seq: 1
+    depends_on: []
+    outputs:
+      - notes/review-harness-ui-reviewer-c1.md
+    mutates_repo: false
+    on_fail: continue
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: notes/review-harness-ui-reviewer-c1.md
+    evidence:
+      in_scope: false
+      census_paths: 13
+  - id: goalcheck
+    persona: harness-pm
+    task: goal-check by perspective and decision dispositions at review_sha 453f31d6
+    seq: 1
+    depends_on: []
+    outputs:
+      - notes/research-FEAT-2688-auto-rename-session-goalcheck-validate-c1.md
+    mutates_repo: false
+    on_fail: continue
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: notes/research-FEAT-2688-auto-rename-session-goalcheck-validate-c1.md
+    evidence:
+      operator: partial
+      code_maintainer: partial
+      sc08: pending-uat

@@ -1,0 +1,137 @@
+{
+  "feature_id": "FEAT-2688-auto-rename-session",
+  "branch": "feat/FEAT-2688-auto-rename-session",
+  "pr": null,
+  "review_sha": "b8a91e85597fa82f78601a31d949e68de0ab23c8",
+  "cycles_used": 0,
+  "max_total_cycles": 10,
+  "runs": [
+    {
+      "id": "2026-11-28-01-plan-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T14:31:48+00:00",
+      "tokens": 58131,
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-01-plan-product/digest.md",
+        "sha256": "0740970eaf8a35cf759fe87b4447685a19d1a45930f6e64b94bca15377ea831a"
+      },
+      "cycles_used": 0,
+      "ended_at": "2026-11-28T14:39:15+00:00",
+      "code_grade": "n_a"
+    },
+    {
+      "id": "2026-11-28-02-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T14:45:44+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-02-validate-validator/digest.md",
+        "sha256": "53fde797115c3fef17ceb1de90722e1f99a25a0ebc23c87c1849ad3803255a58"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T14:58:29+00:00"
+    },
+    {
+      "id": "2026-11-28-03-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T21:05:32+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-03-validate-validator/digest.md",
+        "sha256": "0e65cd48b8aad9aa26b565836cee6d2b307da831a1cace4f2a07999db1b97025"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T21:23:44+00:00"
+    },
+    {
+      "id": "distill-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T21:24:12+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-product/digest.md",
+        "sha256": "a801f294a98c3653c72eec804efade0fc929631fe5b1f23c9b491b1dd72b9dc3"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T21:29:10+00:00"
+    },
+    {
+      "id": "distill-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T21:29:14+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-validator/digest.md",
+        "sha256": "0fc5baba98d85174ac9210001f79b3938cfedb550ff25215aa990f6e3b3d912f"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T21:35:50+00:00"
+    }
+  ],
+  "judgements": [
+    {
+      "at": "2026-11-28T14:31:41+00:00",
+      "by": "harness-orchestrator",
+      "kind": "mission",
+      "decision": "patch",
+      "reason": "the behavior is fully specified and the diff is bounded to .omp/extensions/harness-hooks.ts and tests/unit/omp-hooks.test.ts; no gate, schema or interface; DEC-174 applies so it is built main-session-direct"
+    },
+    {
+      "at": "2026-11-28T21:04:14.824297+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.intent",
+      "reason": "operator ruling Q-G1 (notes/ruling-validate-c1.md): exit gate on create only; quoted --file with spaces; create as subcommand"
+    },
+    {
+      "at": "2026-11-28T21:23:48+00:00",
+      "by": "harness-orchestrator",
+      "kind": "continue",
+      "decision": "continue",
+      "reason": "Q-R1 accepted as advisory per delegated advisor ruling (notes/ruling-validate-c1.md); no must_fix remains; proceed to ship"
+    }
+  ],
+  "mission": "patch",
+  "rework": {
+    "rounds": 1,
+    "wall_clock_minutes": 45,
+    "decision": "/Users/molchairuangutai/GitHub/harness/.claude/worktrees/harness/FEAT-2688-auto-rename-session/.harness/harness/features/FEAT-2688-auto-rename-session/approval-decision.md"
+  },
+  "signed_task_hashes": {
+    "T-01": "7b2efe322fad988e644badf502cd0c3c0ddf59ef63916d185168623a137ce5c6"
+  },
+  "github": {
+    "milestone": 152,
+    "parent": 2693,
+    "attached": [
+      "T-01"
+    ],
+    "issues": {
+      "T-01": 2694
+    },
+    "source_issues": [
+      2688
+    ],
+    "typed": {
+      "T-01": true,
+      "parent": true
+    },
+    "build_entry": "opened",
+    "repo": "mruangutai/harness"
+  }
+}

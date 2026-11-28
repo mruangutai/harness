@@ -1,0 +1,29 @@
+schema_version: 2
+run_id: distill-product
+feature: FEAT-2688-auto-rename-session
+squad: product
+host: harness-product-lead
+status: complete
+steps:
+  - id: distill-pm
+    persona: harness-pm
+    seq: 1
+    depends_on: []
+    outputs:
+      - .harness/expertise/harness-pm.md
+      - .harness/harness/expertise/harness-pm.md
+    mutates_repo: true
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2688-auto-rename-session/notes/expertise-receipt-e6641f11fd6eaf9c43115074eb195731780f9b9f4c60b46230b1a713d173c3c3.json
+    note: craft 5 ops (drop P-20 P-11, add P-21 P-22, replace G-19); repo untouched; counts unchanged; visual-designer and documentor did not run this feature
+    evidence:
+      ops_applied: 5
+      ops_rejected: 4
+      refusals: 0
+run_uid: 2756519d5c6c4bba9227bc45670a4821
