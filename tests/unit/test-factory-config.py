@@ -362,12 +362,12 @@ check("(X) MANDATED_STATIONS is exactly the six lowercase stations, in board ord
       list(fc.MANDATED_STATIONS) == ["backlog", "plan", "ready", "building", "review", "done"],
       list(fc.MANDATED_STATIONS))
 
-# FEAT-1714 T-03: the singular marker is GONE — no alias, no respelled tuple. Every terminal
+# DEC-262 (FEAT-2643): the singular marker is GONE — no alias, no respelled tuple. Every terminal
 # consumer reads TERMINAL_STATIONS; a module still reaching for the old name fails loudly.
 check("(T-03) TERMINAL_MARKER no longer exists — TERMINAL_STATIONS is the one terminal vocabulary",
       not hasattr(fc, "TERMINAL_MARKER"), dir(fc))
-check("(T-02) TERMINAL_STATIONS is the ordered abandoned/rejected non-board tuple",
-      getattr(fc, "TERMINAL_STATIONS", ()) == ("abandoned", "rejected")
+check("(T-02) TERMINAL_STATIONS is the one non-board station, abandoned",
+      getattr(fc, "TERMINAL_STATIONS", ()) == ("abandoned",)
       and all(station not in fc.MANDATED_STATIONS
               for station in getattr(fc, "TERMINAL_STATIONS", ())),
       getattr(fc, "TERMINAL_STATIONS", None))
@@ -380,12 +380,12 @@ check("(T-02) TERMINAL_STATIONS is the ordered abandoned/rejected non-board tupl
 # ("done",) + TERMINAL_STATIONS relied on that concatenation order.
 _rows = getattr(fc, "STATION_ROWS", None)
 check("(FEAT-61) STATION_ROWS is an ordered tuple of (name, has_board_column, bucket) rows",
-      isinstance(_rows, tuple) and len(_rows) == 8
+      isinstance(_rows, tuple) and len(_rows) == 7
       and all(isinstance(r, tuple) and len(r) == 3 for r in _rows),
       _rows)
 check("(FEAT-61) STATION_ROWS names are plain strings in lifecycle order",
       _rows is not None and [r[0] for r in _rows]
-      == ["backlog", "plan", "ready", "building", "review", "done", "abandoned", "rejected"]
+      == ["backlog", "plan", "ready", "building", "review", "done", "abandoned"]
       and all(type(r[0]) is str for r in _rows),
       _rows)
 check("(FEAT-61) MANDATED_STATIONS is derived: exactly the rows with a board column, in order",
@@ -408,9 +408,9 @@ check("(FEAT-61) FINISHED_STATIONS is done then the terminal names — the old c
       getattr(fc, "FINISHED_STATIONS", None))
 # The three buckets partition the vocabulary: every name in exactly one, nothing left over.
 _buckets = (("backlog",), getattr(fc, "ACTIVE_STATIONS", ()), getattr(fc, "FINISHED_STATIONS", ()))
-check("(FEAT-61) not_started | active | finished partition the eight names with no overlap",
+check("(FEAT-61) not_started | active | finished partition the seven names with no overlap",
       sorted(sum(_buckets, ())) == sorted(fc.MANDATED_STATIONS + fc.TERMINAL_STATIONS)
-      and len(sum(_buckets, ())) == 8,
+      and len(sum(_buckets, ())) == 7,
       _buckets)
 
 # The predicates answer the bucket question so call sites carry no literal. STRICT (D-03): an
@@ -420,7 +420,7 @@ check("(FEAT-61) not_started | active | finished partition the eight names with 
 for _name, _active, _finished in (
     ("backlog", False, False), ("plan", True, False), ("ready", True, False),
     ("building", True, False), ("review", True, False), ("done", False, True),
-    ("abandoned", False, True), ("rejected", False, True),
+    ("abandoned", False, True),
 ):
     try:
         _got = (fc.is_active(_name), fc.is_finished(_name))

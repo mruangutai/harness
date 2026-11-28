@@ -127,7 +127,7 @@ The GitHub mirror follows Harness state; it is not a heartbeat channel:
 5. A card with an open child is held open and the blocking child is named.
 
 The orchestrator owns `open`, team-task `start-task`, and its phase `status`. The main session owns
-main-session-direct transitions, ship acceptance, `ship`, `record-pr`, `backlog`, and `abandon`.
+main-session-direct transitions, ship acceptance, `ship`, `finalize`, `backlog`, and `abandon`.
 Write `plan.yaml`/`feature.json` first, then run the owned mirror command in the same act. On wake or
 recovery, read those files and their stored GitHub receipts before deciding whether a transition is
 still due; do not poll GitHub while a child runs and do not create replacement issues. Direct

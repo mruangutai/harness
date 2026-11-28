@@ -100,9 +100,11 @@ with tempfile.TemporaryDirectory() as tmp:
           code == 0 and "VIOLATION" not in out and "note " not in out and not err.strip(),
           f"code={code} err={err[-200:]!r}")
     retired = ["INV-9", "INV-10", "INV-13", "INV-28", "INV-30", "INV-8", "INV-12", "INV-15",
-               "INV-16", "INV-17", "INV-18", "INV-36", "INV-43", "INV-46", "INV-47", "INV-51"]
-    check("--list names every active row once, in table order, INV-35 first and INV-44 last",
-          rows and rows[0] == "INV-35" and rows[-(len(retired) + 1)] == "INV-44"
+               "INV-16", "INV-17", "INV-18", "INV-36", "INV-43", "INV-46", "INV-47", "INV-51",
+               "INV-44"]
+    check("--list names every active row once, in table order, INV-35 first and INV-40 last "
+          "(INV-44 and INV-51 are retired, listed among the retired rows)",
+          rows and rows[0] == "INV-35" and rows[-(len(retired) + 1)] == "INV-40"
           and len(rows) == len(set(rows)),
           f"rows={rows}")
     check("every row is an INV-N identity — the OMP port check is INV-45 (ruling 2026-09-21)",

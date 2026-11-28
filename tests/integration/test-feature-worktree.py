@@ -1543,6 +1543,119 @@ def case_create_cuts_from_origin(fx):
         git(fx["repoA"], "remote", "remove", "origin")
 
 
+def _discard(fx, fid, dest, repo="harness", branch=None, extra=()):
+    return run_cli(["discard", "--repo", repo, "--id", fid, "--expect-worktree", dest,
+                    "--expect-branch", branch or f"feat/{fid}", *extra], fx)
+
+
+def _branch_exists(owner, branch):
+    return git(owner, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}",
+               check=False).returncode == 0
+
+
+def _listed(owner, dest):
+    return os.path.realpath(dest) in {
+        os.path.realpath(line.split(" ", 1)[1])
+        for line in git(owner, "worktree", "list", "--porcelain").stdout.splitlines()
+        if line.startswith("worktree ")}
+
+
+def _intact(fx, info, fid):
+    return os.path.isdir(info["dest"]) and _branch_exists(fx["repoA"], f"feat/{fid}")
+
+
+def _gone(fx, dest, fid, owner_key="repoA"):
+    return not os.path.exists(dest) and not _branch_exists(fx[owner_key], f"feat/{fid}")
+
+
+def _discard_clean(fx):
+    info, _r = create_one(fx, "harness", "FEAT-60-discard")
+    r = _discard(fx, "FEAT-60-discard", info["dest"])
+    named = "DISCARDED" in r.stdout and "DELETED BRANCH" in r.stdout
+    check("discard: a clean linked worktree and its branch are deleted, both named",
+          r.returncode == 0 and named and not _listed(fx["repoA"], info["dest"])
+          and _gone(fx, info["dest"], "FEAT-60-discard"),
+          f"rc={r.returncode} {r.stdout!r} {r.stderr!r}")
+
+
+def _discard_untracked(fx):
+    info, _r = create_one(fx, "harness", "FEAT-61-discard")
+    open(os.path.join(info["dest"], "scratch.txt"), "w").write("x\n")
+    r = _discard(fx, "FEAT-61-discard", info["dest"])
+    check("discard: an untracked file exits 4 with WOULD DISCARD and keeps worktree and branch",
+          r.returncode == 4 and "WOULD DISCARD scratch.txt" in r.stdout
+          and _intact(fx, info, "FEAT-61-discard"), f"rc={r.returncode} {r.stdout!r}")
+    r = _discard(fx, "FEAT-61-discard", info["dest"], extra=["--discard-uncommitted"])
+    check("discard --discard-uncommitted: the same worktree and its branch are deleted",
+          r.returncode == 0 and _gone(fx, info["dest"], "FEAT-61-discard"),
+          f"rc={r.returncode} {r.stdout!r} {r.stderr!r}")
+
+
+def _discard_dry_run(fx):
+    info, _r = create_one(fx, "harness", "FEAT-62-discard")
+    r = _discard(fx, "FEAT-62-discard", info["dest"], extra=["--dry-run"])
+    named = "WOULD DISCARD WORKTREE" in r.stdout and "WOULD DELETE BRANCH" in r.stdout
+    check("discard --dry-run: names the worktree and branch and removes nothing",
+          r.returncode == 0 and named and _intact(fx, info, "FEAT-62-discard"),
+          f"rc={r.returncode} {r.stdout!r}")
+
+
+def _discard_not_linked(fx):
+    missing = os.path.join(fx["repoA"], harness_boundary.WORKTREES_SEGMENT, "harness",
+                           "FEAT-63-none")
+    r = _discard(fx, "FEAT-63-none", missing)
+    check("discard: a path that is not a linked worktree exits 3", r.returncode == 3,
+          f"rc={r.returncode} {r.stderr!r}")
+
+
+def _discard_wrong_target(fx):
+    info, _r = create_one(fx, "harness", "FEAT-64-discard")
+    other = os.path.join(os.path.dirname(fx["repoA"]), "elsewhere", "FEAT-64-discard")
+    os.makedirs(other)
+    r = _discard(fx, "FEAT-64-discard", other)
+    both = os.path.realpath(other) in r.stderr and os.path.realpath(info["dest"]) in r.stderr
+    check("discard: --expect-worktree naming another directory with the same basename exits 3 "
+          "naming both and removes nothing",
+          r.returncode == 3 and both and _intact(fx, info, "FEAT-64-discard"),
+          f"rc={r.returncode} {r.stderr!r}")
+    r = _discard(fx, "FEAT-64-discard", info["dest"], branch="feat/FEAT-90")
+    check("discard: --expect-branch naming another branch exits 3 and removes nothing",
+          r.returncode == 3 and _intact(fx, info, "FEAT-64-discard"),
+          f"rc={r.returncode} {r.stderr!r}")
+
+
+def _discard_hidden_untracked(fx):
+    info, _r = create_one(fx, "harness", "FEAT-65-discard")
+    git(fx["repoA"], "config", "status.showUntrackedFiles", "no")
+    try:
+        open(os.path.join(info["dest"], "hidden.txt"), "w").write("x\n")
+        r = _discard(fx, "FEAT-65-discard", info["dest"])
+    finally:
+        git(fx["repoA"], "config", "--unset", "status.showUntrackedFiles")
+    check("discard: with status.showUntrackedFiles no, an untracked file still exits 4 naming it",
+          r.returncode == 4 and "WOULD DISCARD hidden.txt" in r.stdout
+          and _intact(fx, info, "FEAT-65-discard"), f"rc={r.returncode} {r.stdout!r}")
+
+
+def _discard_fleet_pair(fx):
+    fid = "FEAT-66-fleet-discard"
+    run_cli(["create", "--repo", "org/repoB", "--id", fid], fx)
+    planning = os.path.join(fx["repoA"], harness_boundary.WORKTREES_SEGMENT, "harness", fid)
+    code = os.path.join(fx["repoB"], harness_boundary.WORKTREES_SEGMENT, "repoB", fid)
+    r = _discard(fx, fid, planning, repo="org/repoB")
+    check("discard: for the fleet pair both worktrees and the branch in both repositories go",
+          r.returncode == 0 and _gone(fx, planning, fid) and _gone(fx, code, fid, "repoB"),
+          f"rc={r.returncode} {r.stdout!r} {r.stderr!r}")
+
+
+def case_discard(fx):
+    """FEAT-2643 D-06: `discard` deletes the caller's own linked worktree and its branch, with
+    no landed-artifact gate; every gate refuses before anything is touched."""
+    for case in (_discard_clean, _discard_untracked, _discard_dry_run, _discard_not_linked,
+                 _discard_wrong_target, _discard_hidden_untracked, _discard_fleet_pair):
+        case(fx)
+
+
 # Every case in run order, with the fixture values it takes: "fx" the fixture, "root" the temp
 # root, "created" create_four's worktrees, "tips" the branch tips read before create_four.
 _CASES = (
@@ -1583,6 +1696,7 @@ _CASES = (
     (case_fleet_feature_has_two_worktrees, ("fx",)),
     (case_fleet_create_is_all_or_nothing, ("fx",)),
     (case_create_cuts_from_origin, ("fx",)),
+    (case_discard, ("fx",)),
 )
 
 

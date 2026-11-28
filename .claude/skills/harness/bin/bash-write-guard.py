@@ -846,8 +846,8 @@ def _worktree_destination(args, sub):
 # --- NATIVE WORKTREE REMOVAL KEEPS WORKING FILES (FEAT-2641 T-11, ruling E4) -----------
 # notes/, runs/, observations/ and scratch/ are ignored (DEC-263), and `git worktree remove`
 # deletes an ignored file without counting the tree dirty, so an unforced native removal would
-# silently drop a feature's undistilled working files that feature-worktree.py remove's GATE 2b
-# keeps.
+# silently drop a feature's working files that feature-worktree.py remove's GATE 2b keeps until
+# the post-merge sweep or a clean removes them.
 # The same count (working_files.untracked_counts) refuses it here; every failure refuses.
 def _git_effective_args(args):
     """(directory, args after git's global options): git's own `-C <dir>` options joined in
@@ -1002,7 +1002,7 @@ def _native_remove_gate(args):
         for d, count in counts.items():
             print(f"  {rel}/{d}/ ({count} files)", file=sys.stderr)
     print("  Use .claude/skills/harness/bin/feature-worktree.py remove, which keeps the worktree "
-          "until distill (merge-gate.py merge-distill), gh-sync.py skip-distill or "
+          "until the post-merge sweep (after gh-sync.py ship), gh-sync.py skip-distill or "
           f"{' or '.join(retries)} has removed them.", file=sys.stderr)
     sys.exit(2)
 

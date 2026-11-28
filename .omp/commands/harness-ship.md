@@ -35,3 +35,29 @@ Read `.omp/commands/harness.md` and follow it with **mission: ship**. The differ
   ruling → docs) and owns the cycle budget and the ledger.
 - **Terminus:** the CEO briefing, presented by you verbatim. The user decides ship / fix first /
   re-scope / stop. PR and merge follow their call — never automatically.
+- **On "ship", the ship sequence runs in the feature worktree, in this order (DEC-262).** Nothing
+  is pruned: a feature's `notes/`, `runs/`, `observations/` and `scratch/` are git-ignored local
+  working files, never staged or force-added (DEC-263).
+  1. `gh-sync.py backlog <worktree-feature-dir> <nature>:<title> ...` (nature: `bug`, `chore` or
+     `enhancement`) for the residual findings the user accepted as backlog; it records each
+     receipt in `backlog-issues.json`.
+  2. The feature-close distill, per `references/distillation.md` (DEC-262). When the user declines
+     it, record that instead: `feature-record.py judgement --file <feature.json> --by operator
+     --kind distill --decision declined --reason <why>` (DEC-263).
+  3. Commit the feature's tracked records (and any Expertise the distill wrote), so the worktree
+     holds no uncommitted tracked change.
+  4. `gh-sync.py finalize <worktree-feature-dir>` records `done` and commits the final records on
+     the feature branch. It refuses a detached HEAD, the default branch, a branch other than the
+     one `feature.json` records, a station other than `review` or `done`, and a feature whose
+     `feature.json` records no validator validate or fix run at PASS (DEC-263). A second run
+     reports the records already committed and changes nothing.
+  5. Push the branch and open the feature's one pull request.
+  6. Merge — the user's call, never automatic — through `merge-gate.py merge-distill` when the PR
+     carries Expertise changes (DEC-253).
+  7. `git pull` in the main checkout fires the post-merge sweep. It runs `gh-sync.py ship` (the
+     ship-review comment from the newest `notes/ship-review-*.md` in the feature worktree, every
+     card to `Done`, the milestone closed, GitHub closing the issues), then removes the feature's
+     local working files with `feature-worktree.py clean` and the worktree in one
+     `feature-worktree.py remove` call. Ship writes no file; it refuses a feature that is not
+     `done` both on its branch and on the default branch. A sweep that keeps the worktree names
+     why; once the cause is fixed, run that clean and remove yourself.

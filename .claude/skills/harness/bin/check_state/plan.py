@@ -1,6 +1,5 @@
-"""plan.yaml is a well-formed, approved record: INV-35/3/4/5/34/32/44. (FEAT-69)"""
+"""plan.yaml is a well-formed, approved record: INV-35/3/4/5/34/32/51. (FEAT-69)"""
 import os, re
-import factory_config
 import panel_findings
 from check_state.ctx import approved, has_approval_block, read
 # --- INV-35 (issue #251): a plan.yaml plain scalar carrying a space then a `#` immediately
@@ -586,10 +585,11 @@ def _inv32_panel_record(feat, approval, panel):
 def _inv32_shape(ctx, feat):
     """#2095: every panel finding of a NON-FINISHED plan has templates/plan.yaml's shape, signed
     or not. The writers refuse a departure; this catches one written any other way. A finished
-    plan (done, abandoned, rejected) is era-exempt: it is never rewritten, and 20 of the 47 that
-    had landed with findings predate any enforcement of the shape."""
+    plan (done or abandoned) -- abandoned, or done and shipped (DEC-262) -- is era-exempt: it is
+    never rewritten, and 20 of the 47 that had landed with findings predate any enforcement of
+    the shape. A done plan in the PR window is still checked."""
     doc = ctx.plan_docs.get(feat)
-    if not isinstance(doc, dict) or ctx.station(feat) in factory_config.FINISHED_STATIONS:
+    if not isinstance(doc, dict) or ctx.is_finished(feat):
         return []
     panel = doc.get("panel")
     findings = panel.get("findings") if isinstance(panel, dict) else None
@@ -670,107 +670,4 @@ def inv_34(ctx, feat):
                    f"-- {os.path.join(os.path.relpath(_fdir, root), 'plan.yaml')}`. If this "
                    f"feature HAD tasks, restore that plan instead — a station-only stub would "
                    f"record the station and silently discard the task history.")
-    return bad, warn
-
-# --- INV-44 (FEAT-1714 T-03): a REJECTED record has exactly one shape. `rejected` is the
-# orchestrator's first-run verdict that the ticket is wrong or superseded — one run, zero
-# cycles, one reject judgement, nothing signed, no panel. Each dimension is its own line
-# with its own remedy, because a rejection that spent cycles, ran a lead, or sits under a
-# signature is not a rejection but an abandoned build wearing the wrong station; and a
-# conforming rejected record is exempt from the approval and plan-panel demands ONLY by
-# being at this station (INV-32 keys on an approved plan; the approval gate skips terminal
-# stations), never by weakening those demands elsewhere.
-def _inv44_cycles(_feat44, _doc44):
-    """The zero-cycles dimension of the rejected shape."""
-    bad = []
-    _cu44 = _doc44.get("cycles_used")
-    if not (isinstance(_cu44, int) and not isinstance(_cu44, bool) and _cu44 == 0):
-        bad.append(f"INV-44 {_feat44}: rejected with cycles_used={_cu44!r} — a rejection is "
-                   f"decided at first-run intake before any gate and costs zero cycles; a record "
-                   f"that spent cycles was built, not rejected (set the honest station).")
-    return bad
-
-
-def _inv44_runs(_feat44, _doc44):
-    """The one-orchestrator-run dimension of the rejected shape."""
-    bad = []
-    _runs44 = [e for e in (_doc44.get("runs") or []) if isinstance(e, dict)]
-    if len(_runs44) != 1:
-        bad.append(f"INV-44 {_feat44}: rejected with {len(_runs44)} run(s) recorded — a "
-                   f"rejection is ONE orchestrator-owned run; {'none ran' if not _runs44 else 'more than one means a lead was dispatched'}, "
-                   f"so either the station or the ledger is wrong.")
-    else:
-        _agent44 = _runs44[0].get("agent")
-        if _agent44 != "harness-orchestrator":
-            bad.append(f"INV-44 {_feat44}: the one run is owned by {_agent44!r}, not "
-                       f"harness-orchestrator — a rejection dispatches no lead; the orchestrator "
-                       f"reads the ticket and returns.")
-    return bad
-
-
-def _inv44_judgement(_feat44, _doc44):
-    """The recorded-reject-judgement dimension of the rejected shape."""
-    bad = []
-    _js44 = [j for j in (_doc44.get("judgements") or []) if isinstance(j, dict)]
-    if not any(j.get("kind") == "reject" for j in _js44):
-        bad.append(f"INV-44 {_feat44}: rejected with no judgements[] entry of kind reject — an "
-                   f"unrecorded rejection is an unrecorded judgement (DEC-230); record it with "
-                   f"feature-record.py judgement --kind reject --decision <issue|none>.")
-    return bad
-
-
-def _inv44_plan_approval(_feat44, _pdoc44):
-    """The nothing-signed dimension of the rejected shape: plan.yaml's approval."""
-    bad = []
-    _appr44 = _pdoc44.get("approval") if isinstance(_pdoc44, dict) else None
-    if isinstance(_appr44, dict) and str(_appr44.get("status", "")).strip() == "approved":
-        bad.append(f"INV-44 {_feat44}: rejected but plan.yaml's approval is approved — a "
-                   f"rejection happens BEFORE signature; a signed plan that is then refused is "
-                   f"abandoned, not rejected.")
-    return bad
-
-
-def _inv44_brief_approval(_feat44, briefs):
-    """The nothing-signed dimension of the rejected shape: BRIEF.md's ## Approval."""
-    bad = []
-    _brief44 = briefs.get(_feat44)
-    if _brief44 and re.search(r"(?m)^status:\s*approved\b", _brief44):
-        bad.append(f"INV-44 {_feat44}: rejected but BRIEF.md's ## Approval reads approved — "
-                   f"nothing is signed on a rejected feature.")
-    return bad
-
-
-def _inv44_panel(_feat44, _pdoc44):
-    """The no-panel dimension of the rejected shape."""
-    bad = []
-    if "panel" in _pdoc44:
-        bad.append(f"INV-44 {_feat44}: rejected but plan.yaml carries a panel mapping — no "
-                   f"panel runs on a rejected feature; its presence means the plan phase ran.")
-    return bad
-
-
-def _inv44_dimensions(_feat44, _doc44, _pdoc44, briefs):
-    """Every dimension of the one rejected shape, each its own line, in report order."""
-    return (_inv44_cycles(_feat44, _doc44)
-            + _inv44_runs(_feat44, _doc44)
-            + _inv44_judgement(_feat44, _doc44)
-            + _inv44_plan_approval(_feat44, _pdoc44)
-            + _inv44_brief_approval(_feat44, briefs)
-            + _inv44_panel(_feat44, _pdoc44))
-
-
-def inv_44(ctx, feat):
-    bad, warn = [], []
-    briefs, plan_docs = ctx.briefs, ctx.plan_docs
-    _fd44 = ctx.feature_dir(feat)
-    if ctx.station(feat) != 'rejected':
-        return bad, warn
-    _feat44 = feat
-    if ctx.record_error(feat) is not None:
-        bad.append(f"INV-44 {_feat44}: station is rejected but feature.json is unreadable, so "
-                   f"the rejection's one-run/zero-cycle shape cannot be verified.")
-        return bad, warn
-    _doc44 = ctx.record(feat)[0] or {}
-    _pdoc44 = plan_docs.get(_feat44) or {}
-    bad.extend(_inv44_dimensions(_feat44, _doc44, _pdoc44, briefs))
     return bad, warn

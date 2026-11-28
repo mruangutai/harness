@@ -3,7 +3,6 @@ import os, re
 import artifact_accessors
 import feature_corpus
 import harness_boundary
-from check_state.ctx import FINISHED_STATIONS
 # --- INV-21 (D-05): a mirrored feature whose task issues are recorded but whose
 # container (parent) never was — `ship`/`abandon` cannot close it and `open` will not
 # re-derive it (the mirror is write-only, DEC-138). Warn, not violation (D-05): the
@@ -438,7 +437,7 @@ def _inv26_github_numbers(_gblk26, _issues26):
 def _inv26_feature_numbers(ctx, _feat26, plan_docs):
     if not plan_docs.get(_feat26):
         return set()
-    if ctx.station(_feat26) in FINISHED_STATIONS:
+    if ctx.is_finished(_feat26):
         return set()
     _fj26 = ctx.record(_feat26)[0] or {}
     _gblk26 = _fj26.get("github") or {}
@@ -482,7 +481,7 @@ def _inv26_projected(_gb, _feat, _pdoc, _fj, _issues):
     return bad, _projected
 
 
-def _inv26_accepted(_want, _tstat, _tid, _station):
+def _inv26_accepted(_want, _tstat, _tid, _station, window=False):
     # D-24, on the operator's ruling 4 of 2026-08-23 (FEAT-33 T-22). Under
     # D-23 a done task's sub-issue is deliberately left OPEN so it can hold its
     # column through the whole Review phase.
@@ -507,12 +506,16 @@ def _inv26_accepted(_want, _tstat, _tid, _station):
     _accept = {_want}
     if _tstat.get(_tid) == "done" and _station == "review":
         _accept |= {"review", "building"}
+    # THE PR WINDOW (DEC-262): `ship` may already have run elsewhere while this checkout's
+    # default branch is stale, so a card at done is accepted for every card.
+    if window:
+        _accept |= {"done"}
     _wanttxt = (_want if len(_accept) == 1
                 else ", ".join(sorted(_accept)[:-1]) + " or " + sorted(_accept)[-1])
     return _accept, _wanttxt
 
 
-def _inv26_task_card(_gb, _stations, _station, _feat, _tid, _num, _projected, _tstat):
+def _inv26_task_card(_gb, _stations, _station, _feat, _tid, _num, _projected, _tstat, window):
     bad = []
     # THE FAIL-OPEN IS DELETED (D-11). This read `if _want is None: continue`, so a
     # recorded sub-issue that the placement rule did not place went unexamined. A
@@ -524,7 +527,7 @@ def _inv26_task_card(_gb, _stations, _station, _feat, _tid, _num, _projected, _t
                    f"{_tstat.get(_tid, 'ready')!r} and no card placement follows from "
                    f"it, so the board cannot be checked against the plan.")
         return bad
-    _accept, _wanttxt = _inv26_accepted(_want, _tstat, _tid, _station)
+    _accept, _wanttxt = _inv26_accepted(_want, _tstat, _tid, _station, window)
     _found, _reason = _gb.read_station(_stations, _num)
     if _reason:
         # CANNOT VERIFY, NOT CLEAN. A lookup that misses leaves both sides of
@@ -540,31 +543,37 @@ def _inv26_task_card(_gb, _stations, _station, _feat, _tid, _num, _projected, _t
     return bad
 
 
-def _inv26_task_cards(_gb, _stations, _station, _feat, _issues, _projected, _tstat):
+def _inv26_task_cards(_gb, _stations, _station, _feat, _issues, _projected, _tstat, window):
     bad = []
     for _tid in sorted(_issues):
         _num = _issues[_tid]
-        bad += _inv26_task_card(_gb, _stations, _station, _feat, _tid, _num, _projected, _tstat)
+        bad += _inv26_task_card(_gb, _stations, _station, _feat, _tid, _num, _projected, _tstat,
+                                window)
     return bad
 
 
-def _inv26_parent_card(_gb, _stations, _feat, _fj, _projected):
-    bad = []
+def _inv26_card_ok(found, want, window):
+    """Whether a parent or source card at `found` agrees with the projected `want`; in the PR
+    window (DEC-262) a card already at done agrees too."""
+    return found == want or (window and found == "done")
+
+
+def _inv26_parent_card(_gb, _stations, _feat, _fj, _projected, window):
     _parent = (_fj.get("github") or {}).get("parent")
-    if isinstance(_parent, int):
-        _parent_want = _projected.get(_parent)
-        if _parent_want is not None:
-            _pfound, _preason = _gb.read_station(_stations, _parent)
-            if _preason:
-                bad.append(f"INV-26 CANNOT VERIFY {_feat} parent (issue #{_parent}): "
-                           f"{_preason}. The plan projects {_parent_want}.")
-            elif _pfound != _parent_want:
-                bad.append(f"INV-26 {_feat} parent (issue #{_parent}): the plan projects "
-                           f"{_parent_want} — the board reads {_pfound}.")
-    return bad
+    _parent_want = _projected.get(_parent) if isinstance(_parent, int) else None
+    if _parent_want is None:
+        return []
+    _pfound, _preason = _gb.read_station(_stations, _parent)
+    if _preason:
+        return [f"INV-26 CANNOT VERIFY {_feat} parent (issue #{_parent}): "
+                f"{_preason}. The plan projects {_parent_want}."]
+    if _inv26_card_ok(_pfound, _parent_want, window):
+        return []
+    return [f"INV-26 {_feat} parent (issue #{_parent}): the plan projects "
+            f"{_parent_want} — the board reads {_pfound}."]
 
 
-def _inv26_source_card(_gb, _stations, _feat, _source, _projected):
+def _inv26_source_card(_gb, _stations, _feat, _source, _projected, window):
     bad = []
     if not isinstance(_source, int):
         return bad
@@ -575,62 +584,70 @@ def _inv26_source_card(_gb, _stations, _feat, _source, _projected):
     if _sreason:
         bad.append(f"INV-26 CANNOT VERIFY {_feat} source (issue #{_source}): "
                    f"{_sreason}. The plan projects {_source_want}.")
-    elif _sfound != _source_want:
+    elif not _inv26_card_ok(_sfound, _source_want, window):
         bad.append(f"INV-26 {_feat} source (issue #{_source}): the plan projects "
                    f"{_source_want} — the board reads {_sfound}.")
     return bad
 
 
-def _inv26_source_cards(_gb, _stations, _feat, _fj, _projected):
+def _inv26_source_cards(_gb, _stations, _feat, _fj, _projected, window):
     bad = []
     for _source in (_fj.get("github") or {}).get("source_issues") or []:
-        bad += _inv26_source_card(_gb, _stations, _feat, _source, _projected)
+        bad += _inv26_source_card(_gb, _stations, _feat, _source, _projected, window)
     return bad
 
 
-def _inv26_feature(ctx, _gb, _stations, plan_docs, _feat):
-    bad = []
+def _inv26_window(ctx, _feat, _pdoc):
+    """`(plan, station, window)` as INV-26 checks `_feat`, or None when it is finished.
+
+    THE PR WINDOW (DEC-262). A finished feature -- abandoned, or done and shipped, i.e. done on
+    the default branch too -- is exempt: `ship` moved its cards and the plan no longer projects
+    them. A done feature NOT yet shipped is in the PR window: its branch wrote done before the
+    merge, ship has not run, and its cards still sit where the review phase left them. It is
+    checked exactly as at station review, and a card at done is also accepted, since ship may
+    already have run elsewhere while the local default branch is stale."""
+    if ctx.is_finished(_feat):
+        return None
     _station = ctx.station(_feat)
+    if _station != "done":
+        return _pdoc, _station, False
+    return dict(_pdoc, status="review"), "review", True
+
+
+def _inv26_feature(ctx, _gb, _stations, plan_docs, _feat):
     _pdoc = plan_docs.get(_feat)
     if not _pdoc:
         # No plan.yaml, or one that did not load. Other invariants own both — the
         # load failure is already a violation above, and restating it here would
         # report one defect twice.
-        return bad
+        return []
 
     # THE FEATURE.JSON READ STAYS — this block reads `github.issues`, `github.parent`
     # and `factory.issues` off `_fj` further down. Only the STATION moved to plan.yaml.
     _fj = ctx.record(_feat)[0] or {}
-
-    # THE TERMINAL EXEMPTION. `ship` writes the parent's card to the done station and
-    # records the terminal station, while the plan-derived station would still say
-    # review — so without this every shipped feature is a permanent false violation.
-    #
-    # THE CONDITION NOW KEYS ON plan.yaml's STATION (FEAT-41 T-07) rather than
-    # feature.json's status, which is the only change here: one file records the station.
-    if _station in FINISHED_STATIONS:
-        return bad
-
+    subject = _inv26_window(ctx, _feat, _pdoc)
 
     # INV-26 only compares cards recorded by the GitHub mirror. A feature with no
     # mirrored task issue has no board projection to verify; mirror opening owns its
     # separate lifecycle obligation.
     _issues = ((_fj.get("github") or {}).get("issues") or {})
-    if not _issues:
-        return bad
+    if subject is None or not _issues:
+        return []
+    return _inv26_cards(_gb, _stations, _feat, _fj, _issues, subject)
 
+
+def _inv26_cards(_gb, _stations, _feat, _fj, _issues, subject):
+    """Every card finding for one checked feature, `subject` being `_inv26_window`'s triple."""
+    _pdoc, _station, window = subject
     _tstat = _inv26_task_status(_pdoc)
-
-    _pbad, _projected = _inv26_projected(_gb, _feat, _pdoc, _fj, _issues)
-    bad += _pbad
+    bad, _projected = _inv26_projected(_gb, _feat, _pdoc, _fj, _issues)
     if _projected is None:
         return bad
-
-    bad += _inv26_task_cards(_gb, _stations, _station, _feat, _issues, _projected, _tstat)
-
+    bad += _inv26_task_cards(_gb, _stations, _station, _feat, _issues, _projected, _tstat,
+                             window)
     # Parent and source cards are compared through the same projection as task cards.
-    bad += _inv26_parent_card(_gb, _stations, _feat, _fj, _projected)
-    bad += _inv26_source_cards(_gb, _stations, _feat, _fj, _projected)
+    bad += _inv26_parent_card(_gb, _stations, _feat, _fj, _projected, window)
+    bad += _inv26_source_cards(_gb, _stations, _feat, _fj, _projected, window)
     return bad
 
 

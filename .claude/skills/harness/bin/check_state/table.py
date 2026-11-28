@@ -15,7 +15,7 @@ from check_state.feature_record import (
     inv_7,
 )
 from check_state.host import inv_19, inv_42, inv_45, inv_48
-from check_state.plan import inv_3, inv_32, inv_34, inv_35, inv_4, inv_44, inv_5
+from check_state.plan import inv_3, inv_32, inv_34, inv_35, inv_4, inv_5
 from check_state.worktrees import inv_25, inv_27, inv_29, inv_31
 # INV-10 IS GONE, AND THE NUMBER IS RETIRED WITH IT. It ran check-docs.sh, the
 # propagation checker, which no longer exists: the operator struck the whole
@@ -180,10 +180,6 @@ INVARIANTS = (
         Inv("INV-40", inv_40, "feature", (_FEATURE_JSON, _BRIEF, _PLAN_YAML),
             "every autonomous judgement -- mission, regate, amendment -- leaves a ledger entry", "DEC-229"),
     ), collate=collate_feat59),
-    Group("rejected-shape", (
-        Inv("INV-44", inv_44, "feature", (_FEATURE_JSON, _PLAN_YAML, _BRIEF),
-            "a REJECTED record has exactly one shape: one run, zero cycles, a reject judgement, nothing signed", "DEC-230"),
-    )),
 )
 
 # Retired numbers stay in the catalogue so `--list` and old digests resolve; a retired number
@@ -192,7 +188,7 @@ RETIRED = {
     "INV-9": "DEC-233 — host enforcement moved to OMP; INV-45 grades the port surface",
     "INV-10": "check-docs.sh struck — a decision the tree contradicts is removed, not marked stale",
     "INV-13": "DEC-256 — the validated loader defaults an absent github block and refuses sync without a pinned repo",
-    "INV-28": "DEC-252 — a shipped feature is checked for nothing; gh-sync.py ship records the PR",
+    "INV-28": "DEC-252 — a shipped feature is checked for nothing; nothing records the PR since DEC-262",
     "INV-30": "DEC-252 — a shipped feature is checked for nothing; gh-sync.py ship closes the milestone",
     "INV-8": "DEC-263 — run directories are local working files no CI gate reads",
     "INV-12": "DEC-263 — run directories are local working files no CI gate reads",
@@ -205,4 +201,5 @@ RETIRED = {
     "INV-46": "DEC-263 — run digests are local working files no CI gate reads",
     "INV-47": "DEC-263 — member review notes are local working files no CI gate reads",
     "INV-51": "DEC-263 — run directories are local working files no CI gate reads",
+    "INV-44": "DEC-262 — rejected is deleted; abandoned is the one terminal outcome besides shipping",
 }

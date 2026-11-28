@@ -114,8 +114,6 @@ def case_classify():
         # station OUTSIDE THE VOCABULARY is "unresolved" — the strict predicate's miss is
         # reported, never folded into "not terminal" (the silent non-reclaim this module exists
         # to prevent) and never a traceback out of classify().
-        _commit_feature(repo, "FEAT-07-rejected-thing", {}, plan_station="rejected")
-        rejected_dest = _add_wt(repo, "FEAT-07-rejected-thing")
         _commit_feature(repo, "FEAT-08-capitalised", {}, plan_station="Done")
         capitalised_dest = _add_wt(repo, "FEAT-08-capitalised")
 
@@ -157,10 +155,6 @@ def case_classify():
                          "never exempt_absent",
                          bool(r) and r["klass"] == "unresolved",
                          f"record: {r}"))
-
-        r = get(rejected_dest)
-        results.append(("landed rejected -> terminal, like every FINISHED station",
-                         bool(r) and r["klass"] == "terminal", f"record: {r}"))
 
         r = get(capitalised_dest)
         results.append(("landed station outside the vocabulary -> unresolved, naming the value, "
@@ -724,14 +718,11 @@ def case_plan_station_is_the_landed_authority():
     instead of calling it terminal, which is the silent direction: a terminal worktree that
     never gets reclaimed. The `review` feature is the NEGATIVE CONTROL, and it is load-bearing:
     without it "terminal" could be what this reader returns for ANY feature carrying a
-    plan.yaml. FEAT-1714 T-03: a landed `rejected` plan is terminal too — the feature will
-    never build, and its worktree is what INV-29 reclaims."""
+    plan.yaml."""
     with tempfile.TemporaryDirectory() as tmp:
         got = _landed_station_records(tmp, [("FEAT-70-plan-done", "done"),
-                                            ("FEAT-71-plan-review", "review"),
-                                            ("FEAT-72-plan-rejected", "rejected")])
-    done, review, rejected = (got["FEAT-70-plan-done"] or {}, got["FEAT-71-plan-review"],
-                              got["FEAT-72-plan-rejected"] or {})
+                                            ("FEAT-71-plan-review", "review")])
+    done, review = got["FEAT-70-plan-done"] or {}, got["FEAT-71-plan-review"]
     return [
         ("T-07: plan.yaml station `done` -> terminal, with NO feature.json status present",
          done.get("klass") == "terminal", f"got {done!r}"),
@@ -739,9 +730,6 @@ def case_plan_station_is_the_landed_authority():
          "done" in done.get("reason", ""), f"got {done.get('reason')!r}"),
         ("T-07 NEGATIVE CONTROL: station `review` is NOT terminal -- omitted entirely",
          review is None, f"got {review!r}"),
-        ("FEAT-1714: plan.yaml station `rejected` -> terminal, reason naming the station",
-         rejected.get("klass") == "terminal" and "rejected" in rejected.get("reason", ""),
-         f"got {rejected!r}"),
     ]
 
 

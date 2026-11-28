@@ -1245,13 +1245,6 @@ with tempfile.TemporaryDirectory() as base:
     check("audit STATUS: exemption 1 -- Abandoned is exempt, no STATUS finding",
           r.returncode == 0 and "STATUS" not in r.stdout, repr(r.stdout))
 
-with fresh_root() as (base, root):
-    write_feature(root, "widget", "FEAT-REJECTED", plan_station="rejected", parent=602,
-                  github_issues={"T-01": 603})
-    r, log = run(root, ["audit"], stations=_stations_json({602: "Backlog"}))
-    check("audit STATUS: rejected is terminal and has no board-column finding",
-          r.returncode == 0 and "STATUS" not in r.stdout, repr(r.stdout))
-
 with tempfile.TemporaryDirectory() as base:
     # Exemption 2 -- no recorded parent (INV-21's finding, not this one).
     root = os.path.join(base, "root")

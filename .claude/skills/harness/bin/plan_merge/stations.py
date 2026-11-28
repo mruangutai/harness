@@ -1,14 +1,11 @@
 """`set-task-station` / `set-feature-station`, station classification, and the approval reset/resume family. (FEAT-70)"""
-import os
 import re
 import sys
 from datetime import datetime
 from datetime import timezone
 
 import factory_config
-import feature_corpus
 import harness_merge
-import working_files
 from plan_merge.text import (
     ITEM_ID_RE, _approval_span, _field_lines, _index_top_keys, _sub_key_lines,
 )
@@ -95,15 +92,15 @@ def _task_statuses(resulting_doc):
 
 
 def _review_complete(statuses):
-    """Non-empty and every task finished (FEAT-61 T-02): done, abandoned or rejected. A rejected
-    task completes review exactly as an abandoned one does — neither is work still to happen."""
+    """Non-empty and every task finished (FEAT-61 T-02): done or abandoned. An abandoned task
+    completes review — it is not work still to happen."""
     return bool(statuses) and all(factory_config.is_finished(status) for status in statuses)
 
 
 # HISTORICAL ONE-OFF, SPELLED ON PURPOSE (FEAT-61 T-02). This is NOT ACTIVE_STATIONS and NOT
 # FINISHED_STATIONS, and must not be derived from either: `finished` is not evidence that work
-# started — abandoned can happen before execution and rejected happens at intake — so a plan whose
-# only non-ready tasks are abandoned or rejected resumes at ready, not building. `plan` and `ready`
+# started — abandoned can happen before execution — so a plan whose only non-ready tasks are
+# abandoned resumes at ready, not building. `plan` and `ready`
 # are not evidence either. Exactly building, review and done are.
 _WORK_STARTED = ("building", "review", "done")
 
@@ -145,7 +142,7 @@ def _approval_reset_context(base_doc):
     if not isinstance(base_doc, dict):
         return None
     interrupted_phase = base_doc.get("status") or "plan"
-    # A finished feature (done, abandoned, rejected) or a backlog one is never paused at plan;
+    # A finished feature (done or abandoned) or a backlog one is never paused at plan;
     # a feature station outside the vocabulary raises here (FEAT-61 T-02, D-03).
     if not factory_config.is_active(interrupted_phase):
         return None
@@ -369,45 +366,4 @@ def cmd_set_feature_station(args):
         sys.exit(refusal.code)
     print(f"STATION {resolved} -> {args.station}")
     print(f"APPLIED {resolved}")
-    if args.station == "rejected":
-        sys.exit(_clean_rejected(resolved))
     sys.exit(0)
-
-
-def _clean_rejected(plan_path):
-    """Remove the feature's local working files once `rejected` has landed (FEAT-2641 D-05,
-    DEC-263). 0 when clean or nothing to clean; 10 when the station is recorded but cleanup
-    failed, with the paths already removed and the retry command."""
-    feature_dir = os.path.dirname(plan_path)
-    removed = []
-
-    def emit(line):
-        print(f"plan-merge: {line}")
-        if line.startswith("removed "):
-            removed.append(line[len("removed "):])
-
-    try:
-        notes = working_files.project_notes(feature_dir)
-        owner_root = feature_corpus.owner_root(feature_dir) if notes else None
-        if not working_files.targets(feature_dir, owner_root):
-            print(f"plan-merge: no working files to clean for {os.path.basename(feature_dir)}")
-            return 0
-        working_files.clean(feature_dir, owner_root, emit=emit)
-        return 0
-    except (working_files.WorkingFilesError, feature_corpus.CorpusError, OSError) as exc:
-        print(f"plan-merge: station rejected was recorded in {plan_path}, but working-file "
-              f"cleanup failed: {exc}", file=sys.stderr)
-        for path in removed:
-            print(f"plan-merge: removed before the failure: {path}", file=sys.stderr)
-        print(f"plan-merge: retry the cleanup alone with: {_retry_command(feature_dir)} - do "
-              f"not write the station again", file=sys.stderr)
-        return 10
-
-
-def _retry_command(feature_dir):
-    """working_files.retry_command, or a sentence naming why none resolves: this report runs
-    after the station landed, so a lookup failure must not turn exit 10 into a traceback."""
-    try:
-        return working_files.retry_command(feature_dir)
-    except working_files.WorkingFilesError as exc:
-        return f"feature-worktree.py clean (no command resolves: {exc})"

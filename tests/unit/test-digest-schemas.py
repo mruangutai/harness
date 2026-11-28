@@ -89,7 +89,7 @@ VALID = {
                          "severity_max", "critical!"),
     "harness-orchestrator": ({"feature": "FEAT-1", "status": "in_review",
                               "runs": [{"id": "r1", "squad": "plan", "verdict": "PASS"}],
-                              "cycles_used": 2, "briefing": "none", "judgement": "none"},
+                              "cycles_used": 2, "briefing": "none"},
                              "status", "in-review"),
 }
 
@@ -427,19 +427,12 @@ class PersonaSchemas(unittest.TestCase):
     def test_list_entry_shapes(self):
         self.assertTrue(errors("harness-orchestrator", make("harness-orchestrator", runs=["r1"])))
 
-    def test_reject_judgement_binds_to_status(self):
+    def test_orchestrator_refuses_rejected_status_and_any_judgement(self):
+        """DEC-262: `rejected` left the status enum and `judgement` left the schema."""
         o = "harness-orchestrator"
-        judgement = {"kind": "reject", "superseded_by": 12, "reason": "wrong ticket"}
-        self.assertEqual(errors(o, make(o, status="rejected", cycles_used=0,
-                                        judgement=judgement)), [])
-        self.assertEqual(errors(o, make(o, status="rejected", cycles_used=0,
-                                        judgement={**judgement, "superseded_by": "none"})), [])
-        self.assertTrue(errors(o, make(o, status="rejected", cycles_used=0, judgement="none")))
-        self.assertTrue(errors(o, make(o, status="rejected", cycles_used=1, judgement=judgement)))
-        self.assertTrue(errors(o, make(o, judgement=judgement)))
-        for bad in ({**judgement, "kind": "close"}, {**judgement, "superseded_by": 0},
-                    {**judgement, "by": "x"}, {**judgement, "reason": "r" * 241}):
-            self.assertTrue(errors(o, make(o, status="rejected", cycles_used=0, judgement=bad)))
+        self.assertTrue(errors(o, make(o, status="rejected")))
+        for judgement in ("none", {"kind": "reject", "superseded_by": 12, "reason": "x"}):
+            self.assertTrue(errors(o, make(o, judgement=judgement)))
 
 
 class Resolution(unittest.TestCase):

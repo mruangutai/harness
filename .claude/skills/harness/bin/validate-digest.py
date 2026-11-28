@@ -1043,7 +1043,7 @@ def _read_feature_branch(feature_dir):
     SEC-01's SHA binding already rejects an unreadable/unpinned feature.json
     elsewhere, and a legitimate feature.json may genuinely carry no branch
     (`branch: none` — e.g. FEAT-01, FEAT-15, FEAT-19 in this repo). "Cannot
-    tell" here must mean "nothing to corroborate", never "reject".
+    tell" here must mean "nothing to corroborate", never a refusal.
     """
     fj_path = os.path.join(feature_dir, "feature.json")
     try:
@@ -1083,7 +1083,7 @@ def _branch_corroboration_error(feature_dir, current_branch):
     and reuse ITS pin. This corroborates against the one thing no digest
     controls: the checkout the validator is actually running in. ADDITIVE
     ONLY — it may turn an accept into a reject, never the reverse — so either
-    side being unknown means "nothing to corroborate", not "reject":
+    side being unknown means "nothing to corroborate", not a refusal:
       - `current_branch` is None (undeterminable checkout): behave as today.
       - the feature's `branch` is None (absent or `none`, a real recorded
         state — FEAT-01/15/19): behave as today.
@@ -1389,28 +1389,9 @@ def _field_message(canonical, field, digest, message):
         return (f"task={value!r} is not a task id — write your task's `T-NN` id exactly "
                 f"as your dispatch carries it (T-05), or `none` if this dispatch carries "
                 f"no PLAN task.")
-    if canonical == "harness-orchestrator" and field in ("judgement", "cycles_used"):
-        return _rejection_message(field, value, digest.get("status"))
     if _ENUM_MISS_RE.search(message):
         return _enum_message(canonical, field, value)
     return None
-
-
-def _rejection_message(field, value, status):
-    """FEAT-1714's `status: rejected` pairing: one judgement mapping and zero cycles on a
-    rejection, and `judgement: none` on every other status."""
-    if field == "cycles_used":
-        return (f"cycles_used={value!r} on status: rejected — a first-run rejection spends "
-                f"no cycle; write 0." if status == "rejected" else None)
-    if status != "rejected":
-        return (f"judgement={value!r} on status: {status} — judgement is `none` unless "
-                f"status is rejected.")
-    if isinstance(value, dict):
-        return None  # a mapping's own key faults are reported at their paths
-    return (f"judgement={value!r} on status: rejected — a rejection carries one mapping "
-            f"{{kind: reject, superseded_by: <positive int or none>, reason: <one line, "
-            f"at most 240 characters>}}.")
-
 
 def _at(obj, parts):
     for part in parts:

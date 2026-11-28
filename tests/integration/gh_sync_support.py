@@ -245,7 +245,7 @@ def nested_feature_dir(feat_name="FEAT-77-test"):
     """A fresh tempdir's feature directory nested under a realistic
     .harness/features/<feat_name>/ shape (matching `stage()`'s own convention and
     feature_record.write.FEATURE_JSON_TAIL) — required for any fixture that reaches
-    save_recorded/_record_status/_record_pr now that they route through the locked,
+    save_recorded/_record_status now that they route through the locked,
     destination-checked feature_record.write.write_feature_json (stale-anchor-write-hazard
     cycle 2). A bare tempdir passed a feature.json worked only because those write sites
     carried no destination check at all before this feature."""
@@ -599,8 +599,7 @@ def write_plan_yaml(feat_dir, feat_name, task_statuses, source_issues=None, appr
         for key, value in approval.items():
             lines.append(f"  {key}: {value}")
     if not task_statuses:
-        # A plan with no tasks is legal ONLY as the station-only record (FEAT-41 T-19) —
-        # the shape a first-run reject leaves behind (FEAT-1714).
+        # A plan with no tasks is legal ONLY as the station-only record (FEAT-41 T-19).
         lines.append("station_only: true")
     lines.append("tasks:" + (" []" if not task_statuses else ""))
     for tid, status in task_statuses:
@@ -781,7 +780,8 @@ def stage_ship(tmp, feat_name, issues, parent=40, source_issues=None, milestone=
     checkout."""
     feat = stage_station(tmp, feat_name, [(t, "done") for t in issues],
                           issues=issues, parent=parent, milestone=milestone,
-                          source_issues=source_issues, feature_status="Review")
+                          source_issues=source_issues, feature_status="Review",
+                          plan_station="done")
     if source_issues:
         # feature.json's github.source_issues is the MIRROR `load_recorded` reads; plan.yaml's
         # own top-level field is what `open` copies from. `stage_station` writes only the
@@ -797,7 +797,53 @@ def stage_ship(tmp, feat_name, issues, parent=40, source_issues=None, milestone=
         open(marker, "w").write("teams: []\n")
     if validated:
         write_validate_handoff(feat)
+    land_on_main(tmp)
     return feat
+
+
+def _git(tmp, *args):
+    return subprocess.run(["git", "-C", tmp, *args], check=True, capture_output=True, text=True)
+
+
+def _git_repo_on_main(tmp):
+    """Make TMP a git repository on main with a local identity (idempotent)."""
+    if not os.path.isdir(os.path.join(tmp, ".git")):
+        _git(tmp, "init", "-q", "-b", "main")
+        _git(tmp, "config", "user.email", "fixture@example.invalid")
+        _git(tmp, "config", "user.name", "fixture")
+        _git(tmp, "config", "commit.gpgsign", "false")
+        # The real checkout ignores merge locks (.gitignore: `.harness/**/*.lock`).
+        with open(os.path.join(tmp, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
+            f.write(".harness/**/*.lock\n")
+
+
+def land_on_main(tmp):
+    """Commit everything staged under TMP on main, so a feature at done there is shipped
+    (DEC-262: done here AND on the default branch)."""
+    _git_repo_on_main(tmp)
+    _git(tmp, "add", "-A")
+    _git(tmp, "commit", "-q", "--allow-empty", "-m", "fixture: land on main")
+
+
+def on_feature_branch(tmp, feat_dir, build_entry="opened"):
+    """Commit the staged feature on main, then check out feat/<feature dir name>, the branch
+    feature.json records. BUILD_ENTRY (None leaves it untouched) sets github.build_entry."""
+    branch = "feat/" + os.path.basename(feat_dir)
+    fj = os.path.join(feat_dir, "feature.json")
+    with open(fj, encoding="utf-8") as f:
+        doc = json.load(f)
+    doc["branch"] = branch
+    if build_entry is not None:
+        doc.setdefault("github", {})["build_entry"] = build_entry
+    with open(fj, "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=2)
+    land_on_main(tmp)
+    _git(tmp, "checkout", "-q", "-b", branch)
+    return branch
+
+
+def head(tmp):
+    return _git(tmp, "rev-parse", "HEAD").stdout.strip()
 
 
 def ship_env(tmp, stations, children=None, **extra):

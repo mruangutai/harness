@@ -272,8 +272,11 @@ You still run the matrix; `validate-digest.py` no longer runs it again. An uncon
    `<HARNESS_FEATURE_TREE_ROOT>/.harness/<repo>/features/<FEAT>/runs/<run-id>/qa/`.
 2. From your managed review-pin checkout, run each satisfied active `unit`/`integration` kind
    **once** with DEC-255's production runner command, writing that absolute
-   `qa/manifest-<kind>.json`. In a fix run the checkout is the fixed tip, clean outside the
-   feature's own directory (DEC-255), and the run is the fix run (`fix-c<N>-validator`).
+   `qa/manifest-<kind>.json`. In a fix run the checkout is the fixed tip: the worktree HEAD,
+   which may sit one commit past `review_sha` when that commit changes only `feature.json` (the
+   run-start and pin record). The receipt's tested commit is that HEAD, not `review_sha`. The
+   checkout stays clean outside the feature's own directory (DEC-255), and the run is the fix
+   run (`fix-c<N>-validator`).
 3. Keep in your note, beside the named SC and fail-first evidence, one summary per suite: what
    ran (the runner command and kind), at which commit, the verdict and the pass/fail/skip counts.
    Write the runner's raw output to the feature's `scratch/`

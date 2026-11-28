@@ -3,6 +3,7 @@ import glob, json, os, re, subprocess
 import artifact_accessors
 import harness_boundary
 import harness_yaml
+import shipped
 from feature_record import read as record_read
 def read(p):
     """The file's text, or None when it is absent, unreadable or not UTF-8."""
@@ -45,37 +46,6 @@ def station_of(plan_doc):
     token = str(plan_doc.get("status", "")).split()
     return token[0] if token else ""
 
-# SHIPPED IS ONE LINE OF TEXT, NEVER A PARSE (FEAT-2206). A shipped feature is checked for
-# nothing, so deciding that a feature shipped must not depend on anything that can change after
-# it shipped: not the strict plan loader, not the plan schema, not the YAML library. The decision
-# reads exactly one column-zero `status:` line. Anything else -- no plan, unreadable bytes, no such
-# line, two status keys whatever their values, a status nested under another key -- is "not
-# shipped", and the feature keeps every check (fail closed: a plan nobody can read is never
-# silently excused). Keys are counted before any value is read, so a second declaration whose
-# value is a list, empty or a number still makes the plan ambiguous rather than invisible.
-_STATUS_KEY = re.compile(r"""^(['"]?)status\1[ \t]*:""", re.M)
-_STATUS_LINE = re.compile(r"^status:[ \t]*(['\"]?)([A-Za-z][\w-]*)\1[ \t]*(?:#.*)?$", re.M)
-
-
-def lenient_station(feature_dir):
-    """The station on plan.yaml's single top-level `status:` line, or "" when the plan does not
-    declare exactly one top-level status key, or that one key's value is not a plain token."""
-    try:
-        with open(os.path.join(feature_dir, "plan.yaml"), encoding="utf-8") as fh:
-            text = fh.read()
-    except (OSError, UnicodeDecodeError):
-        return ""
-    if len(_STATUS_KEY.findall(text)) != 1:
-        return ""
-    found = _STATUS_LINE.findall(text)
-    return found[0][1] if len(found) == 1 else ""
-
-
-def is_shipped(feature_dir):
-    """Whether the feature at `feature_dir` has shipped (station `done`)."""
-    return lenient_station(feature_dir) == "done"
-
-
 def comparison_record(path):
     """A shipped feature.json as raw comparison data: the parsed mapping, or None. Never a
     finding -- a shipped record is read only so another feature's claims can be compared with it.
@@ -90,7 +60,7 @@ def _landed_entry(entry):
     """One landed feature_corpus entry as a population triple. A shipped record reuses the
     document the census already parsed and is re-read leniently only when the strict parse gave
     none, so it still contributes its claims as comparison data."""
-    if not is_shipped(entry["path"]):
+    if not shipped.is_shipped(entry["path"]):
         return entry["id"], entry["document"], False
     doc = entry["document"]
     if not isinstance(doc, dict):
@@ -108,8 +78,8 @@ def _discover_feature_dirs(H, root):
 def _split_shipped(root, feat_dirs, keep):
     """(audit subjects, shipped set) of the features `keep` selects (None: all), sorted."""
     selected = [f for f in sorted(feat_dirs) if keep is None or f in keep]
-    shipped = {f for f in selected if is_shipped(os.path.join(root, feat_dirs[f]))}
-    return [f for f in selected if f not in shipped], shipped
+    shipped_set = {f for f in selected if shipped.is_shipped(os.path.join(root, feat_dirs[f]))}
+    return [f for f in selected if f not in shipped_set], shipped_set
 
 
 def approved(txt):
@@ -155,10 +125,11 @@ class Ctx:
         # silently skips every feature), but a finding that names a PATH carries the DISCOVERED
         # segment-qualified path, so a reader can open exactly what the label names.
         self.feat_dirs = _discover_feature_dirs(self.H, self.root)
-        # A SHIPPED FEATURE IS NEVER AN AUDIT SUBJECT (FEAT-2206). It leaves the subject list here,
-        # before any up-front load below opens its BRIEF, plan or STATE.md and before any
-        # per-feature row runs; only the cross-feature comparisons read it again, as data
-        # (`population`, INV-29, INV-52). `feat_dirs` keeps every discovered directory.
+        # A SHIPPED FEATURE IS NEVER AN AUDIT SUBJECT (DEC-252). Shipped is derived (DEC-262):
+        # `done` here AND on the default branch's snapshot, `shipped.is_shipped`. It leaves the
+        # subject list here, before any up-front load below opens its BRIEF, plan or STATE.md and
+        # before any per-feature row runs; only the cross-feature comparisons read it again, as
+        # data (`population`, INV-29, INV-52). `feat_dirs` keeps every discovered directory.
         self.features, self.shipped = _split_shipped(self.root, self.feat_dirs, keep)
 
     def _selected(self, tail):
@@ -262,6 +233,16 @@ class Ctx:
     def station(self, feat):
         """The feature's plan.yaml station, from the document `_load_plan_docs` parsed once."""
         return station_of(self.plan_docs.get(feat))
+
+    def is_finished(self, feat):
+        """Whether `feat` is past every check a live feature owes: a terminal station, or `done`
+        and shipped (DEC-262). A `done` feature not yet on the default branch is in the PR window
+        and is NOT finished, so it keeps every review check."""
+        station = self.station(feat)
+        if station in TERMINAL_STATIONS:
+            return True
+        return station == "done" and shipped.is_shipped(
+            os.path.join(self.root, self.feat_dirs[feat]))
 
     def _load_config(self):
         # `cj` is the validated harness.json, read ONCE here and consumed by every
@@ -411,7 +392,7 @@ class Ctx:
 
     def record_error(self, feat):
         """The FeatureJsonError the ONE parse of `feat`'s feature.json raised, or None. For the
-        rows (INV-21, INV-44) whose own finding renders it (FEAT-63 T-02)."""
+        rows (INV-21) whose own finding renders it (FEAT-63 T-02)."""
         self.record(feat)
         return self._record_errors.get(feat)
 

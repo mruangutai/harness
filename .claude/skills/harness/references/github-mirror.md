@@ -6,9 +6,11 @@ feature's lifecycle outward to GitHub — milestone, issues, board stations — 
 continues. Invalid routing or unproven local receipts are different: they refuse before any station
 change or remote mutation. Read-back purposes and command ownership remain DEC-138/DEC-203.
 
-**You own three subcommands and nothing else.** `status` for a phase you are running, `start-task`
-for a `team` task, and `reject` at first-run intake (`reject-path.md`). Signature-time `open`,
-`ship`, `abandon`, `backlog`, `record-pr` and `recover-terminal` are the main session's.
+**You own two subcommands and nothing else.** `status` for a phase you are running and `start-task`
+for a `team` task. Signature-time `open`, `finalize`, `ship`, `abandon`, `backlog` and
+`recover-terminal` are the main session's. `finalize` records `done` and commits the final records
+on the feature branch before the merge; `ship` runs post-merge from the sweep, makes GitHub writes
+only and writes no file. Nothing records the pull request number (DEC-262).
 
 | When | Run |
 |---|---|
@@ -72,10 +74,9 @@ success on state they could not read.
 | `gh-sync.py` `gh()`: any failed call, launch failure included | `SKIP` line, exit 0 | Earlier writes stand; later ones in the run do not happen. A re-run resumes from the recorded numbers. |
 | `gh-sync.py` `gh_try`: per-item ship/abandon writes (close, label, comment, detach, milestone close) | `(False, diagnostic)`; one stderr line and the next item is attempted; exit 0 | Failed items are listed, never retried. |
 | `gh-sync.py` invalid repository binding or provenance | Refusal, exit 2 | Nothing local or remote is changed. |
-| `gh-sync.py` checked label create | A gh answer that the label already exists (nonzero and `label with name … already exists`) passes. Any other failure, a launch failure included, goes to the caller's policy: `open` and `recover-terminal` take the `SKIP`, exit 0. `abandon` prints one stderr line per closed ticket and continues, exit 0. `reject` halts with its failure report, exit 1. | No label is attached after a failed create. `abandon` still attempts every other write independently, in plan order. A ticket whose close succeeds is reported as closed but not labelled, and its reseat to the backlog is attempted when a board is configured. A ticket whose close also fails is reported (`could not close`, and in the closing `FAILED n of m` line) and is neither reseated nor labelled. Later tickets, the milestone close and the local `abandoned` station write still run. `reject` has already closed and commented on the parent. Its backlog return, milestone close and `rejected` station do not run, and its report lists what landed and what did not. |
+| `gh-sync.py` checked label create | A gh answer that the label already exists (nonzero and `label with name … already exists`) passes. Any other failure, a launch failure included, goes to the caller's policy: `open` and `recover-terminal` take the `SKIP`, exit 0. `abandon` prints one stderr line per closed ticket and continues, exit 0. | No label is attached after a failed create. `abandon` still attempts every other write independently, in plan order. A ticket whose close succeeds is reported as closed but not labelled, and its reseat to the backlog is attempted when a board is configured. A ticket whose close also fails is reported (`could not close`, and in the closing `FAILED n of m` line) and is neither reseated nor labelled. Later tickets, the milestone close and, after signature, the local `abandoned` station write still run. |
 | `gh-sync.py` ordinary milestone create | On **any** failure it looks the milestone up by title; no match is the `SKIP`, exit 0. | The milestone number is recorded immediately after the create or the lookup. |
 | `gh-sync.py` ordinary create whose URL is unreadable | `SKIP`, exit 0 | Nothing is recorded. The create may have landed; find and record it before a re-run. |
-| `gh-sync.py` merged-PR list at ship | One line, no PR write, and ship continues to its status write | Same shape as zero results. |
 | `gh-sync.py` issue-type capability query fails | One line, run downgraded to labels only; never `SKIP`, never an exit | Nothing is typed this run. |
 | `gh-sync.py` board projection (`BoardError`) | One stderr line per card; later cards are attempted; exit unchanged | The card is left where it was. |
 | `board-station.py` write fails (`BoardError` or `GhError`), or the issue's state cannot be read | One stderr diagnostic, exit 0 | The card is left where it was. Its only nonzero exit is its own exit-2 refusal of a bad argument, or of a closed issue named for any station other than `done` (#2639). |
@@ -106,3 +107,24 @@ success on state they could not read.
 There is no `Abandoned` column: an abandoned card is returned to `Backlog`, closed and labelled
 `abandoned` (DEC-203 item 8). Every active phase is feature-wide; per-task status is local
 execution evidence, never a competing board column.
+
+## Abandon
+
+The main session runs the main checkout's `gh-sync.py` by its absolute path, as
+`gh-sync.py abandon <worktree-feature-dir> --reason-file <path>`, first without `--yes` and then
+with it. `--superseded-by N` puts `Superseded by #N: ` before the reason on every comment and labels
+each abandoned ticket `superseded`; `--superseded-by none` puts `No successor was named: `. With
+`--yes` it runs only on the feature branch `feature.json` records, refusing a detached HEAD, the
+default branch or any other branch before any GitHub write.
+
+- **No Build-entry receipt (before signature).** It also refuses before any GitHub write when it
+  would post no reason comment, when the worktree it would delete is not the checkout it runs in on
+  the recorded branch, and when that worktree holds uncommitted or untracked work unless
+  `--discard-uncommitted` is given. Once every reason comment and close landed it deletes that
+  worktree and its branch through `feature-worktree.py discard`; GitHub is the record. A failed
+  comment or close keeps both, and abandon is re-run once the cause is fixed.
+- **With a Build-entry receipt (after signature).** It records `abandoned`, prunes `runs/` and
+  commits that record on the feature branch. Restore every path outside the feature directory to
+  the default branch, commit, and before the pull request check that
+  `git diff --name-only <default>...HEAD` lists only the feature directory — a procedure step no
+  gate enforces. Once the PR merges, the sweep runs no ship for it and removes the worktree.

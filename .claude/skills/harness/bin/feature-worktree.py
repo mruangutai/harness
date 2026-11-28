@@ -3,9 +3,12 @@
 
 Every worktree criterion in the BRIEF is verify-automated evidence integration, and prose
 cannot be asserted (D-01) — so the worktree lifecycle ships as one CLI here, with `create`,
-`list`, `path`, `remove`, `behind` and `clean` subcommands. `clean` removes a feature's local
-working files (notes/, runs/, observations/, scratch/ and its listed project notes, DEC-263)
-once its landed or worktree record reads a terminal station, through bin/working_files.py.
+`list`, `path`, `remove`, `discard`, `behind` and `clean` subcommands. `discard` (FEAT-2643 D-06)
+deletes the worktree AND its branch of a feature whose records will never land — an abandon before
+signature — and has no landed-artifact gate; it removes only the checkout and branch its caller
+names, so it can never delete a different one. `clean` removes a feature's local working files
+(notes/, runs/, observations/, scratch/ and its listed project notes, DEC-263) once its landed
+record reads a terminal station, through bin/working_files.py.
 
 --repo accepts exactly two forms:
 
@@ -336,9 +339,9 @@ def _gate_working_files(fid, segment, dest):
     for d, count in counts.items():
         print(f"WOULD DISCARD WORKING FILES {artifact_rel}/{d}/ ({count} files)")
     retry = working_files.retry_command(os.path.join(dest, artifact_rel))
-    print(f"working files remain for {fid}: distill it (merge-gate.py merge-distill removes them "
-          f"after merging), decline the distill with gh-sync.py skip-distill, which removes them "
-          f"after recording the decline, or retry a failed cleanup with {retry}")
+    print(f"working files remain for {fid}: the post-merge sweep removes them once the feature's "
+          f"record has landed and gh-sync.py ship has run; a landed feature whose sweep kept them "
+          f"is cleaned with {retry}")
     sys.exit(4)
 
 
@@ -385,6 +388,75 @@ def _remove_worktree(owner_root, dest):
     _git_or_exit(["worktree", "prune"], owner_root)
 
     print(f"REMOVED {dest}")
+
+
+def cmd_discard(args):
+    """Delete every worktree of the feature and its branch (FEAT-2643 D-06): for a feature whose
+    records will never land. Every gate for every target runs before ANY is touched. Exit 3 for an
+    ineligible target (not a linked worktree, not the expected checkout, not on the expected
+    branch, or a git failure), exit 4 for uncommitted work and nothing else."""
+    plan = [(owner_root, artifact_segment, default_branch, dest_for(owner_root, wt_segment, args.id))
+            for _role, owner_root, wt_segment, artifact_segment, default_branch
+            in targets(args.repo)]
+    for owner_root, artifact_segment, default_branch, dest in plan:
+        _gate_discard(args, owner_root, artifact_segment, default_branch, dest)
+    for owner_root, _artifact_segment, _default_branch, dest in plan:
+        _discard_one(args, owner_root, dest)
+
+
+def _discard_refuse(cause):
+    sys.stderr.write(f"feature-worktree: discard: {cause}\n")
+    sys.exit(3)
+
+
+def _gate_discard(args, owner_root, segment, default_branch, dest):
+    """Exit 3 or 4 unless `dest` is the caller's own linked worktree on its expected branch."""
+    if not os.path.exists(dest) or os.path.realpath(dest) not in _linked_worktree_paths(owner_root):
+        _discard_refuse(f"not a linked worktree of {owner_root}: {dest}")
+    if segment is not None and os.path.realpath(dest) != os.path.realpath(args.expect_worktree):
+        _discard_refuse(f"the feature's worktree is {os.path.realpath(dest)}, not the expected "
+                        f"{os.path.realpath(args.expect_worktree)}")
+    _gate_branch(args, default_branch, dest)
+    _gate_uncommitted(args, dest)
+
+
+def _gate_branch(args, default_branch, dest):
+    """Exit 3 unless `dest` is on --expect-branch, which is never the default branch."""
+    branch = _run_git(["symbolic-ref", "--short", "-q", "HEAD"], dest).stdout.strip()
+    if branch != args.expect_branch or branch == default_branch:
+        _discard_refuse(f"{dest} is on {branch or 'a detached HEAD'}, not the expected feature "
+                        f"branch {args.expect_branch} (the default branch {default_branch} is "
+                        f"never discarded)")
+
+
+def _gate_uncommitted(args, dest):
+    """Every uncommitted or untracked path, whatever status.showUntrackedFiles says. A git
+    failure exits 3 with git's stderr, so exit 4 means uncommitted work and nothing else."""
+    r = _run_git(["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], dest)
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr)
+        sys.exit(3)
+    paths = [entry[3:] for entry in _z(r.stdout)]
+    word = "DISCARDING" if args.discard_uncommitted else "WOULD DISCARD"
+    for p in paths:
+        print(f"{word} {p}")
+    if paths and not args.discard_uncommitted:
+        print(f"{len(paths)} change(s) would be discarded in {dest}")
+        sys.exit(4)
+
+
+def _discard_one(args, owner_root, dest):
+    """THE DELETION, once every gate of every target has passed; `--dry-run` only names it."""
+    if args.dry_run:
+        print(f"WOULD DISCARD WORKTREE {dest}")
+        print(f"WOULD DELETE BRANCH {args.expect_branch}")
+        return
+    force = ["--force"] if args.discard_uncommitted else []
+    _git_or_exit(["worktree", "remove", *force, dest], owner_root)
+    _git_or_exit(["worktree", "prune"], owner_root)
+    _git_or_exit(["branch", "-D", args.expect_branch], owner_root)
+    print(f"DISCARDED {dest}")
+    print(f"DELETED BRANCH {args.expect_branch}")
 
 
 def cmd_behind(args):
@@ -509,20 +581,18 @@ def _clean_copies(args):
     return owner, owner_copy, (held[0] if held else None)
 
 
-def _authorising_copy(fid, owner_copy, wt_copy):
-    """The copy whose record makes clean legal, and so whose project-note claims it removes: the
-    landed owner copy when it reads a finished station, else the worktree copy when that does
-    (abandon and reject record theirs in the worktree before anything lands). Exit 7 otherwise."""
+def _authorising_copy(fid, owner_copy):
+    """The landed owner copy, whose record makes clean legal and whose project-note claims it
+    removes, when it reads a finished station; exit 7 otherwise. A worktree's own record never
+    authorises: under FEAT-2643 a branch writes `done` or `abandoned` before its merge, and the
+    working files stay until that record is durable on the default branch (DEC-263)."""
     import factory_config
     from check_state import ctx as check_ctx
-    stations = [check_ctx.lenient_station(c) if c and os.path.isdir(c) else None
-                for c in (owner_copy, wt_copy)]
-    for copy, station in zip((owner_copy, wt_copy), stations):
-        if station in factory_config.FINISHED_STATIONS:
-            return copy
-    landed, worktree = (s or "absent" for s in stations)
-    _refuse_clean(f"{fid} is at no terminal station (landed record: {landed}; worktree record: "
-                  f"{worktree}); working files are cleaned only at a terminal station")
+    station = check_ctx.lenient_station(owner_copy) if os.path.isdir(owner_copy) else None
+    if station in factory_config.FINISHED_STATIONS:
+        return owner_copy
+    _refuse_clean(f"{fid}'s landed record is at {station or 'no station (absent)'}, not a terminal "
+                  f"station; working files are cleaned only once a terminal record has landed")
 
 
 def _clean_now(feature_dir, owner, claims_dir):
@@ -547,9 +617,9 @@ def _clean_now(feature_dir, owner, claims_dir):
 
 
 def cmd_clean(args):
-    """Remove a feature's working files once its landed or worktree record is terminal: the files
-    of the worktree copy when one exists (else the owner copy), and the project notes the
-    authorising record claims."""
+    """Remove a feature's working files once its landed record is terminal: the files of the
+    worktree copy when one exists (else the owner copy), and the project notes the landed record
+    claims."""
     if not _ID_RE.match(args.id):
         sys.stderr.write(
             f"feature-worktree: clean: --id {args.id!r} does not match the flow-id form "
@@ -557,7 +627,7 @@ def cmd_clean(args):
         )
         sys.exit(2)
     owner, owner_copy, wt_copy = _clean_copies(args)
-    claims_dir = _authorising_copy(args.id, owner_copy, wt_copy)
+    claims_dir = _authorising_copy(args.id, owner_copy)
     feature_dir = wt_copy or owner_copy
     try:
         paths = working_files.targets(feature_dir, owner, claims_dir=claims_dir)
@@ -587,6 +657,14 @@ def _build_parser():
         if name == "clean":
             p.add_argument("--yes", action="store_true", help="remove; without it, list only")
         p.set_defaults(func=func)
+    p = sub.add_parser("discard")
+    p.add_argument("--repo", required=True)
+    p.add_argument("--id", required=True)
+    p.add_argument("--expect-worktree", required=True)
+    p.add_argument("--expect-branch", required=True)
+    p.add_argument("--discard-uncommitted", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_discard)
     return parser
 
 

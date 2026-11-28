@@ -234,7 +234,7 @@ def main():
     run_case("bug2582-convert-add-tasks", converted_case("add-tasks"))
     run_case("bug2582-convert-keeps-base-approval-and-stamp", case_keeps_base_approval_and_stamp)
     run_case("bug2582-marker-in-proposal-refused", case_marker_in_proposal_refused)
-    for station in ("done", "abandoned", "rejected"):
+    for station in ("done", "abandoned"):
         run_case(f"bug2582-finished-{station}", finished_case(station))
     run_case("bug2582-empty-proposal-stays-station-only", case_empty_proposal_stays_station_only)
     run_case("bug2582-loader-pair-unchanged", case_loader_pair_unchanged)

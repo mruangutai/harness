@@ -25,8 +25,7 @@
         "status",
         "runs",
         "cycles_used",
-        "briefing",
-        "judgement"
+        "briefing"
       ],
       "properties": {
         "headline": {
@@ -50,8 +49,7 @@
             "in_review",
             "shipped",
             "blocked",
-            "awaiting_user",
-            "rejected"
+            "awaiting_user"
           ]
         },
         "runs": {
@@ -62,49 +60,8 @@
         },
         "briefing": {
           "$ref": "common.json#/$defs/text"
-        },
-        "judgement": {
-          "anyOf": [
-            {
-              "$ref": "common.json#/$defs/judgement"
-            },
-            {
-              "$ref": "common.json#/$defs/unset"
-            }
-          ]
         }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "status": {
-                "const": "rejected"
-              }
-            },
-            "required": [
-              "status"
-            ]
-          },
-          "then": {
-            "properties": {
-              "judgement": {
-                "$ref": "common.json#/$defs/judgement"
-              },
-              "cycles_used": {
-                "const": 0
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "judgement": {
-                "$ref": "common.json#/$defs/unset"
-              }
-            }
-          }
-        }
-      ]
+      }
     },
     "artifact": {
       "$ref": "common.json#/$defs/artifact"

@@ -7,7 +7,7 @@ from feature_record.write import _apply, _refuse
 
 
 JUDGEMENT_KINDS = ("mission", "finding_kind", "regate", "continue", "succession", "amendment",
-                   "reject", "distill")
+                   "distill")
 
 
 def now_iso():

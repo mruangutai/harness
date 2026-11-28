@@ -930,92 +930,30 @@ def case_illegal_station_exit_4():
                 r = run_verb(verb, "--file", plan, *extra, "--station", bad)
                 check(f"{verb} exits 4 on the illegal station {bad!r}", r.returncode == 4,
                       f"rc={r.returncode} {r.stderr!r}")
-                check(f"{verb}'s exit-4 line lists the legal stations for {bad!r}, rejected included",
+                check(f"{verb}'s exit-4 line lists the seven legal stations for {bad!r}",
                       all(st in r.stderr for st in
-                          ("backlog", "plan", "ready", "building", "review", "done", "abandoned",
-                           "rejected")),
+                          ("backlog", "plan", "ready", "building", "review", "done", "abandoned")),
                       r.stderr)
                 check(f"{verb} writes nothing when {bad!r} is refused", read(plan) == before)
-        # Every TERMINAL_STATIONS name is legal for both verbs even though none is a board station.
-        for station in ("abandoned", "rejected"):
-            r = run_verb("set-task-station", "--file", plan, "--task", "T-01", "--station", station)
-            check(f"set-task-station ACCEPTS {station}, a terminal station", r.returncode == 0,
-                  f"rc={r.returncode} {r.stderr!r}")
-            r = run_verb("set-feature-station", "--file", plan, "--station", station)
-            check(f"set-feature-station ACCEPTS {station} (FEAT-1714 T-03: reject's one station write)",
-                  r.returncode == 0 and yaml.safe_load(read(plan)).get("status") == station,
-                  f"rc={r.returncode} {r.stderr!r}")
+        _rejected_refused_abandoned_accepted(plan, before)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
 
-def _2641_working_files_fixture():
-    """A git-initialised owner checkout carrying the harness marker, with FEAT-0-probe's plan,
-    a feature.json claiming .harness/notes/claimed.md, and every working-file class on disk."""
-    root = tempfile.mkdtemp(prefix="plan-merge-2641-")
-    subprocess.run(["git", "init", "-q", root], check=True)
-    os.makedirs(os.path.join(root, ".harness", "notes"))
-    write(os.path.join(root, ".harness", "team-config.yaml"), "segments: {}\n")
-    write_config(os.path.join(root, ".harness", "harness.json"))
-    feature = os.path.join(root, ".harness", "harness", "features", "FEAT-0-probe")
-    for sub in ("notes", os.path.join("runs", "r"), "observations"):
-        os.makedirs(os.path.join(feature, sub))
-    plan = os.path.join(feature, "plan.yaml")
-    write(plan, render_plan(ids(1, 1)))
-    write(os.path.join(feature, "feature.json"),
-          '{"project_notes": [".harness/notes/claimed.md"]}\n')
-    removable = [os.path.join(feature, "notes"), os.path.join(feature, "runs"),
-                 os.path.join(feature, "observations"),
-                 os.path.join(root, ".harness", "notes", "claimed.md")]
-    write(os.path.join(feature, "notes", "x.md"), "x\n")
-    write(os.path.join(feature, "runs", "r", "digest.md"), "d\n")
-    write(os.path.join(feature, "observations", "a.md"), "a\n")
-    write(removable[3], "claimed\n")
-    write(os.path.join(root, ".harness", "notes", "unclaimed.md"), "unclaimed\n")
-    return root, plan, removable
-
-
-def case_2641_rejected_station_cleans_working_files():
-    """FEAT-2641 T-10 (D-05): writing rejected removes the feature's working files and its
-    claimed project notes; every other station, and every refused write, removes nothing."""
-    root, plan, removable = _2641_working_files_fixture()
-    unclaimed = os.path.join(root, ".harness", "notes", "unclaimed.md")
-    try:
-        r = run_verb("set-feature-station", "--file", plan, "--station", "rejected")
-        check("2641: set-feature-station rejected exits 0 after cleaning", r.returncode == 0,
-              f"rc={r.returncode} {r.stderr!r}")
-        check("2641: the plan reads rejected",
-              yaml.safe_load(read(plan)).get("status") == "rejected", read(plan)[:300])
-        check("2641: notes/, runs/, observations/ and the claimed note are gone",
-              not any(os.path.lexists(p) for p in removable), repr(removable))
-        check("2641: an unclaimed project note survives", os.path.isfile(unclaimed))
-        removed_lines = [ln for ln in r.stdout.splitlines() if ln.startswith("plan-merge: removed ")]
-        check("2641: stdout names each removed path",
-              all(any(ln.endswith(os.path.relpath(p, root)) for ln in removed_lines)
-                  for p in removable) and len(removed_lines) == len(removable), r.stdout)
-        again = run_verb("set-feature-station", "--file", plan, "--station", "rejected")
-        check("2641: a second rejected on the cleaned feature exits 0 with the no-files line",
-              again.returncode == 0
-              and "plan-merge: no working files to clean for FEAT-0-probe" in again.stdout,
-              f"rc={again.returncode} {again.stdout!r} {again.stderr!r}")
-    finally:
-        shutil.rmtree(root, ignore_errors=True)
-
-    for label, station, mutate, code in (
-            ("building", "building", False, 0),
-            ("bogus", "bogus", False, 4),
-            ("on a plan with no feature: key", "rejected", True, 5)):
-        root, plan, removable = _2641_working_files_fixture()
-        try:
-            if mutate:
-                write(plan, read(plan).replace("feature: FEAT-99-fixture\n", ""))
-            r = run_verb("set-feature-station", "--file", plan, "--station", station)
-            check(f"2641: set-feature-station {label} exits {code}", r.returncode == code,
-                  f"rc={r.returncode} {r.stderr!r}")
-            check(f"2641: set-feature-station {label} removes nothing",
-                  all(os.path.lexists(p) for p in removable), repr(removable))
-        finally:
-            shutil.rmtree(root, ignore_errors=True)
+def _rejected_refused_abandoned_accepted(plan, before):
+    """DEC-262: rejected is no longer a station, so each verb refuses it with exit 4 and writes
+    nothing; abandoned, the one terminal station, is legal for both though not a board station."""
+    for verb, extra in (("set-task-station", ["--task", "T-01"]), ("set-feature-station", [])):
+        r = run_verb(verb, "--file", plan, *extra, "--station", "rejected")
+        check(f"{verb} refuses rejected with exit 4 and writes nothing (DEC-262)",
+              r.returncode == 4 and read(plan) == before, f"rc={r.returncode} {r.stderr!r}")
+    r = run_verb("set-task-station", "--file", plan, "--task", "T-01", "--station", "abandoned")
+    check("set-task-station ACCEPTS abandoned, the terminal station", r.returncode == 0,
+          f"rc={r.returncode} {r.stderr!r}")
+    r = run_verb("set-feature-station", "--file", plan, "--station", "abandoned")
+    check("set-feature-station ACCEPTS abandoned, the terminal station",
+          r.returncode == 0 and yaml.safe_load(read(plan)).get("status") == "abandoned",
+          f"rc={r.returncode} {r.stderr!r}")
 
 
 def case_sign_approval():
@@ -3800,14 +3738,14 @@ def case_bug1699_approval_reset_classifies_active_station():
         _delete_t02_with_resume(plan, "building", ["ready", "ready"], "building")
         _delete_t02_with_resume(plan, "ready", ["done", "ready"], "building")
         _delete_t02_with_resume(plan, "review", ["done", "abandoned"], "review")
-        # FEAT-61 T-02: review completes on every FINISHED station, so a rejected task no longer
-        # demotes an interrupted review to building. The deleted T-02 is the live one; what
-        # remains is [done, rejected].
-        _delete_t02_with_resume(plan, "review", ["done", "ready", "rejected"], "review")
-        # FEAT-61 T-02: finished is NOT evidence that work started — abandoned happens before
-        # execution and rejected at intake. [abandoned, rejected] alone resumes ready, never
-        # building; a `_work_started` derived from FINISHED_STATIONS would redden this.
-        _delete_t02_with_resume(plan, "ready", ["abandoned", "ready", "rejected"], "ready")
+        # FEAT-61 T-02: review completes on every FINISHED station, so an abandoned task does
+        # not demote an interrupted review to building. The deleted T-02 is the live one; what
+        # remains is [done, abandoned].
+        _delete_t02_with_resume(plan, "review", ["done", "ready", "abandoned"], "review")
+        # FEAT-61 T-02: finished is NOT evidence that work started — abandoned can happen before
+        # execution. [abandoned, abandoned] alone resumes ready, never building; a
+        # `_work_started` derived from FINISHED_STATIONS would redden this.
+        _delete_t02_with_resume(plan, "ready", ["abandoned", "ready", "abandoned"], "ready")
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -6113,7 +6051,6 @@ CASES = (
     case_set_panel_replaces_mapping_and_validates_shape,
     case_amend_structured_list_field,
     case_illegal_station_exit_4,
-    case_2641_rejected_station_cleans_working_files,
     case_sign_approval,
     case_sign_approval_preserves_existing_rulings,
     case_1157_sign_approval_records_validated_overrules,
