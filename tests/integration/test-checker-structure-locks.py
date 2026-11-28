@@ -523,10 +523,12 @@ def _feat69_cross_module_checks():
 
 
 def _feat69_ctx_method_check():
-    """A ctx METHOD reached through `ctx.<m>(...)` from a family module: the walk crosses into ctx.py."""
+    """A ctx METHOD reached through `ctx.<m>(...)` from a family module: the walk crosses into ctx.py.
+    `is_finished` is the method: since INV-51 and INV-44 retired, only INV-26 (which declares
+    gh:auth) still calls `ctx.station` directly, while INV-32 and INV-33 call `ctx.is_finished`."""
     def ctx_method(root):
-        _edit_checker(root, "    def station(self, feat):\n",
-                      "    def station(self, feat):\n        self.spawn(['gh', 'auth', 'status'])\n")
+        _edit_checker(root, "    def is_finished(self, feat):\n",
+                      "    def is_finished(self, feat):\n        self.spawn(['gh', 'auth', 'status'])\n")
     f = _feat62_findings_for_tree(ctx_method)
     check("feat69_reads_lock_walks_into_ctx_methods_from_a_family",
           bool(f) and all("reads gh:auth" in x for x in f), "\n".join(f))

@@ -23,11 +23,14 @@ import tempfile
 
 from gh_sync_support import (
     FAKE_GH_STATIONS, add_plan_station, calls, check, install_gh, land_on_main,
-    read_feature_json, read_plan_station, report, run, stage, stage_station, write_feature_json)
+    read_feature_json, read_plan_station, report, run, stage, stage_station, write_feature_json,
+    write_validate_handoff)
 
 
 def _shipped(tmp, feat, feat_name):
-    """Mark FEAT done and land it on main, so ship's DEC-262 gate lets it through."""
+    """Mark FEAT validated (a validator PASS in feature.json, which ship reads, DEC-263) and
+    done, and land it on main, so ship's DEC-262 gate lets it through."""
+    write_validate_handoff(feat)
     add_plan_station(feat, feat_name, "done")
     land_on_main(tmp)
 
