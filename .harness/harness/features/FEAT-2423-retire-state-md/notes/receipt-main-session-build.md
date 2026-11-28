@@ -59,3 +59,7 @@
 - **Amends rewritten in place:** DEC-71, DEC-95, DEC-120, DEC-129, DEC-138, DEC-150, DEC-159, DEC-180, DEC-181, DEC-182, DEC-199 and DEC-201. DEC-129 carries D-01's definition verbatim. No Amended-by text was added, DEC-90 is unchanged, and DEC-180's dated measurements stay.
 - **Index:** regenerated, with the hand-written DEC-45, DEC-129 and DEC-150 tails at 30 words or fewer. `--stdout` diffs clean.
 - **Verify:** T-05's verify exits 0. The anchor check and test-lead-stop-and-wake pass, and the section scan returns `[]`.
+
+## T-06 and T-07: tracked status files
+- **Deletions:** the 19 BUG-* copies are removed in T-06, and the 20 FEAT-* copies plus the kaya FEAT-01 copy in T-07, each with `git rm --sparse` on exactly its task's `files:` list. Neither guard refused. Before the deletion, the tracked set equalled the union of the two lists: 40 files.
+- **Verify:** T-06's and T-07's verify both exit 0. The cumulative sweep finds no tracked copy, no skill, agent, team-config or template mention, no test line naming the file, and no bare-token literal.
