@@ -433,7 +433,7 @@ tasks:
   execution_mode: main-session-direct
   execution_reason: Gate code and its tests change; DEC-174 forbids executing that through the enforcement being changed, and the operator routed the whole feature main-session-direct.
   depends_on: []
-  status: ready
+  status: done
   files:
   - .claude/skills/harness/bin/check_state/table.py#INVARIANTS
   - .claude/skills/harness/bin/check_state/feature_record.py#inv_2
