@@ -437,6 +437,13 @@
       "kind": "amendment",
       "decision": "D-01.choice",
       "reason": "FEAT-2423 ruling Q-02 (#2744 merged): STATE.md is retired, so FEAT-2641's committed feature record is feature.json, plan.yaml and BRIEF.md"
+    },
+    {
+      "at": "2026-11-28T21:50:54+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "SC-08",
+      "reason": "operator approval 2026-11-28 (OQ-C5-ABANDON): SC-08 deletes only on a committed terminal record (done or abandoned on the default branch, or abandoned committed on the feature branch)"
     }
   ],
   "mission": "plan",
