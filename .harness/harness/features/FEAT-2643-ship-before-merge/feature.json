@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2643-ship-before-merge",
   "branch": "feat/FEAT-2643-ship-before-merge",
   "pr": null,
-  "review_sha": "9915590efab322fe236797b08137863224be4596",
+  "review_sha": "f2d3a09ce094e4df5a9e2d9423e615abf060a749",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -80,6 +80,13 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T16:33:13+00:00"
+    },
+    {
+      "id": "2026-11-28-06-fix-c2-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PENDING",
+      "started_at": "2026-11-28T16:33:28+00:00"
     }
   ],
   "judgements": [
@@ -152,6 +159,13 @@
       "kind": "regate",
       "decision": "validate cycle 2 (fix c1)",
       "reason": "validate c1 FAIL with 8 must-fix; main session built the fixes at 9915590e; re-verify"
+    },
+    {
+      "at": "2026-11-28T16:33:28+00:00",
+      "by": "harness-orchestrator",
+      "kind": "regate",
+      "decision": "validate cycle 3 (fix c2)",
+      "reason": "fix c1 FAIL: two T-02 security highs open; main session built fixes at f2d3a09c; re-verify (rework round 2 of 2)"
     }
   ],
   "mission": "plan",
