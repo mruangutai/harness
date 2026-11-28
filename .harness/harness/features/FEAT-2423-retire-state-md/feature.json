@@ -40,8 +40,16 @@
       "id": "2026-11-28-03-validate-validator",
       "squad": "validator",
       "agent": "harness-validator-lead",
-      "verdict": "PENDING",
-      "started_at": "2026-11-28T19:18:08+00:00"
+      "verdict": "PASS",
+      "started_at": "2026-11-28T19:18:08+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-03-validate-validator/digest.md",
+        "sha256": "9fb25e229b52724be7426e588a1160231ad1bedaf73c0b2e37158841b6d80907"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T19:36:05+00:00"
     }
   ],
   "judgements": [
