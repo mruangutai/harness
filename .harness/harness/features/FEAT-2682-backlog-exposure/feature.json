@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2682-backlog-exposure",
   "branch": "feat/FEAT-2682-backlog-exposure",
   "pr": null,
-  "review_sha": "446a5e2f1d36bbe635f4fe816761d659115a5289",
+  "review_sha": "79ba3e93fb39d75583e08fe4c70acc7cb53c12cd",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -35,6 +35,13 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T18:31:57+00:00"
+    },
+    {
+      "id": "2026-11-28-03-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PENDING",
+      "started_at": "2026-11-28T18:36:55+00:00"
     }
   ],
   "judgements": [
@@ -51,6 +58,13 @@
       "kind": "amendment",
       "decision": "T-01.files",
       "reason": "FEAT-2643 moved the backlog step's item grammar into .omp/commands/harness-ship.md step 2; updated it to nature:<exposure>:title so no live doc states the old form"
+    },
+    {
+      "at": "2026-11-28T18:36:55+00:00",
+      "by": "harness-orchestrator",
+      "kind": "regate",
+      "decision": "/Users/molchairuangutai/GitHub/harness/.claude/worktrees/harness/FEAT-2682-backlog-exposure/.harness/harness/features/FEAT-2682-backlog-exposure/notes/answers-2026-11-28-fix-c1.md",
+      "reason": "validate run 02 FAIL: 3 must-fix applied in fix round 1 of 1; advisor ruled OQ-3"
     }
   ],
   "mission": "patch",
