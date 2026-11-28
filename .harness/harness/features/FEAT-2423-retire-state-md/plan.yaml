@@ -5,7 +5,7 @@ approval:
   approved_by: operator
   status: approved
 drafted_at: '2026-11-28T15:45:25Z'
-status: ready
+status: review
 source_issues:
 - 2423
 panel:

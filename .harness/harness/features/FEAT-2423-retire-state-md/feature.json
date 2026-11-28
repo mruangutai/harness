@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2423-retire-state-md",
   "branch": "feat/FEAT-2423-retire-state-md",
   "pr": null,
-  "review_sha": "none",
+  "review_sha": "3f6011d02bc53e82877ce0c8b40b86d6e8ce0a8c",
   "cycles_used": 1,
   "max_total_cycles": 10,
   "runs": [
@@ -35,6 +35,13 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T16:57:02+00:00"
+    },
+    {
+      "id": "2026-11-28-03-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PENDING",
+      "started_at": "2026-11-28T19:18:08+00:00"
     }
   ],
   "judgements": [
