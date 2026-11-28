@@ -53,3 +53,9 @@
 - **.harness/README.md:** the status-file row and the template-list entry are deleted, and the ownership bullet is rewritten.
 - **org.html:** removed with `git rm`.
 - **Verify:** T-04's verify exits 0, and test-answers-provenance passes 10/10.
+
+## T-05: decision records
+- **DEC-45:** struck under DEC-188, with its heading set to `STRUCK 2026-11-28` and a strike record that points to DEC-129 and SPEC §2.4.
+- **Amends rewritten in place:** DEC-71, DEC-95, DEC-120, DEC-129, DEC-138, DEC-150, DEC-159, DEC-180, DEC-181, DEC-182, DEC-199 and DEC-201. DEC-129 carries D-01's definition verbatim. No Amended-by text was added, DEC-90 is unchanged, and DEC-180's dated measurements stay.
+- **Index:** regenerated, with the hand-written DEC-45, DEC-129 and DEC-150 tails at 30 words or fewer. `--stdout` diffs clean.
+- **Verify:** T-05's verify exits 0. The anchor check and test-lead-stop-and-wake pass, and the section scan returns `[]`.
