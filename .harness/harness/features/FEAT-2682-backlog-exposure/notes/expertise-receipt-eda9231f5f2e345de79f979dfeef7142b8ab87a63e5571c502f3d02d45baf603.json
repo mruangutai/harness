@@ -1,0 +1,58 @@
+{
+  "batches": [
+    {
+      "after_sha256": "f77cd2225bc52d147ef81d5c891785d2e5ef2b90893150cb44ec2101affba425",
+      "before_sha256": "aaceeb347a3ba5b504cd3ded83f0d49ea164709b75bbdf11abc3086bf8513f2a",
+      "destination": ".harness/expertise/harness-code-reviewer.md",
+      "id": "1c4b4b8b6c62823a5dd87319b390e8526fce62cd8bb839b6b8651fdc5c579792",
+      "ops": [
+        {
+          "entry": "WHEN a build receipt reports a clean mechanical grade DO rerun the grader over the exact merge-base to review-pin range and read its exit status and flagged records — a different tree, base, or grep can hide a blocking result.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-14",
+          "why": "The corrected build receipt and first review show a false clean grade from an uncommitted tree and the wrong grep. This recurring review trap displaces the narrower instruction to force-add ignored artifacts."
+        },
+        {
+          "entry": "WHEN verifying a fix that adds a refusal DO probe previously accepted sibling inputs that reach the same guard and compare admission at the fix pin and prior pin — the original witness can be fixed while another valid input starts failing.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-15",
+          "why": "The closure review measured that the unrated-reason fix also refused an otherwise valid rated input admitted at the prior pin. This recurring review check displaces the less role-specific branch-freshness instruction."
+        },
+        {
+          "entry": "WHEN a criterion applies to a class of inputs DO map those inputs to distinct reachable branches and probe any relevant branch the cited tests miss — one representative case can return the required result through the wrong branch.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-01",
+          "why": "The retained unknown-nature test exited 1 while a known nature with no delimiter exited 2. This branch-level check displaces the weaker reminder to distrust test labels."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a run artifact is validation input but lives under a gitignored path DO verify it exists at the review pin and force-add it before pinning — a worktree copy is historical context, not immutable evidence.",
+          "section": "Gotchas",
+          "target": "G-14"
+        },
+        {
+          "original": "WHEN a ship or merge gate proves branch freshness DO refresh the authoritative remote default-branch tip and compare against it, not possibly stale local state — otherwise an untested conflicting change can pass.",
+          "section": "Patterns",
+          "target": "P-15"
+        },
+        {
+          "original": "WHEN a test's label or comment describes what it covers DO verify that claim against the actual invocation and assertion at that line — a label is prose, not a measurement, and can advertise coverage that doesn't exist.",
+          "section": "Patterns",
+          "target": "P-01"
+        }
+      ],
+      "recorded_at_ns": 1795892144899229000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2682-backlog-exposure",
+  "parent_id": "FEAT2682DistillValidator",
+  "persona": "harness-code-reviewer",
+  "runtime_id": "FEAT2682DistillValidator.GlamorousApe",
+  "schema": 1
+}

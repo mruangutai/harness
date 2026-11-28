@@ -38,9 +38,11 @@ Read `.omp/commands/harness.md` and follow it with **mission: ship**. The differ
 - **On "ship", the ship sequence runs in the feature worktree, in this order (DEC-262).** Nothing
   is pruned: a feature's `notes/`, `runs/`, `observations/` and `scratch/` are git-ignored local
   working files, never staged or force-added (DEC-263).
-  1. `gh-sync.py backlog <worktree-feature-dir> <nature>:<title> ...` (nature: `bug`, `chore` or
-     `enhancement`) for the residual findings the user accepted as backlog; it records each
-     receipt in `backlog-issues.json`.
+  1. `gh-sync.py backlog <worktree-feature-dir> nature:<exposure>:title ...` (nature: `bug`,
+     `chore` or `enhancement`; exposure: `trigger/vs_today/control` in DEC-260's values or
+     `unrated=<reason>`, a reason with no `:`; the title follows that `:` with no space) for the
+     residual findings the user accepted as backlog; a row struck by DEC-260 is never passed, and
+     the verb refuses it. It records each receipt in `backlog-issues.json`.
   2. The feature-close distill, per `references/distillation.md` (DEC-262). When the user declines
      it, record that instead: `feature-record.py judgement --file <feature.json> --by operator
      --kind distill --decision declined --reason <why>` (DEC-263).

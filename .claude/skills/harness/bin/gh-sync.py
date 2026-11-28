@@ -125,6 +125,7 @@ import artifact_accessors
 from feature_record import binding as record_binding, read as record_read, schema as record_schema
 from feature_record import write as record_write
 import harness_merge
+import panel_findings
 import factory_config
 import github.issues
 import github.transport
@@ -2209,18 +2210,67 @@ def _save_backlog_entry(feat_dir, key, entry):
     harness_merge.locked_update(path, transform)
 
 
+_BACKLOG_NATURES = ("bug", "chore", "enhancement")
+
+
 def _parse_backlog_items(items):
-    """Validate every item BEFORE any creation (section 3): a bad nature or empty title
-    dies exactly as today, but over the WHOLE list first — never part way through a
-    create loop."""
+    """Validate every item BEFORE any gh call (main runs this ahead of load_config) and over
+    the WHOLE list, stopping at the first bad item. Each item is nature:<exposure>:title
+    (FEAT-2682, DEC-260). A bad nature or empty title dies (exit 1) as before; a missing,
+    malformed or discounted exposure refuses (exit 2). Returns (nature, title, key,
+    exposure_line) per item; the receipt key stays nature:title (no exposure in it)."""
     parsed = []
     for item in items:
-        nature, _, title = item.partition(":")
-        title = title.strip()
-        if nature not in ("bug", "chore", "enhancement") or not title:
-            die(f"backlog item must be nature:title (bug|chore|enhancement), got {item!r}")
-        parsed.append((nature, title, f"{nature}:{title}"))
+        nature, _, rest = item.partition(":")
+        if nature not in _BACKLOG_NATURES or not rest:
+            die(f"backlog item must be nature:<exposure>:title (bug|chore|enhancement), got {item!r}")
+        exposure_text, sep, raw_title = rest.partition(":")
+        if not sep:
+            refuse(f"backlog item {item!r} carries no exposure - write "
+                   f"nature:trigger/vs_today/control:title or nature:unrated=<reason>:title (DEC-260)")
+        exposure_line = _backlog_exposure_line(item, exposure_text.strip())
+        title = _backlog_title(item, raw_title)
+        parsed.append((nature, title, f"{nature}:{title}", exposure_line))
     return parsed
+
+
+def _backlog_title(item, raw_title):
+    """One item's title, or a refusal. A title that starts with whitespace means the
+    exposure was cut at a ':' inside an unrated reason ('unrated=see: link:title'), which
+    would otherwise file a wrong title and reason; an empty title dies as before."""
+    if raw_title[:1].isspace():
+        refuse(f"backlog item {item!r}: the title starts with whitespace, so the exposure "
+               f"was probably cut at a ':' inside an unrated reason - an unrated reason may "
+               f"not contain ':', and the title follows the exposure's ':' directly (DEC-260)")
+    title = raw_title.strip()
+    if not title:
+        die(f"backlog item must be nature:<exposure>:title (bug|chore|enhancement), got {item!r}")
+    return title
+
+
+def _backlog_exposure_line(item, text):
+    """The issue-body line stating one item's DEC-260 exposure, or refuse(): an unrated item
+    needs a reason; a rated one needs three parts in the closed values; a discounted one is
+    never filed, and no flag, argument or environment variable admits it."""
+    unrated = panel_findings.EXPOSURE_UNRATED + "="
+    if text.startswith(unrated):
+        reason = text[len(unrated):].strip()
+        if not reason:
+            refuse(f"backlog item {item!r}: unrated needs a one-line reason, unrated=<reason> (DEC-260)")
+        return f"Exposure (DEC-260): unrated - {reason}"
+    parts = text.split("/")
+    if len(parts) != 3:
+        refuse(f"backlog item {item!r}: exposure {text!r} must be trigger/vs_today/control "
+               f"or unrated=<reason> (DEC-260)")
+    exposure = dict(zip(("trigger", "vs_today", "control"), parts))
+    faults = panel_findings.exposure_faults(exposure)
+    if faults:
+        refuse(f"backlog item {item!r}: {'; '.join(faults)} (DEC-260)")
+    if panel_findings.is_discounted(exposure):
+        refuse(f"backlog item {item!r} is discounted by the practicality rule (DEC-260): a "
+               f"contrived trigger no worse than today and not adversary-controlled never "
+               f"becomes a backlog issue")
+    return f"Exposure (DEC-260): trigger {parts[0]}, vs_today {parts[1]}, control {parts[2]}"
 
 
 def _required_backlog_issue_types(parsed, rec, issue_types):
@@ -2230,7 +2280,7 @@ def _required_backlog_issue_types(parsed, rec, issue_types):
     (a crashed prior run's remnant — case H is the discriminating test). Raises
     github.issue_types.UnknownWorkNature for an unmapped nature."""
     required = {}
-    for nature, _title, key in parsed:
+    for nature, _title, key, _exposure in parsed:
         entry = rec.get(key)
         if isinstance(entry, dict) and entry.get("typed") is True:
             continue
@@ -2256,7 +2306,7 @@ def _refuse_undeclared_backlog_types(repo, parsed, rec, issue_types, declared):
     sys.exit(2)
 
 
-def _backlog_create(feat_dir, repo, feat, nature, title, key, state):
+def _backlog_create(feat_dir, repo, feat, nature, title, key, state, exposure_line):
     """Create one backlog item's issue (section 4's label rule) and, on the available
     path only, record it immediately with typed false (DEC-131's record-after-every-
     create rule) — never on the compatibility path, which has no receipt at all."""
@@ -2265,7 +2315,7 @@ def _backlog_create(feat_dir, repo, feat, nature, title, key, state):
     else:
         labels = ["harness"] + ([nature] if nature != "enhancement" else [])
     args = ["issue", "create", "--repo", repo, "--title", title,
-            "--body", f"Residual finding from {feat}, accepted at the ship briefing."]
+            "--body", f"Residual finding from {feat}, accepted at the ship briefing. {exposure_line}"]
     for l in labels:
         args += ["--label", l]
     url = gh(args)
@@ -2275,7 +2325,7 @@ def _backlog_create(feat_dir, repo, feat, nature, title, key, state):
     print(f"gh-sync: backlog issue #{number} [{', '.join(labels)}] — {title}")
 
 
-def _backlog_create_or_skip(feat_dir, repo, feat, nature, title, key):
+def _backlog_create_or_skip(feat_dir, repo, feat, nature, title, key, exposure_line):
     """Available-path create-or-skip (section 5): read the receipt fresh at the top of
     this item's step; an item already recorded with a number is never re-created and
     never re-read from GitHub — the local receipt is the only key."""
@@ -2284,7 +2334,7 @@ def _backlog_create_or_skip(feat_dir, repo, feat, nature, title, key):
     if isinstance(entry, dict) and "number" in entry:
         print(f"gh-sync: backlog item {key!r} already issue #{entry['number']} — skipping")
         return
-    _backlog_create(feat_dir, repo, feat, nature, title, key, "available")
+    _backlog_create(feat_dir, repo, feat, nature, title, key, "available", exposure_line)
 
 
 def _backlog_apply_type(feat_dir, repo, key, nature, issue_types, declared):
@@ -2302,16 +2352,19 @@ def _backlog_apply_type(feat_dir, repo, key, nature, issue_types, declared):
     _save_backlog_entry(feat_dir, key, entry)
 
 
-def cmd_backlog(feat_dir, repo, items, issue_types=None):
+def cmd_backlog(feat_dir, repo, parsed, issue_types=None):
     """User-accepted residual findings -> plain backlog issues (DEC-138, FEAT-55 T-06).
 
     Called by the MAIN SESSION after the briefing decision, with one arg per accepted
-    residual as `nature:title` (nature: bug|chore|enhancement). No milestone — these
-    belong to no feature yet; a later plan cycle may absorb them. This is the only
-    entry point for findings: digests never write to GitHub directly.
+    residual as `nature:<exposure>:title` (nature: bug|chore|enhancement; exposure:
+    trigger/vs_today/control in DEC-260's values, or unrated=<reason>). main validates
+    every item before config resolution and before any gh call, refusing a missing,
+    malformed or discounted exposure with exit 2 (FEAT-2682); `parsed` is that validated
+    list. No milestone — these belong to no feature yet; a later plan cycle may absorb
+    them. This is the only entry point for findings: digests never write to GitHub directly.
 
-    Detection runs ONCE PER INVOCATION, unconditionally, as the FIRST statement — before
-    any validation and before the item loop (section 2). Where the repo does not declare
+    Detection runs ONCE PER INVOCATION, unconditionally, as the FIRST statement of this
+    function — before the item loop (section 2). Where the repo does not declare
     native Issue Types, this behaves byte for byte as it always has: no receipt is read
     or written, no item is ever skipped, and a rerun duplicates exactly as it does today
     (D-13, section 5) — a net-new file plus duplicate suppression on that path was never
@@ -2321,20 +2374,22 @@ def cmd_backlog(feat_dir, repo, items, issue_types=None):
     later item's create.
     """
     state, declared, _message = detect_issue_types(repo)
-    issue_types = issue_types or {}
     feat = os.path.basename(os.path.abspath(feat_dir))
-    parsed = _parse_backlog_items(items)
-
     if state != "available":
-        for nature, title, key in parsed:
-            _backlog_create(feat_dir, repo, feat, nature, title, key, state)
+        for nature, title, key, exposure_line in parsed:
+            _backlog_create(feat_dir, repo, feat, nature, title, key, state, exposure_line)
         return
+    _backlog_typed(feat_dir, repo, feat, parsed, issue_types or {}, declared)
 
+
+def _backlog_typed(feat_dir, repo, feat, parsed, issue_types, declared):
+    """The native-Issue-Type path of cmd_backlog: refuse undeclared types over the whole
+    list, create or skip each item by its receipt entry, then apply every pending type."""
     rec = _load_backlog_receipt(feat_dir)
     _refuse_undeclared_backlog_types(repo, parsed, rec, issue_types, declared)
-    for nature, title, key in parsed:
-        _backlog_create_or_skip(feat_dir, repo, feat, nature, title, key)
-    for nature, _title, key in parsed:
+    for nature, title, key, exposure_line in parsed:
+        _backlog_create_or_skip(feat_dir, repo, feat, nature, title, key, exposure_line)
+    for nature, _title, key, _exposure in parsed:
         _backlog_apply_type(feat_dir, repo, key, nature, issue_types, declared)
 
 
@@ -2790,7 +2845,7 @@ def main():
     if len(argv) < 2:
         die("usage: gh-sync.py open|start-task|abandon|finalize|ship|skip-distill|backlog|"
             "status|recover-terminal "
-            "<feature-dir> [T-NN | nature:title ... | <Status>] [--parent <n>] "
+            "<feature-dir> [T-NN | nature:<exposure>:title ... | <Status>] [--parent <n>] "
             "[--superseded-by <positive integer|none>] [--reason-file <path>] "
             "[--body-file <path>] [--close-sources] [--discard-uncommitted] [--yes]")
     cmd, feat_dir = argv[0], argv[1]
@@ -2799,6 +2854,11 @@ def main():
                             "--discard-uncommitted": discard_uncommitted})
     if not os.path.isdir(feat_dir):
         die(f"{feat_dir} is not a directory")
+    backlog_items = None
+    if cmd == "backlog":
+        if len(argv) < 3:
+            die("backlog needs at least one nature:<exposure>:title item")
+        backlog_items = _parse_backlog_items(argv[2:])
     if successor_arg is not None:
         _successor_arg(successor_arg)  # D-06: a bad value exits 1 before any gh call
     if cmd == "finalize":
@@ -2839,9 +2899,7 @@ def main():
     elif cmd == "recover-terminal":
         cmd_recover_terminal(feat_dir, repo, parent_arg, yes_flag)
     elif cmd == "backlog":
-        if len(argv) < 3:
-            die("backlog needs at least one nature:title item")
-        cmd_backlog(feat_dir, repo, argv[2:], issue_types)
+        cmd_backlog(feat_dir, repo, backlog_items, issue_types)
     elif cmd == "status":
         if len(argv) < 3:
             die("status needs a Status value")
