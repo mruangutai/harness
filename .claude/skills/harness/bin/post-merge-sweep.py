@@ -287,7 +287,7 @@ def _handle_record(rec, main_checkout_root, cwd_real):
         print(f"post-merge-sweep: DRY-RUN would ship {feature_id} then remove {wt_id} ({path})")
         return
     station = shipped.lenient_station(feat_dir)
-    if station in factory_config.TERMINAL_STATIONS and station != "done":
+    if station in factory_config.TERMINAL_STATIONS:
         print(f"post-merge-sweep: {feature_id}'s landed station is {station}, so there is no "
               f"GitHub-side ship step — ship is not run")
     elif not _ship_allows_removal(path, feat_dir):

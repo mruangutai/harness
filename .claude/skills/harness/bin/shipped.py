@@ -139,20 +139,20 @@ def _parse_batch(out, paths):
 
 
 def _load_snapshot(top, ref):
-    """(commit, stations) at `ref`, or None when the ref does not resolve."""
+    """{plan path: station} at `ref`, or None when the ref does not resolve."""
     commit = _git(top, ["rev-parse", "--verify", "-q", ref + "^{commit}"])
     if commit is None:
         return None
     commit = commit.decode("ascii", "replace").strip()
     listing = _git(top, ["ls-tree", "-r", "--name-only", "-z", commit, "--", ".harness"])
     if listing is None:
-        return commit, {}
+        return {}
     paths = [p for p in listing.decode("utf-8", "replace").split("\0") if _PLAN_PATH.match(p)]
     if not paths:
-        return commit, {}
+        return {}
     request = "".join(f"{commit}:{p}\n" for p in paths).encode("utf-8")
     out = _git(top, ["cat-file", "--batch"], stdin=request)
-    return commit, ({} if out is None else _parse_batch(out, paths))
+    return {} if out is None else _parse_batch(out, paths)
 
 
 def _snapshot(top, ref):
@@ -168,7 +168,7 @@ def _default_branch_reads_done(top, rel, branch):
     snaps = [_snapshot(top, ref) for ref in (f"refs/remotes/origin/{branch}",
                                              f"refs/heads/{branch}")]
     resolved = [s for s in snaps if s is not None]
-    return bool(resolved) and all(stations.get(rel) == "done" for _commit, stations in resolved)
+    return bool(resolved) and all(stations.get(rel) == "done" for stations in resolved)
 
 
 def is_shipped(feature_dir):
