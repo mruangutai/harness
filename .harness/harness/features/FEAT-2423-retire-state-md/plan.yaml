@@ -837,7 +837,7 @@ tasks:
   execution_reason: Deleting other features' records is a main-session act in this sparse worktree; the feature is routed main-session-direct (DEC-174).
   depends_on:
   - T-06
-  status: ready
+  status: done
   files:
   - .harness/harness/features/FEAT-2037-product-document-guidance/STATE.md
   - .harness/harness/features/FEAT-2206-skip-shipped-features/STATE.md
