@@ -1,0 +1,119 @@
+{
+  "batches": [
+    {
+      "after_sha256": "c58eaf19227a4b29f71c14af3da76b8a170a861be31a120e355a19d436113968",
+      "before_sha256": "f221367f18df227a0dcd4d6e0c42a054a60c7edefa1edc5b643f57c2e70d63eb",
+      "destination": ".harness/harness/expertise/harness-pm.md",
+      "id": "af6514eacbefd9059b93fca215370843efc62ea775a1a955d643e66081988456",
+      "ops": [
+        {
+          "entry": "WHEN a verify must unset an environment variable DO begin its first line with the command itself, such as a python3 driver that pops the variable, never env -u: load_plan inspects only the first line, and apply still prints APPLIED, so read its check-state block, which alone shows the refusal.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-14",
+          "why": "Own log: an env -u first line was refused by harness_yaml._looks_runnable while apply printed APPLIED; only the post-write check-state line exposed it. Pairs with O-01's need to clear HARNESS_AGENT_TYPE in verifies."
+        },
+        {
+          "entry": "WHEN record-panel records a later cycle DO restore any reader an earlier cycle added by hand, such as the goal-check reader: it rebuilds panel.readers from that cycle's digest alone and drops the rest silently.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-15",
+          "why": "Own log: the c3 record-panel dropped the goalcheck reader restored in c2; a later goal-check must re-add it or the panel record understates its readers."
+        },
+        {
+          "entry": "WHEN a Bash command carries a heredoc DO keep > out of it, including the closing bracket of <placeholder> text: bash-write-guard.py parses the command line textually, reads a redirect and blocks the whole call. Reverse comparisons to <; write plan-merge proposals with the file tool.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-15",
+          "why": "Own log: a plan-merge apply heredoc with angle-bracket placeholders was blocked; generalizes G-15 from python comparisons to any heredoc text, same length, with the working route."
+        },
+        {
+          "entry": "WHEN quoting a decisions_affected clause DO choose a window of the decision text free of code spans, since plan values forbid backticks, and write a line-wrapped clause as a double-quoted scalar with a literal \\n at the break: plan-merge check requires an exact substring of the section, newlines included.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-16",
+          "why": "Own log: verbatim clause rule collides with the plan no-backticks rule; sharpens G-16 to cover both constraints on the same field, same length."
+        }
+      ],
+      "originals": [
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-14"
+        },
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-15"
+        },
+        {
+          "original": "WHEN a Bash command carries a python heredoc DO avoid a bare `>` comparison inside it: bash-write-guard.py parses the command line textually, reports redirect targets and blocks the whole call. Write the comparison reversed with `<`.",
+          "section": "Gotchas",
+          "target": "G-15"
+        },
+        {
+          "original": "WHEN quoting a decisions_affected clause that wraps across a DECISIONS.md line break DO write it as a double-quoted scalar with a literal \\n at the break: plan-merge check requires the clause as an exact substring of the decision's section, newlines included, so a space-joined wrap fails as not verbatim.",
+          "section": "Gotchas",
+          "target": "G-16"
+        }
+      ],
+      "recorded_at_ns": 1795887790091960000,
+      "seq": 1,
+      "supersedes": []
+    },
+    {
+      "after_sha256": "3b3182b336486f9f3dd09a043b9cab0757a62c3dfabaef2cef769f79647651ff",
+      "before_sha256": "fdf153bd204b3210991ba7c0390e5418186c483e8512b49ad406fffed61b9530",
+      "destination": ".harness/expertise/harness-pm.md",
+      "id": "478b46756349b479c35d5dab1dbee525120b5042b100b2e5f1756cfd3781bb44",
+      "ops": [
+        {
+          "entry": "WHEN a change removes or moves a write or state transition across a lifecycle boundary DO census every actor keyed on that state or on the boundary's side effects (gates, exemptions, sweeps, consumers of a removed resource) and say what each does in every intermediate state; one gate never suffices.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-07",
+          "why": "Lead candidate 1, three independent log observations (post-merge worktree consumers, station-keyed exemptions, receipt gate shared by sweep/merge/state check) plus the c2 OQ-10 finding; sharpens P-07 from gates-reading-the-surface to every actor keyed on the state or the boundary's side effects, same length, so no separate entry is needed."
+        },
+        {
+          "entry": "WHEN a ruling accepts a change to task text DO land it in the plan at ruling time, phrasing the recommendation as the concrete amendment, and grade it landed only from the plan and its amendment ledger at the pin, never the ruling; an unamended ruling never reaches the build.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-14",
+          "why": "Lead candidate 2: an operator-accepted in-build amendment never reached the task intent or ledger and validate c1 FAILed on it. Displaces P-14 (semantics-preserving refactor baselines), judged weaker because rulings recur on every escalated plan while that refactor shape is rare."
+        },
+        {
+          "entry": "WHEN a caller or plan proceeds on a tool's exit 0 DO require a positive completion line printed only on the finished path, and a test that the skip path prints none: an environmental SKIP exits 0 before the work runs, so success and no-op read alike.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-18",
+          "why": "Own log: a config-load SKIP exits 0 before the verb runs, so a caller keyed on exit 0 treats a no-op as completion; generic to any plan specifying caller behaviour. Displaces G-18 (checkpoint-commit receipt binding), the narrowest gotcha in the section."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN you write an ordering argument for a removal or migration sequence DO enumerate every gate that reads the changed surfaces and say what each does in each intermediate state. A one-gate argument reads as rigorous and is not; a missed second gate reddens the whole suite.",
+          "section": "Patterns",
+          "target": "P-07"
+        },
+        {
+          "original": "WHEN planning a semantics-preserving refactor DO record baseline exit, stdout and stderr receipts for its owning suites and state the contract from the move's guarantee (unchanged rules per physical file, real-tree equivalence), evidenced by a pre-signature census of per-file analysis state. Enumerated difference lists gain a member each cycle.",
+          "section": "Patterns",
+          "target": "P-14"
+        },
+        {
+          "original": "WHEN a verify binds a receipt to a checkpoint commit DO require the recorded commit to resolve, be an ancestor, and carry content excluding both the base and later commits: hash prefixes bind nothing, and ancestry alone admits every earlier and later state.",
+          "section": "Gotchas",
+          "target": "G-18"
+        }
+      ],
+      "recorded_at_ns": 1795887797891912000,
+      "seq": 2,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2643-ship-before-merge",
+  "parent_id": "FEAT2643DistillProduct",
+  "persona": "harness-pm",
+  "runtime_id": "FEAT2643DistillProduct.ShallowBuzzard",
+  "schema": 1
+}
