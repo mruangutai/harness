@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
@@ -4541,5 +4541,165 @@ describe("BUG-2566 stale hook fingerprint", () => {
     durations.sort((x, y) => x - y);
     expect(results.every((result) => result === undefined)).toBe(true);
     expect(durations[100]).toBeLessThan(5);
+  });
+});
+
+describe("session rename (FEAT-2688)", () => {
+  const CREATE = "python3 .claude/skills/harness/bin/feature-worktree.py create --id FEAT-2688-auto-rename-session";
+  const PLAN = "/x/.harness/harness/features/FEAT-2688-auto-rename-session/plan.yaml";
+  const SIGN = `python3 .claude/skills/harness/bin/plan-merge.py sign-approval --file ${PLAN} --by operator --date 2026-11-28`;
+  const WRAPPED = `approval_receipt="$(\n  python3 .claude/skills/harness/bin/plan-merge.py sign-approval \\\n    --file ${PLAN} --by operator\n)"\nprintf '%s\\n' "$approval_receipt"`;
+  const RECEIPT = (station: string) => `RESUME: ${station}\nSIGNED ${PLAN} by operator on 2026-11-28\n`;
+  const PLAN_LABEL = "FEAT-2688: auto rename session · plan";
+  const BUILD_LABEL = "FEAT-2688: auto rename session · build";
+  const saved = { PATH: process.env.PATH, HERDR_ENV: process.env.HERDR_ENV, HERDR_TAB_ID: process.env.HERDR_TAB_ID };
+  const bin = mkdtempSync(join(tmpdir(), "fake-herdr-"));
+  const herdrLog = join(bin, "argv.log");
+  writeFileSync(join(bin, "herdr"),
+    `#!/bin/sh\nfor a in "$@"; do printf '%s\\n' "$a" >> "${herdrLog}"; done\nexit "\${FAKE_HERDR_EXIT:-0}"\n`,
+    { mode: 0o755 });
+  const herdrArgv = () => (existsSync(herdrLog) ? readFileSync(herdrLog, "utf8").split("\n").filter(Boolean) : []);
+
+  function restore(key: keyof typeof saved) {
+    if (saved[key] === undefined) delete process.env[key];
+    else process.env[key] = saved[key];
+  }
+  afterEach(() => {
+    restore("PATH");
+    restore("HERDR_ENV");
+    restore("HERDR_TAB_ID");
+    delete process.env.FAKE_HERDR_EXIT;
+    rmSync(herdrLog, { force: true });
+  });
+  afterAll(() => rmSync(bin, { recursive: true, force: true }));
+
+  function withHerdr(exit = 0) {
+    process.env.PATH = `${bin}:${saved.PATH ?? ""}`;
+    process.env.HERDR_ENV = "1";
+    process.env.HERDR_TAB_ID = "w7:tP";
+    process.env.FAKE_HERDR_EXIT = String(exit);
+  }
+  function withoutHerdr() {
+    delete process.env.HERDR_ENV;
+    delete process.env.HERDR_TAB_ID;
+  }
+
+  async function host(prompt: string[] = ["project"], ctx = ompContext("/repo", "Main", undefined, "main-session")) {
+    const handlers = new Map<string, Function>();
+    const names: string[] = [];
+    const calls: string[] = [];
+    registerHarnessHooks({
+      on(name: string, handler: Function) { handlers.set(name, handler); },
+      events: { on: () => () => {} },
+      ...toolApi(),
+      async setSessionName(name: string) { names.push(name); },
+    }, async (_cwd, script) => {
+      calls.push(script);
+      return { blocked: false, stdout: "" };
+    }, () => undefined);
+    await handlers.get("before_agent_start")?.({ systemPrompt: prompt }, ctx);
+    const result = (command: string, output = "", extra: Record<string, unknown> = {}) =>
+      handlers.get("tool_result")?.({
+        toolName: "bash",
+        toolCallId: "call-bash",
+        input: { command },
+        content: [{ type: "text", text: output }],
+        isError: false,
+        ...extra,
+      }, ctx);
+    return { names, calls, result };
+  }
+
+  test("SC-01: a successful worktree create names the session for the plan stage", async () => {
+    withoutHerdr();
+    const { names, result } = await host();
+    expect(await result(CREATE, "/repo/.claude/worktrees/harness/FEAT-2688-auto-rename-session\n")).toBeUndefined();
+    expect(names).toEqual([PLAN_LABEL]);
+    await result("python3 .claude/skills/harness/bin/feature-worktree.py create --repo harness --id=BUG-2524-spend-rework-miscount");
+    expect(names.at(-1)).toBe("BUG-2524: spend rework miscount · plan");
+  });
+
+  test("SC-02: a signature with a RESUME line names the build stage, bare or wrapped, for every station", async () => {
+    withoutHerdr();
+    const { names, result } = await host();
+    for (const station of ["ready", "building", "review"]) {
+      for (const command of [SIGN, WRAPPED]) {
+        names.length = 0;
+        await result(command, RECEIPT(station));
+        expect(names).toEqual([BUILD_LABEL]);
+      }
+    }
+  });
+
+  test("SC-02: the last trigger wins across features and over a hand-set name", async () => {
+    withoutHerdr();
+    const { names, result } = await host();
+    names.push("Team 3 - Autorename");
+    await result(CREATE);
+    await result(SIGN.replace("FEAT-2688-auto-rename-session", "BUG-2524-spend-rework-miscount"), RECEIPT("ready"));
+    expect(names.slice(1)).toEqual([PLAN_LABEL, "BUG-2524: spend rework miscount · build"]);
+  });
+
+  test("SC-03: failed, refused or non-main commands rename nothing", async () => {
+    withHerdr();
+    const main = await host();
+    await main.result(CREATE, "", { details: { exitCode: 3 } });
+    await main.result(CREATE, "", { isError: true });
+    await main.result(SIGN, "plan-merge: refused\n");
+    expect(main.names).toEqual([]);
+    const child = await host(["project"], ompContext("/repo", "child-1", "Main"));
+    await child.result(CREATE);
+    await child.result(SIGN, RECEIPT("ready"));
+    expect(child.names).toEqual([]);
+    const persona = await host(["HARNESS_AGENT_ID: harness-backend-dev"]);
+    await persona.result(CREATE);
+    await persona.result(SIGN, RECEIPT("ready"));
+    expect(persona.names).toEqual([]);
+    expect(herdrArgv()).toEqual([]);
+  });
+
+  test("SC-04: under Herdr the tab is renamed with the label as one argument", async () => {
+    withHerdr();
+    const { names, result } = await host();
+    expect(await result(CREATE)).toBeUndefined();
+    expect(herdrArgv()).toEqual(["tab", "rename", "w7:tP", PLAN_LABEL]);
+    expect(names).toEqual([PLAN_LABEL]);
+  });
+
+  test("SC-04: without HERDR_ENV no herdr process starts", async () => {
+    withHerdr();
+    delete process.env.HERDR_ENV;
+    const { names, result } = await host();
+    await result(CREATE);
+    expect(herdrArgv()).toEqual([]);
+    expect(names).toEqual([PLAN_LABEL]);
+  });
+
+  test("SC-04: a Herdr failure adds one line, never an error, and the session is still renamed", async () => {
+    for (const arrange of [
+      () => withHerdr(1),
+      () => { withHerdr(); delete process.env.HERDR_TAB_ID; },
+      () => { withHerdr(); process.env.PATH = "/nonexistent-herdr-bin"; },
+    ]) {
+      arrange();
+      const { names, result } = await host();
+      const out = await result(CREATE, "path\n");
+      expect("isError" in out).toBe(false);
+      expect(out.content).toHaveLength(2);
+      expect(out.content[0]).toEqual({ type: "text", text: "path\n" });
+      expect(out.content[1].text.startsWith("Harness: Herdr tab rename failed")).toBe(true);
+      expect(names).toEqual([PLAN_LABEL]);
+      restore("PATH");
+    }
+  });
+
+  test("SC-05: a main bash that is no trigger still returns undefined and runs no policy script", async () => {
+    withHerdr();
+    const { names, calls, result } = await host();
+    const from = calls.length;
+    expect(await result("git status", "clean\n")).toBeUndefined();
+    expect(calls.slice(from)).toEqual([]);
+    expect(names).toEqual([]);
+    expect(herdrArgv()).toEqual([]);
   });
 });

@@ -96,6 +96,6 @@ regression guards and are shown to discriminate by a one-line mutation instead.
 
 ## Approval
 
-status: pending
-approved-by:
-date:
+status: approved
+approved-by: operator
+date: 2026-11-28

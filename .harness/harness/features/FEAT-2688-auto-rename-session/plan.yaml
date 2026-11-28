@@ -12,9 +12,11 @@
 schema: plan/1
 feature: FEAT-2688-auto-rename-session
 approval:
-  status: pending
+  date: '2026-11-28'
+  approved_by: operator
+  status: approved
 drafted_at: '2026-11-28T14:37:05Z'
-status: plan
+status: ready
 source_issues: [2688]
 lanes:
   resolved_at: 36ee67e584e521a1576b54cc67da734f515571bf

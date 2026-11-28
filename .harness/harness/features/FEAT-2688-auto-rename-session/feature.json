@@ -32,5 +32,32 @@
       "reason": "the behavior is fully specified and the diff is bounded to .omp/extensions/harness-hooks.ts and tests/unit/omp-hooks.test.ts; no gate, schema or interface; DEC-174 applies so it is built main-session-direct"
     }
   ],
-  "mission": "patch"
+  "mission": "patch",
+  "rework": {
+    "rounds": 1,
+    "wall_clock_minutes": 45,
+    "decision": "/Users/molchairuangutai/GitHub/harness/.claude/worktrees/harness/FEAT-2688-auto-rename-session/.harness/harness/features/FEAT-2688-auto-rename-session/approval-decision.md"
+  },
+  "signed_task_hashes": {
+    "T-01": "7b2efe322fad988e644badf502cd0c3c0ddf59ef63916d185168623a137ce5c6"
+  },
+  "github": {
+    "milestone": 152,
+    "parent": 2693,
+    "attached": [
+      "T-01"
+    ],
+    "issues": {
+      "T-01": 2694
+    },
+    "source_issues": [
+      2688
+    ],
+    "typed": {
+      "T-01": true,
+      "parent": true
+    },
+    "build_entry": "opened",
+    "repo": "mruangutai/harness"
+  }
 }
