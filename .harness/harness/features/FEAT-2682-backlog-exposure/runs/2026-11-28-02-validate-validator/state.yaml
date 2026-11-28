@@ -1,0 +1,103 @@
+schema_version: 2
+run_id: 2026-11-28-02-validate-validator
+feature: FEAT-2682-backlog-exposure
+squad: validator
+host: harness-validator-lead
+status: failed
+steps:
+  - id: qa
+    persona: harness-qa
+    seq: 1
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-qa-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-qa-c1.md
+    note: unit+integration receipts green at pin; red-first 37/37; 4 advisory coverage gaps
+    evidence:
+      matrix_ok: true
+      red_first: 37/37
+      unit_named_tests: 75
+      integration_named_tests: 94
+  - id: code
+    persona: harness-code-reviewer
+    seq: 2
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-code-reviewer-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-code-reviewer-c1.md
+    note: cmd_backlog code-grade 3 below bar 4; unrated reason colon mis-split; colon-less bug exits 2
+    evidence:
+      code_grade: fail
+      severity_max: high
+  - id: security
+    persona: harness-security-reviewer
+    seq: 3
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-security-reviewer-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: FAIL
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-security-reviewer-c1.md
+    note: option-operand concealment med kept advisory, nothing reaches GitHub; repr echo low
+    evidence:
+      severity_max: med
+  - id: ui
+    persona: harness-ui-reviewer
+    seq: 4
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-ui-reviewer-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-ui-reviewer-c1.md
+    note: self-scoped out by census, 15 changed paths none rendered UI
+    evidence:
+      in_scope: false
+      changed_paths: 15
+  - id: goalcheck
+    persona: harness-pm
+    seq: 5
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/research-FEAT-2682-backlog-exposure-goalcheck-validate-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/research-FEAT-2682-backlog-exposure-goalcheck-validate-c1.md
+    note: both perspectives pass; SC-01..06 met; DEC-138/260/174 and D-01 hold
+    evidence:
+      perspectives_pass: 2
+run_uid: 2dd95772edd14e969a94ff89aeaf6b1f

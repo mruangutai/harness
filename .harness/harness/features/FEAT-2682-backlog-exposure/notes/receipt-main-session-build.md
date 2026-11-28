@@ -28,3 +28,15 @@
 - **Full suites:** unit exit 0. Integration fails only `test-typescript-typecheck.py`, because tsc is not installed on this host and the diff touches no TypeScript.
 - **Code grade (`code-grade.py --base origin/main`):** no FAIL or grade-2 lines.
 - **SIMPLIFY:** one pass over the diff (reuse, simplification, efficiency, altitude) found nothing to apply. The predicate and value sets come from `panel_findings`. Parsing is one function and the body line one helper. The test helpers reuse `stage`/`run`/`calls`.
+
+## Corrections to the build section above (validate run 02)
+- The code-grade line was wrong. `cmd_backlog` graded 3 against bar 4 (`code-grade.py --base eb7f253b --head 446a5e2f` exits 1). My check had grepped the uncommitted tree's output for the wrong pattern.
+- The typecheck failure is not inherent to this host. QA's managed pin passes it after `bun install --frozen-lockfile`. This worktree simply has no node_modules.
+
+## Fix round 1 (rework round 1 of 1)
+Run 02 must-fix items, applied in this order:
+1. **Colon in an unrated reason.** `bug:unrated=see: link:title` used to file the title `link:title`. Advisor ruling (fable-advisor, option B, recorded in `notes/answers-2026-11-28-fix-c1.md`): a title that starts with whitespace is refused with exit 2, before any gh call. The rule lives in the new `_backlog_title`. `briefing.md` and `harness-ship.md` now say an unrated reason may not contain `:`. New cases: K7 (`bug:unrated=see: link:a defect`) and K8 (a rated item with a spaced title).
+2. **Colon-less known nature.** A colon-less item with a known nature (`bug`) now dies with exit 1, per SC-04's letter. New case: P.
+3. **Code grade.** `cmd_backlog`'s native-type path is split out into `_backlog_typed`. `case_m`'s two fixture runs share `_backlog_log`.
+
+Mutation proof: removing the whitespace check turns K7 and K8 red (6 checks); dropping `or not rest` turns P red. The file was restored byte for byte (`cmp`). The T-01 verify exits 0 with red-first 37/37.

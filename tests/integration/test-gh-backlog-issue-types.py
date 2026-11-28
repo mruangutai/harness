@@ -368,19 +368,20 @@ def _create_with(log, needle):
     return next((l for l in log if "issue create" in l and needle in l), "")
 
 
-def case_m():
-    """CASES M1-M4: the body states each item's rating or unrated reason, on the native-type
-    path and the labels-only path; the receipt keeps its nature:title keys and shape."""
+def _backlog_log(fake_types):
+    """One fresh fixture run of ITEMS: (the gh argv log, the receipt or {})."""
     with tempfile.TemporaryDirectory() as tmp:
         install_gh(tmp, FAKE_GH_TYPES)
         feat_dir = stage(tmp)
-        run(feat_dir, tmp, {"FAKE_TYPES": "available"})
-        log = calls(tmp)
-        rec = read_receipt(feat_dir) or {}
-    with tempfile.TemporaryDirectory() as tmp:
-        install_gh(tmp, FAKE_GH_TYPES)
-        run(stage(tmp), tmp, {"FAKE_TYPES": "absent"})
-        absent_log = calls(tmp)
+        run(feat_dir, tmp, {"FAKE_TYPES": fake_types})
+        return calls(tmp), read_receipt(feat_dir) or {}
+
+
+def case_m():
+    """CASES M1-M4: the body states each item's rating or unrated reason, on the native-type
+    path and the labels-only path; the receipt keeps its nature:title keys and shape."""
+    log, rec = _backlog_log("available")
+    absent_log, _ = _backlog_log("absent")
     defect = _create_with(log, "a defect")
     check("CASE M1: a rated item's body states trigger plausible, vs_today regression, "
           "control chance",
@@ -396,6 +397,18 @@ def case_m():
           set(rec) == set(KEYS)
           and all(isinstance(v, dict) and set(v) == {"number", "typed"} for v in rec.values()),
           f"{rec}")
+
+
+def case_p():
+    """CASE P (fix round 1): a colon-less item with a known nature dies at exit 1 before any
+    gh call, like any other malformed dispatch (SC-04)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        install_gh(tmp, FAKE_GH_TYPES)
+        r = run(stage(tmp), tmp, {"FAKE_TYPES": "available"}, items=["bug"])
+        check("CASE P: a colon-less known nature exits 1", r.returncode == 1,
+              f"exit={r.returncode} out={r.stdout}")
+        check("CASE P: a colon-less known nature makes no gh call", calls(tmp) == [],
+              f"{calls(tmp)}")
 
 
 def case_n():
@@ -438,6 +451,11 @@ refused_case("K4", "a bare unrated", ["bug:unrated:a defect"])
 refused_case("K5", "an unrated with a blank reason", ["bug:unrated=   :a defect"])
 refused_case("K6", "a malformed item after a valid one",
              ["chore:plausible/regression/chance:a chore", "bug:a defect"])
+# Fix round 1: a ':' inside an unrated reason would cut the reason and file the rest as the
+# title; the whitespace that follows such a ':' is refused, and so is any spaced title.
+refused_case("K7", "an unrated reason containing ': '", ["bug:unrated=see: link:a defect"])
+refused_case("K8", "a title that starts with whitespace", ["bug:plausible/regression/chance: a defect"])
+case_p()
 for _case, _control in (("L1", "harness"), ("L2", "chance"), ("L3", "user")):
     refused_case(_case, f"a discounted {_control}-controlled item",
                  [f"bug:contrived/no_worse/{_control}:a defect"], discounted=True)

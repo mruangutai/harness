@@ -2148,18 +2148,30 @@ def _parse_backlog_items(items):
     parsed = []
     for item in items:
         nature, _, rest = item.partition(":")
-        if nature not in _BACKLOG_NATURES:
+        if nature not in _BACKLOG_NATURES or not rest:
             die(f"backlog item must be nature:<exposure>:title (bug|chore|enhancement), got {item!r}")
-        exposure_text, sep, title = rest.partition(":")
-        title = title.strip()
+        exposure_text, sep, raw_title = rest.partition(":")
         if not sep:
             refuse(f"backlog item {item!r} carries no exposure - write "
                    f"nature:trigger/vs_today/control:title or nature:unrated=<reason>:title (DEC-260)")
         exposure_line = _backlog_exposure_line(item, exposure_text.strip())
-        if not title:
-            die(f"backlog item must be nature:<exposure>:title (bug|chore|enhancement), got {item!r}")
+        title = _backlog_title(item, raw_title)
         parsed.append((nature, title, f"{nature}:{title}", exposure_line))
     return parsed
+
+
+def _backlog_title(item, raw_title):
+    """One item's title, or a refusal. A title that starts with whitespace means the
+    exposure was cut at a ':' inside an unrated reason ('unrated=see: link:title'), which
+    would otherwise file a wrong title and reason; an empty title dies as before."""
+    if raw_title[:1].isspace():
+        refuse(f"backlog item {item!r}: the title starts with whitespace, so the exposure "
+               f"was probably cut at a ':' inside an unrated reason - an unrated reason may "
+               f"not contain ':', and the title follows the exposure's ':' directly (DEC-260)")
+    title = raw_title.strip()
+    if not title:
+        die(f"backlog item must be nature:<exposure>:title (bug|chore|enhancement), got {item!r}")
+    return title
 
 
 def _backlog_exposure_line(item, text):
@@ -2288,14 +2300,17 @@ def cmd_backlog(feat_dir, repo, parsed, issue_types=None):
     later item's create.
     """
     state, declared, _message = detect_issue_types(repo)
-    issue_types = issue_types or {}
     feat = os.path.basename(os.path.abspath(feat_dir))
-
     if state != "available":
         for nature, title, key, exposure_line in parsed:
             _backlog_create(feat_dir, repo, feat, nature, title, key, state, exposure_line)
         return
+    _backlog_typed(feat_dir, repo, feat, parsed, issue_types or {}, declared)
 
+
+def _backlog_typed(feat_dir, repo, feat, parsed, issue_types, declared):
+    """The native-Issue-Type path of cmd_backlog: refuse undeclared types over the whole
+    list, create or skip each item by its receipt entry, then apply every pending type."""
     rec = _load_backlog_receipt(feat_dir)
     _refuse_undeclared_backlog_types(repo, parsed, rec, issue_types, declared)
     for nature, title, key, exposure_line in parsed:
