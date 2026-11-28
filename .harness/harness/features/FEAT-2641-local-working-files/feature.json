@@ -373,13 +373,34 @@
       "kind": "continue",
       "decision": "continue",
       "reason": "1 extra rework round for the FEAT-2643 integration re-validation"
+    },
+    {
+      "at": "2026-11-28T19:25:22.050288+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-04.intent",
+      "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 1 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
+    },
+    {
+      "at": "2026-11-28T19:25:24.398245+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-05.intent",
+      "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 1 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
+    },
+    {
+      "at": "2026-11-28T19:25:26.737561+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-06.intent",
+      "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 1 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
     }
   ],
   "mission": "plan",
   "rework": {
-    "rounds": 4,
+    "rounds": 5,
     "wall_clock_minutes": 180,
-    "decision": ".harness/harness/features/FEAT-2641-local-working-files/notes/answers-signature-2026-11-27.md"
+    "decision": ".harness/harness/features/FEAT-2641-local-working-files/notes/answers-integrate-2643.md#rework"
   },
   "signed_task_hashes": {
     "T-01": "164c12b18b7260faa1d0447e33c160335e90d4bf74e7b302fd1f5567eddbc67c",
