@@ -324,6 +324,55 @@
       "kind": "amendment",
       "decision": "SC-18",
       "reason": "BRIEF SC-18 amended; integration forced by landed main FEAT-2643/DEC-262: skip-distill's precondition is shipped: done on its branch and on the default branch"
+    },
+    {
+      "at": "2026-11-28T19:24:25.104157+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.intent",
+      "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 3 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
+    },
+    {
+      "at": "2026-11-28T19:24:27.351743+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-02.intent",
+      "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 1 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
+    },
+    {
+      "at": "2026-11-28T19:24:29.709075+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-07.intent",
+      "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 11 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
+    },
+    {
+      "at": "2026-11-28T19:24:31.734756+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-08.intent",
+      "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 5 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
+    },
+    {
+      "at": "2026-11-28T19:24:33.808995+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-10.intent",
+      "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 1 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
+    },
+    {
+      "at": "2026-11-28T19:24:35.958064+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-11.intent",
+      "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 3 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
+    },
+    {
+      "at": "2026-11-28T19:24:42+00:00",
+      "by": "operator",
+      "kind": "continue",
+      "decision": "continue",
+      "reason": "1 extra rework round for the FEAT-2643 integration re-validation"
     }
   ],
   "mission": "plan",
