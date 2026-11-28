@@ -145,7 +145,7 @@ def fleet_unproven_command_cases():
     commands = [
         ["open"], ["start-task", "T-01"], ["status", "building"],
         ["ship"], ["abandon", "--yes"],
-        ["backlog", "bug:fixture"], ["recover-terminal", "--yes"]]
+        ["backlog", "bug:plausible/regression/chance:fixture"], ["recover-terminal", "--yes"]]
     for command in commands:
         with tempfile.TemporaryDirectory() as tmp:
             feat, path = _unproven_fixture(tmp, command[0])
@@ -165,7 +165,7 @@ def fleet_unproven_command_cases():
 _BOUND_COMMANDS = (
     ("status", ["building"]), ("start-task", ["T-01"]),
     ("ship", []), ("abandon", ["--yes", "--reason-file", "REASON"]),
-    ("backlog", ["bug:fixture"]), ("recover-terminal", ["--yes"]))
+    ("backlog", ["bug:plausible/regression/chance:fixture"]), ("recover-terminal", ["--yes"]))
 
 
 def _bound_command_run(tmp, command, args):
@@ -515,8 +515,9 @@ def main():
 
         # --- backlog: accepted residuals become plain issues, labeled by nature, no milestone
         open(os.path.join(tmp, "calls.log"), "w").close()
-        r = run(["backlog", feat, "bug:echo-only returns unhandled", "chore:INV-10 exec-bit hole",
-                 "enhancement:progress events"], tmp)
+        r = run(["backlog", feat, "bug:plausible/regression/chance:echo-only returns unhandled",
+                 "chore:routine/regression/harness:INV-10 exec-bit hole",
+                 "enhancement:unrated=post-ship measurement:progress events"], tmp)
         log = [l for l in calls(tmp) if "issue create" in l]
         check("backlog creates 3 issues, exit 0", r.returncode == 0 and len(log) == 3, str(log))
         check("backlog natures label correctly",

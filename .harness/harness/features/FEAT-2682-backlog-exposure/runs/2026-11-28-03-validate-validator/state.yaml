@@ -1,0 +1,104 @@
+schema_version: 2
+run_id: 2026-11-28-03-validate-validator
+feature: FEAT-2682-backlog-exposure
+squad: validator
+host: harness-validator-lead
+status: complete
+steps:
+  - id: qa
+    persona: harness-qa
+    seq: 1
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-qa-c2.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-qa-c2.md
+    note: unit+integration receipts green at pin; verify exit 0 red-first 37/37; K7 K8 P red under mutants and at 446a5e2f
+    evidence:
+      matrix_ok: true
+      red_first: 37/37
+      unit_named_tests: 75
+      integration_named_tests: 94
+  - id: code
+    persona: harness-code-reviewer
+    seq: 2
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-code-reviewer-c2.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-code-reviewer-c2.md
+    note: run-02 must-fix 1-3 closed; code-grade pass; one med form doc clarification on spaced titles
+    evidence:
+      code_grade: pass
+      severity_max: med
+  - id: security
+    persona: harness-security-reviewer
+    seq: 3
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-security-reviewer-c2.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-security-reviewer-c2.md
+    note: no new surface; 24 probes found no bypass and no gh call before validation
+    evidence:
+      severity_max: none
+      probes: 24
+  - id: ui
+    persona: harness-ui-reviewer
+    seq: 4
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-ui-reviewer-c2.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/review-harness-ui-reviewer-c2.md
+    note: self-scoped out by census, 31 changed paths none rendered UI
+    evidence:
+      in_scope: false
+      changed_paths: 31
+  - id: goalcheck
+    persona: harness-pm
+    seq: 5
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2682-backlog-exposure/notes/research-FEAT-2682-backlog-exposure-goalcheck-validate-c2.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2682-backlog-exposure/notes/research-FEAT-2682-backlog-exposure-goalcheck-validate-c2.md
+    note: both perspectives pass; SC-01..06 met, SC-04 on literal text
+    evidence:
+      perspectives_pass: 2
+run_uid: bb531bf5849b458cab6ed2c6eb0703f9

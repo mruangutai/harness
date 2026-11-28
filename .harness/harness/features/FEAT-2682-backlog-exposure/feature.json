@@ -1,0 +1,136 @@
+{
+  "feature_id": "FEAT-2682-backlog-exposure",
+  "branch": "feat/FEAT-2682-backlog-exposure",
+  "pr": null,
+  "review_sha": "79ba3e93fb39d75583e08fe4c70acc7cb53c12cd",
+  "cycles_used": 0,
+  "max_total_cycles": 10,
+  "runs": [
+    {
+      "id": "2026-11-28-01-plan-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T13:51:25+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-01-plan-product/digest.md",
+        "sha256": "e101012b023347145758bf7213b3ce2826b709134525a270644d4fad35000659"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T14:00:38+00:00"
+    },
+    {
+      "id": "2026-11-28-02-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "FAIL",
+      "started_at": "2026-11-28T18:17:26+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-02-validate-validator/digest.md",
+        "sha256": "1c21b1c526cf06c1bcc09f91a95e5979926eec81dd501972906612d50e3d9d67"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T18:31:57+00:00"
+    },
+    {
+      "id": "2026-11-28-03-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T18:36:55+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-03-validate-validator/digest.md",
+        "sha256": "3c8cacc0b41c6f9771ca1a4e51ec75d883d7f97810bd2c44386da9dd3f4af859"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T18:48:07+00:00"
+    },
+    {
+      "id": "distill-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T18:49:21+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-product/digest.md",
+        "sha256": "d4266035c85b3fee46918154a676147f99230535d1bd5aa9212816b30728b2c5"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T18:52:39+00:00"
+    },
+    {
+      "id": "distill-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T18:52:41+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-validator/digest.md",
+        "sha256": "09e2408b1035701994ead4a1ea211a482a9692b37830807082a60b59c0aa656b"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T18:59:46+00:00"
+    }
+  ],
+  "judgements": [
+    {
+      "at": "2026-11-28T13:51:23+00:00",
+      "by": "harness-orchestrator",
+      "kind": "mission",
+      "decision": "patch",
+      "reason": "known cause (no exposure slot in briefing table or backlog verb); bounded diff; refusal inside an existing verb reusing panel_findings.is_discounted; no record format change"
+    },
+    {
+      "at": "2026-11-28T18:13:21+00:00",
+      "by": "harness-orchestrator",
+      "kind": "amendment",
+      "decision": "T-01.files",
+      "reason": "FEAT-2643 moved the backlog step's item grammar into .omp/commands/harness-ship.md step 2; updated it to nature:<exposure>:title so no live doc states the old form"
+    },
+    {
+      "at": "2026-11-28T18:36:55+00:00",
+      "by": "harness-orchestrator",
+      "kind": "regate",
+      "decision": "/Users/molchairuangutai/GitHub/harness/.claude/worktrees/harness/FEAT-2682-backlog-exposure/.harness/harness/features/FEAT-2682-backlog-exposure/notes/answers-2026-11-28-fix-c1.md",
+      "reason": "validate run 02 FAIL: 3 must-fix applied in fix round 1 of 1; advisor ruled OQ-3"
+    }
+  ],
+  "mission": "patch",
+  "rework": {
+    "rounds": 1,
+    "wall_clock_minutes": 45,
+    "decision": "/Users/molchairuangutai/GitHub/harness/.claude/worktrees/harness/FEAT-2682-backlog-exposure/.harness/harness/features/FEAT-2682-backlog-exposure/notes/answers-2026-11-28-signoff.md"
+  },
+  "signed_task_hashes": {
+    "T-01": "e03bab45167317d285d0cb2c7b990f1f35bcf4e82ed78c76f6ae6d6941ed1fa3"
+  },
+  "github": {
+    "milestone": 151,
+    "parent": 2684,
+    "attached": [
+      "T-01"
+    ],
+    "issues": {
+      "T-01": 2685
+    },
+    "source_issues": [
+      2682
+    ],
+    "typed": {
+      "T-01": true,
+      "parent": true
+    },
+    "build_entry": "opened",
+    "repo": "mruangutai/harness"
+  }
+}

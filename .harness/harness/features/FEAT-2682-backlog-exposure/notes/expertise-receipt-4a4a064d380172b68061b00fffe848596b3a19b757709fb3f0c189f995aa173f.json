@@ -1,0 +1,58 @@
+{
+  "batches": [
+    {
+      "after_sha256": "ffb87bec66c209a0ddff32cf47f192a726b060a2c950dfacf4dee77742d8255b",
+      "before_sha256": "05d56da744f9c9d5d1045d317365b42f90fade28e87eab5438de9f666547dd39",
+      "destination": ".harness/expertise/harness-qa.md",
+      "id": "0ca2da645a7720846979e1ce84f223089dd9f73e135734ff7be167af022600d8",
+      "ops": [
+        {
+          "entry": "WHEN a required kind is red and anyone — you, an author's receipt or the dispatch — attributes it to environment or known drift DO falsify that in the pinned checkout: supply the prerequisite and rerun, and never grade it satisfied until the gate's own captured run is green.",
+          "op": "replace",
+          "section": "Outcomes",
+          "target": "O-01",
+          "why": "Broadens O-01 from self-attribution to inherited excuses: a build receipt and the dispatch called the tsc red 'known env'; installing deps in the pin made typecheck pass."
+        },
+        {
+          "entry": "WHEN crediting a test to a kind's cmd or a verify's red-first set DO confirm that runner actually selects it — explicit file lists, case regexes and flag or env gates do not grow when cases are added; witness each excluded case with its own mutant and report the gap.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-14",
+          "why": "Fix-round cases fell outside the signed verify's red-first regex and were witnessed only by hand mutants; same failure shape as the runner-list case P-14 already held, so sharpened rather than added."
+        },
+        {
+          "entry": "WHEN saving evidence DO keep it inside the artifact path you are granted, inlining excerpts in your note — a guard that misses a write, such as a shell copy, does not grant it, and the same guard may refuse your cleanup, leaving files others must rule on.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-08",
+          "why": "Section at cap; displaces the FAIL-token tally gotcha, whose only biting instance is already held as repository G-09. Out-of-grant copies the guard let through but refused to clean up cost main a ruling."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a required kind's command exits nonzero and you attribute it to environment or unrelated drift DO NOT grade it satisfied or PASS — supply the missing prerequisite or escalate, then require the rerun green captured by the gate itself, not asserted in a note.",
+          "section": "Outcomes",
+          "target": "O-01"
+        },
+        {
+          "original": "WHEN crediting a test as a required kind's evidence DO confirm that kind's cmd actually executes it — the file on the runner's explicit list and the case reachable without a flag or env the runner never passes; a glob match or flag-gated registry reports satisfied while never running.",
+          "section": "Patterns",
+          "target": "P-14"
+        },
+        {
+          "original": "WHEN a test file prints its own diagnostic verdict tokens (e.g. 'FAIL <case>') inside a passing mutation proof DO scope any pass/fail tally to file- or row-scoped markers, never a bare grep '^FAIL' — the token is byte-identical to a real failure line and will overcount.",
+          "section": "Gotchas",
+          "target": "G-08"
+        }
+      ],
+      "recorded_at_ns": 1795892076160770000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2682-backlog-exposure",
+  "parent_id": "FEAT2682DistillValidator",
+  "persona": "harness-qa",
+  "runtime_id": "FEAT2682DistillValidator.PotentialReptile",
+  "schema": 1
+}

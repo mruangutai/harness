@@ -1,0 +1,14 @@
+{
+  "bug:gh-sync.py backlog: an item placed as a value-taking option operand escapes the whole-batch exposure refusal (never filed)": {
+    "number": 2734,
+    "typed": true
+  },
+  "chore:FEAT-2682 backlog verb test gaps: K7/K8/P outside the verify regex; flag non-admission, off-enum vs_today/control, K6 shape, sync-off": {
+    "number": 2735,
+    "typed": true
+  },
+  "chore:gh-sync.py backlog echoes a refused item as a repr, including its free-form reason": {
+    "number": 2736,
+    "typed": true
+  }
+}

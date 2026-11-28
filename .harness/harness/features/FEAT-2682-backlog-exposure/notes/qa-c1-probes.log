@@ -1,0 +1,82 @@
+== control head: exit 0, 100 lines, 0 FAIL
+== base(eb7f253b)+pin test: exit 1
+   FAIL CASE J: an item without exposure exits 2
+   FAIL CASE J: an item without exposure makes no gh call
+   FAIL CASE J: an item without exposure writes no receipt
+   FAIL CASE K1: an off-enum trigger exits 2
+   FAIL CASE K1: an off-enum trigger makes no gh call
+   FAIL CASE K1: an off-enum trigger writes no receipt
+   FAIL CASE K2: a two-part exposure exits 2
+   FAIL CASE K2: a two-part exposure makes no gh call
+   FAIL CASE K2: a two-part exposure writes no receipt
+   FAIL CASE K3: a four-part exposure exits 2
+   FAIL CASE K3: a four-part exposure makes no gh call
+   FAIL CASE K3: a four-part exposure writes no receipt
+   FAIL CASE K4: a bare unrated exits 2
+   FAIL CASE K4: a bare unrated makes no gh call
+   FAIL CASE K4: a bare unrated writes no receipt
+   FAIL CASE K5: an unrated with a blank reason exits 2
+   FAIL CASE K5: an unrated with a blank reason makes no gh call
+   FAIL CASE K5: an unrated with a blank reason writes no receipt
+   FAIL CASE K6: a malformed item after a valid one exits 2
+   FAIL CASE K6: a malformed item after a valid one makes no gh call
+   FAIL CASE K6: a malformed item after a valid one writes no receipt
+   FAIL CASE L1: a discounted harness-controlled item exits 2
+   FAIL CASE L1: a discounted harness-controlled item makes no gh call
+   FAIL CASE L1: a discounted harness-controlled item names DEC-260
+   FAIL CASE L1: a discounted harness-controlled item writes no receipt
+   FAIL CASE L2: a discounted chance-controlled item exits 2
+   FAIL CASE L2: a discounted chance-controlled item makes no gh call
+   FAIL CASE L2: a discounted chance-controlled item names DEC-260
+   FAIL CASE L2: a discounted chance-controlled item writes no receipt
+   FAIL CASE L3: a discounted user-controlled item exits 2
+   FAIL CASE L3: a discounted user-controlled item makes no gh call
+   FAIL CASE L3: a discounted user-controlled item names DEC-260
+   FAIL CASE L3: a discounted user-controlled item writes no receipt
+   FAIL CASE M1: a rated item's body states trigger plausible, vs_today regression, control chance
+   FAIL CASE M2: an unrated item's body states its reason
+   FAIL CASE M3: the labels-only path states the rating
+   FAIL CASE M4: the receipt is keyed nature:title with only number and typed
+   PASS CASE N1: a contrived, no_worse, adversary-controlled item is filed
+   FAIL CASE N2: an earlier run's nature:title receipt entry suppresses its re-create
+== (a) no is_discounted refusal: exit 1, 101 lines, 13 FAIL
+   FAIL 12 of 100 checks failed: CASE L1: a discounted harness-controlled item exits 2, CASE L1: a discounted harness-controlled item makes no gh call, CASE L1: a discounted harness-controlled item writes no receipt, CASE L1: a discounted harness-controlled item names DEC-260, CASE L2: a discounted chance-controlled item exits 2, CASE L2: a discounted chance-controlled item makes no gh call, CASE L2: a discounted chance-controlled item writes no receipt, CASE L2: a discounted chance-controlled item names DEC-260, CASE L3: a discounted user-controlled item exits 2, CASE L3: a discounted user-controlled item makes no gh call, CASE L3: a discounted user-controlled item writes no receipt, CASE L3: a discounted user-controlled item names DEC-260
+   FAIL CASE L1: a discounted harness-controlled item exits 2
+   FAIL CASE L1: a discounted harness-controlled item makes no gh call
+   FAIL CASE L1: a discounted harness-controlled item names DEC-260
+   FAIL CASE L1: a discounted harness-controlled item writes no receipt
+   FAIL CASE L2: a discounted chance-controlled item exits 2
+   FAIL CASE L2: a discounted chance-controlled item makes no gh call
+   FAIL CASE L2: a discounted chance-controlled item names DEC-260
+   FAIL CASE L2: a discounted chance-controlled item writes no receipt
+   FAIL CASE L3: a discounted user-controlled item exits 2
+   FAIL CASE L3: a discounted user-controlled item makes no gh call
+   FAIL CASE L3: a discounted user-controlled item names DEC-260
+   FAIL CASE L3: a discounted user-controlled item writes no receipt
+== (b1) call-site exposure_faults -> []: exit 1, 101 lines, 4 FAIL
+   FAIL 3 of 100 checks failed: CASE K1: an off-enum trigger exits 2, CASE K1: an off-enum trigger makes no gh call, CASE K1: an off-enum trigger writes no receipt
+   FAIL CASE K1: an off-enum trigger exits 2
+   FAIL CASE K1: an off-enum trigger makes no gh call
+   FAIL CASE K1: an off-enum trigger writes no receipt
+== (b2) panel_findings.exposure_faults -> []: exit 1, 101 lines, 4 FAIL
+   FAIL 3 of 100 checks failed: CASE K1: an off-enum trigger exits 2, CASE K1: an off-enum trigger makes no gh call, CASE K1: an off-enum trigger writes no receipt
+   FAIL CASE K1: an off-enum trigger exits 2
+   FAIL CASE K1: an off-enum trigger makes no gh call
+   FAIL CASE K1: an off-enum trigger writes no receipt
+== (c) parse after load_config: exit 1, 101 lines, 11 FAIL
+   FAIL 10 of 100 checks failed: CASE J: an item without exposure makes no gh call, CASE K1: an off-enum trigger makes no gh call, CASE K2: a two-part exposure makes no gh call, CASE K3: a four-part exposure makes no gh call, CASE K4: a bare unrated makes no gh call, CASE K5: an unrated with a blank reason makes no gh call, CASE K6: a malformed item after a valid one makes no gh call, CASE L1: a discounted harness-controlled item makes no gh call, CASE L2: a discounted chance-controlled item makes no gh call, CASE L3: a discounted user-controlled item makes no gh call
+   FAIL CASE J: an item without exposure makes no gh call
+   FAIL CASE K1: an off-enum trigger makes no gh call
+   FAIL CASE K2: a two-part exposure makes no gh call
+   FAIL CASE K3: a four-part exposure makes no gh call
+   FAIL CASE K4: a bare unrated makes no gh call
+   FAIL CASE K5: an unrated with a blank reason makes no gh call
+   FAIL CASE K6: a malformed item after a valid one makes no gh call
+   FAIL CASE L1: a discounted harness-controlled item makes no gh call
+   FAIL CASE L2: a discounted chance-controlled item makes no gh call
+   FAIL CASE L3: a discounted user-controlled item makes no gh call
+== (c) test-gh-sync-open: exit 0, 111 lines, 0 FAIL
+== (e) sync off, pin, 'bug:a defect': exit 2 "gh-sync: REFUSED — backlog item 'bug:a defect' carries no exposure - write nature:trigger/vs_today/control:title or nature:unrated=<reason>:"
+== (e) sync off, pin, 'bug:contrived/no_worse/user:a defect': exit 2 "gh-sync: REFUSED — backlog item 'bug:contrived/no_worse/user:a defect' is discounted by the practicality rule (DEC-260): a contrived trigger"
+== (e) sync off, base, 'bug:a defect': exit 0 'gh-sync: SKIP — github.sync is not enabled for this project'
+== (e) sync off, base, 'bug:contrived/no_worse/user:a defect': exit 0 'gh-sync: SKIP — github.sync is not enabled for this project'
