@@ -268,6 +268,62 @@
       "kind": "amendment",
       "decision": "T-08.verify",
       "reason": "origin/main took DEC-262 (FEAT-2643, ship before merge, #2732) while FEAT-2641 awaited merge; FEAT-2641's own decision is renumbered to DEC-263, the next free number"
+    },
+    {
+      "at": "2026-11-28T19:06:38.985841+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-12.intent",
+      "reason": "FEAT-2643 integration (notes/answers-integrate-2643.md): FEAT-2641's decision is DEC-263 since main's FEAT-2643 took DEC-262; the intent's three DEC-262 citations were left stale"
+    },
+    {
+      "at": "2026-11-28T19:06:55+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "SC-06",
+      "reason": "BRIEF SC-06 amended; integration forced by landed main FEAT-2643/DEC-262: pre-signature abandon cleans after its GitHub writes; post-signature abandon commits abandoned and deletes nothing; reject no longer cleans"
+    },
+    {
+      "at": "2026-11-28T19:06:56+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "SC-07",
+      "reason": "BRIEF SC-07 amended; integration forced by landed main FEAT-2643/DEC-262: merge-distill deletes nothing; the post-merge sweep runs ship, then feature-worktree.py clean, and removes the worktree only after a clean"
+    },
+    {
+      "at": "2026-11-28T19:06:58+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "SC-08",
+      "reason": "BRIEF SC-08 amended; integration forced by landed main FEAT-2643/DEC-262: clean reads only the landed (owner) plan.yaml, at done or abandoned; rejected and the worktree copy no longer qualify"
+    },
+    {
+      "at": "2026-11-28T19:07:00+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "SC-09",
+      "reason": "BRIEF SC-09 amended; integration forced by landed main FEAT-2643/DEC-262: post-merge-sweep.py cleans after ship and then removes the worktree, keeping it when clean refuses"
+    },
+    {
+      "at": "2026-11-28T19:07:02+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "SC-16",
+      "reason": "BRIEF SC-16 amended; integration forced by landed main FEAT-2643/DEC-262: sweep cleans after ship, merge-distill removes nothing, ship records a declined distill; reject and exit-10 clauses dropped"
+    },
+    {
+      "at": "2026-11-28T19:07:04+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "SC-17",
+      "reason": "BRIEF SC-17 amended; integration forced by landed main FEAT-2643/DEC-262: only skip-distill and pre-signature abandon exit 4 on failed cleanup; reject, merge-distill and exit 10 gone"
+    },
+    {
+      "at": "2026-11-28T19:07:06+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "SC-18",
+      "reason": "BRIEF SC-18 amended; integration forced by landed main FEAT-2643/DEC-262: skip-distill's precondition is shipped: done on its branch and on the default branch"
     }
   ],
   "mission": "plan",
