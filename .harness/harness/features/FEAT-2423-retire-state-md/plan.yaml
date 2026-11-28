@@ -516,7 +516,7 @@ tasks:
   execution_reason: Gate code and its tests change; DEC-174 forbids executing that through the enforcement being changed, and the operator routed the whole feature main-session-direct.
   depends_on:
   - T-01
-  status: ready
+  status: done
   files:
   - .claude/skills/harness/bin/check-domain.py#ROUTING
   - .claude/skills/harness/bin/check-plan-routes.py
