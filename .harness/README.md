@@ -24,7 +24,6 @@ below). A fleet member gets no such directory — only its own `harness.json`, l
 | `features/<FEAT>/notes/` | That feature's durable artifacts: `research-*`, `review-<persona>-c<cycle>.md`, `qa-*`, `answers-<runid>.md`, `ship-review-<runid>.md`, `uat.md`, `mockups/`, `prototypes/` — **the path carries the feature id** (DEC-130) | the owning agent |
 | `notes/` | **Project-scoped** durable artifacts only (cross-feature research, docs sweeps). Anything belonging to a FEAT lives in that feature's `notes/` | the owning agent |
 | `logs/<date>.md` | Append-only **cross-flow** stream: flow started, escalation, briefing. Never loaded at spawn | **main session only** |
-| `features/<FEAT>/STATE.md` | That flow's live pointer: `## Current` + `## Open Questions`. **No history** — `logs/` is for that. One per feature, so concurrent flows never share a writer | that feature's **orchestrator** |
 | `features/<FEAT>/feature.json` | Execution facts: branch, PR, `review_sha`, `cycles_used`/`max_total_cycles`, run list | that feature's **orchestrator** |
 | `features/<FEAT>/runs/<run>/` | One team run: `state.yaml` + the lead's `digest.md` | that run's **lead** |
 | `teams/*.yaml` | *Optional.* Project overrides for shipped team definitions | you |
@@ -44,7 +43,7 @@ Three rules explain most of the table:
   member's outputs go to its own namespaced path — which is also what makes parallel steps safe.
 - **`## Approval` is written by the main session.** `pm` owns `BRIEF.md` and `PLAN.md` but never
   signs them, because signing means asking you and only the main session has a user channel.
-- **An orchestrator owns its whole feature** — that flow's `STATE.md`, `feature.json`, and the
+- **An orchestrator owns its whole feature** — that flow's `feature.json`, and the
   feature-wide cycle budget. Leads own one run each; the main session owns only the
   cross-flow log and your approvals.
 
@@ -215,6 +214,6 @@ including required lifecycle integration, approvals, and tasks missing `change_t
 hook and CI run the full table, never `--changed`. `--list` prints the table, `--only INV-N` one row.
 
 > **Schemas are authored in `.claude/skills/harness/templates/`** and exposed to OMP through
-> `.agents/skills` — `BRIEF.md`, `plan.yaml`, `STATE.md`,
+> `.agents/skills` — `BRIEF.md`, `plan.yaml`,
 > `DESIGN.md`, `harness.json`, `team-config.yaml`. Copy from there, not from examples in prose:
 > an out-of-date template silently skips required gates.

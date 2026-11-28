@@ -14,6 +14,7 @@
 - P-13: WHEN goal-checking a Harness digest append DO require the canonical historical reader to select the submitted object from the exact prospective bytes before the first write; schema acceptance alone does not prove successor readability.
 - P-14: WHEN a verify must unset an environment variable DO begin its first line with the command itself, such as a python3 driver that pops the variable, never env -u: load_plan inspects only the first line, and apply still prints APPLIED, so read its check-state block, which alone shows the refusal.
 - P-15: WHEN record-panel records a later cycle DO restore any reader an earlier cycle added by hand, such as the goal-check reader: it rebuilds panel.readers from that cycle's digest alone and drops the rest silently.
+- P-16: WHEN a census or plan-merge check must see paths outside this feature's directory DO use git grep at a ref, or check --root on the main checkout: the feature worktree is a sparse cone of its own directory, so rg misses tracked files and foreign anchors FAIL. Keep it sparse.
 ## Gotchas (max 15)
 - G-01: WHEN a step must create, copy or move a file DO use the file tools or a Python script — `bash-write-guard.py` denies redirects, `cp`, `mv` and `rm` in Bash whatever the target, including the session scratchpad and paths with no repo-like component.
 - G-02: WHEN a Bash command names a path the guard should allow DO spell it as a literal absolute path. The guard reads the command line, not the resolved path, so the same target written through a shell variable is refused.

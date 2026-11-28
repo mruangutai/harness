@@ -1,4 +1,4 @@
-"""plan.yaml is a well-formed, approved record: INV-35/3/4/5/34/32/51. (FEAT-69)"""
+"""plan.yaml is a well-formed, approved record: INV-35/3/4/34/32/51. (FEAT-69)"""
 import os, re
 import panel_findings
 from check_state.ctx import approved, has_approval_block, read
@@ -168,15 +168,15 @@ def inv_35(ctx, feat):
         )
     return bad, warn
 
-# --- INV-3/4/5 on plan.yaml (DEC-182). Same three invariants, read from a mapping
+# --- INV-3/4 on plan.yaml (DEC-182). Same two invariants, read from a mapping
 # instead of scraped out of prose. load_plan has already guaranteed every task carries the
 # fields REQUIRED_TASK_FIELDS names, so INV-4's "no change_type" case cannot reach here —
 # it is a load error now, caught above. What remains is what the loader does not police:
-# the approval block, and STATE.md pointing at a task the plan does not contain.
-# A STATION-ONLY RECORD IS OUT OF SCOPE FOR BOTH (FEAT-41 T-19). Neither question applies to it:
-# it declares a station and no tasks, so it HAS no goal to sign and no task ids for STATE.md to
-# name. Backfilling twelve of them made these two checks visible for directories that had been
-# skipped for as long as they carried no plan at all -- 31 lines, none of them a real finding.
+# the approval block.
+# A STATION-ONLY RECORD IS OUT OF SCOPE FOR THE APPROVAL CHECK (FEAT-41 T-19). It does not
+# apply: the record declares a station and no tasks, so it HAS no goal to sign. Backfilling
+# twelve of them made the check visible for directories that had been skipped for as long as
+# they carried no plan at all -- none of the resulting lines a real finding.
 #
 # THIS IS SCOPING, NOT A FAIL-OPEN, and the alternative shows why: the only way to satisfy the
 # approval check here would be to write an `approval:` block into each of the twelve, which would
@@ -186,7 +186,7 @@ def inv_35(ctx, feat):
 # KEYED ON THE POSITIVE DECLARATION, NEVER ON THE ABSENCE OF TASKS (FEAT-41 MF-3). The first
 # version tested `if not doc["tasks"]`, and cycle 3 proved end to end what that cost: a Bash write
 # emptied a SIGNED plan's `tasks:` while keeping its `approval:` and `status:`, the document
-# inherited this exemption, and a real dangling-STATE.md-task violation went SILENT. An emptied
+# inherited this exemption, and a real violation on that signed plan went SILENT. An emptied
 # plan carries no `station_only:` marker, so it now fails to LOAD -- which is already a violation,
 # so the forged state is louder than the check it was escaping.
 #
@@ -260,52 +260,12 @@ def inv_4(ctx, feat):
     tasks = _plan_md_tasks(plan)
     if not tasks and re.search(r"\bT-\d+\b", plan):
         bad.append(f"{fpath(feat, 'PLAN.md')} mentions T-NN ids but none parse as tasks — "
-                   f"INV-4/5 would be vacuous. Fix the task format.")
+                   f"INV-4 would be vacuous. Fix the task format.")
     for tid, body in tasks:
         if "change_type:" not in body:
             bad.append(f"{feat}: {tid} has no change_type: — the qa gate cannot be applied to it.")
     return bad, warn
 
-
-def _inv5_plan_yaml(ctx, feat, doc, _state):
-    """The plan.yaml branch: every T-id STATE.md names is a task the plan declares. A
-    station-only record is out of scope (see the INV-3/4/5 note above)."""
-    bad, warn = [], []
-    fpath = ctx.fpath
-    if doc.get("station_only") is True:
-        return bad, warn
-    _plan_ids = {str(t["id"]) for t in doc["tasks"]}
-    for _tid in set(re.findall(r"\bT-[0-9A-Za-z]+\b", _state)):
-        if _tid not in _plan_ids:
-            bad.append(f"{fpath(feat, 'STATE.md')} references {_tid}, which is absent from its "
-                       f"plan.yaml.")
-    return bad, warn
-
-
-def _inv5_plan_md(ctx, feat, plan, _state):
-    """The PLAN.md branch: every T-NN STATE.md names is a task the prose plan parses."""
-    bad, warn = [], []
-    fpath = ctx.fpath
-    plan_ids = {tid for tid, _ in _plan_md_tasks(plan)}
-    for tid in set(re.findall(r"\bT-\d+\b", _state)):
-        if tid not in plan_ids:
-            bad.append(f"{fpath(feat, 'STATE.md')} references {tid}, which is absent from its PLAN.md.")
-    return bad, warn
-
-
-def inv_5(ctx, feat):
-    """INV-5: no flow's STATE.md points at a task its plan does not contain."""
-    bad, warn = [], []
-    _state = ctx.states.get(feat)
-    if not _state:
-        return bad, warn
-    doc = ctx.plan_docs.get(feat)
-    if doc is not None:
-        return _inv5_plan_yaml(ctx, feat, doc, _state)
-    plan = ctx.plans.get(feat)
-    if plan is None:
-        return bad, warn
-    return _inv5_plan_md(ctx, feat, plan, _state)
 
 # INV-32 ERA RESOLUTION BEGIN (BUG-1071)
 # WHY AN ERA GUARD EXISTS AT ALL. FEAT-45 T-07 shipped INV-32 with no era boundary, so it
@@ -395,7 +355,7 @@ def _inv32_era_placement(ctx, feat, approval):
         # ruling). This branch WARNED in the first cut of this guard, and that was a
         # fail-open on a fail-closed invariant: an approved plan with no `approval.date`
         # was never graded, the exemption never expired, and nothing else in this file or
-        # in harness_yaml requires the key -- INV-3/4/5 check `approval.status` only. So
+        # in harness_yaml requires the key -- INV-3/4 check `approval.status` only. So
         # omitting one line bought permanent silence from INV-32.
         #
         # It is safe to fail here because the tree has no undated approval left:

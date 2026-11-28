@@ -247,13 +247,13 @@ def case_feat62_module_body_lock():
               _only_finding(f, *needles), "\n".join(f))
     # Same family: an invariant body re-parsing a source the context already holds.
     def reparse(root):
-        _edit_checker(root, "def inv_2(ctx, feat):\n    \"\"\"",
-                      "def inv_2(ctx, feat):\n    _again = artifact_accessors.load_plan(ctx.path(feat, 'plan.yaml'))\n    \"\"\"")
+        _edit_checker(root, "def inv_1(ctx, feat):\n    \"\"\"",
+                      "def inv_1(ctx, feat):\n    _again = artifact_accessors.load_plan(ctx.path(feat, 'plan.yaml'))\n    \"\"\"")
     f = _feat62_findings_for_tree(reparse)
     # The reparse also OPENS plan.yaml undeclared, so the reads lock fires too — both are true.
     check("feat62_reparse_mutant_fails_for_its_own_finding",
-          any(all(n in x for n in ("inv_2", "re-parses a runner-shared source", "load_plan")) for x in f)
-          and all("inv_2" in x or "INV-2 " in x for x in f), "\n".join(f))
+          any(all(n in x for n in ("inv_1", "re-parses a runner-shared source", "load_plan")) for x in f)
+          and all("inv_1" in x or "INV-1 " in x for x in f), "\n".join(f))
 
 
 _INV19_HEAD = "def inv_19(ctx):\n"
@@ -377,12 +377,12 @@ def case_feat63_reparse_lock_covers_both_json_loaders():
     for loader, arg in (("load_feature_json", "ctx.path(feat, 'feature.json')"),
                         ("load_harness_json", "os.path.join(ctx.H, 'harness.json')")):
         def reparse(root, loader=loader, arg=arg):
-            _edit_checker(root, "def inv_2(ctx, feat):\n    \"\"\"",
-                          f"def inv_2(ctx, feat):\n    _again = artifact_accessors.{loader}({arg})\n    \"\"\"")
+            _edit_checker(root, "def inv_1(ctx, feat):\n    \"\"\"",
+                          f"def inv_1(ctx, feat):\n    _again = artifact_accessors.{loader}({arg})\n    \"\"\"")
         f = _feat62_findings_for_tree(reparse)
         check(f"feat63_reparse_{loader}_mutant_fails_for_its_own_finding",
-              any(all(n in x for n in ("inv_2", "re-parses a runner-shared source", loader)) for x in f)
-              and all("inv_2" in x or "INV-2 " in x for x in f), "\n".join(f))
+              any(all(n in x for n in ("inv_1", "re-parses a runner-shared source", loader)) for x in f)
+              and all("inv_1" in x or "INV-1 " in x for x in f), "\n".join(f))
 
 
 _BROAD_CATCH = "\n\ndef _feat63_mutant():\n    try:\n        pass\n    except Exception:\n        pass\n"

@@ -11,7 +11,6 @@ exactly one file in a product repository — that repository's own harness.json,
 | `gitignore.snippet` | `.gitignore` | `harness-init` via `bin/merge-gitignore.py` | init — **appended**, never overwritten |
 | `plan.yaml` | `<HARNESS_FEATURE_TREE_ROOT>/.harness/<segment>/features/<FEAT>/plan.yaml` | `harness-pm` | first planning pass, not init |
 | `PLAN.md` | `<HARNESS_FEATURE_TREE_ROOT>/.harness/<segment>/features/<FEAT>/PLAN.md` | `harness-pm` | **superseded by `plan.yaml` (DEC-182)** — never instantiated for a new feature; kept because features planned before DEC-182 keep their `PLAN.md` until they ship |
-| `STATE.md` | `<HARNESS_FEATURE_TREE_ROOT>/.harness/<segment>/features/<FEAT>/STATE.md` — **one per flow**, never a project-level file (DEC-120) | that feature's orchestrator | first run of that feature, not init |
 | `DESIGN.md` | `<HARNESS_FEATURE_TREE_ROOT>/.harness/<segment>/features/<FEAT>/DESIGN.md` | `harness-visual-designer` | `/harness-plan` for UI projects only |
 | `MAP.md` | `<HARNESS_CONTROL_PLANE_ROOT>/.harness/efforts/<slug>/MAP.md` in local mode; no Markdown shadow in tracker mode | main-session `harness-wayfinding` | multi-session discovery |
 | `GRILLING.md` | `<HARNESS_CONTROL_PLANE_ROOT>/.harness/notes/grilling-<slug>-<date>.md` | main-session `harness-grilling` | before a user-confirmed hand-off |

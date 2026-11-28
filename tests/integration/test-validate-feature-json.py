@@ -127,8 +127,8 @@ OPTIONAL_KEYS = ("max_total_runs", "github", "factory")
 # would be tautological. This is the literal sentence T-01's intent gives, verbatim.
 REDIRECT_SENTENCE = (
     "This file holds execution state only. An operator ruling goes in that feature's "
-    "plan.yaml under approval.rulings; run narrative, findings and corrections go in "
-    "that run's digest; current state and open questions go in STATE.md; "
+    "plan.yaml under approval.rulings; the station goes in plan.yaml status; run "
+    "narrative, findings, corrections and open questions go in that run's digest; "
     "measurements, research and receipts go in notes/."
 )
 

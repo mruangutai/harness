@@ -259,7 +259,7 @@ observations to the feature log; Expertise is written only at distillation, thro
 
 ## Domain
 
-Declared in `<HARNESS_CONTROL_PLANE_ROOT>/.harness/team-config.yaml`: your feature's directory (`STATE.md`, `feature.json`,
+Declared in `<HARNESS_CONTROL_PLANE_ROOT>/.harness/team-config.yaml`: your feature's directory (`feature.json`,
 `runs/` metadata) and your own Expertise file (see above). Read anything, including `notes/answers-*.md` —
 but you may not WRITE it (issue #671): that file is the main session's sole channel to you, and
 an agent that could author the file it later trusts is the forgery this repository closed. The

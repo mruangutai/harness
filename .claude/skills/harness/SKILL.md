@@ -35,12 +35,21 @@ never at startup (DEC-150, DEC-158); other personas' references share the direct
 
 ## The loop
 
-1. **Read state from disk, every cycle** — your feature's `STATE.md` and `feature.json`, plus the
+1. **Read state from disk, every cycle** — your feature's `plan.yaml` `status` (the station) and
+   `approval.status`, its `feature.json` `runs` (the open run is the entry whose `verdict` is
+   `PENDING`), and the `open_questions` of the latest accepted run digest, read with only the
+   `notes/answers-*.md` paths you were handed. The latest accepted run digest is
+   runs/<run-id>/digest.md of the last feature.json runs entry that is closed (its verdict is not
+   PENDING) and not refused (it carries no refusal mapping and no legacy return_disposition:
+   refused); a BLOCKED verdict without either marker is accepted. When no entry qualifies, no
+   digest has been accepted: record that as none accepted, never as an accepted digest with no
+   open questions. A refused return is skipped by its refusal marker, never by its BLOCKED
+   verdict, so an older accepted digest is still found. Plus the
    **parts of `BRIEF.md` and `plan.yaml` your current step needs** (Grep for the task/SC id; a plan
    runs to tens of KB). Never from memory: your context may reset and the files are what survive.
    `runs/` and `notes/` are archives, read by pointer when a digest is cited, **NEVER as a startup
    sweep** (DEC-150). Resuming a predecessor: the handoff note is your working set; read only what
-   it names. On the first cycle ever, instantiate both files from
+   it names. On the first cycle ever, instantiate `feature.json` from
    `<HARNESS_CONTROL_PLANE_ROOT>/.agents/skills/harness/templates/`; budgets come from harness.json
    `budgets.`, never your own guess. In that same first cycle, read the grilling artifact's
    `## Mission` block and write it — `feature-record.py set-mission --file <feature.json> --mission
@@ -77,7 +86,10 @@ never at startup (DEC-150, DEC-158); other personas' references share the direct
    declared `blocking: true`; the `task` call remains in the host while your model is inactive,
    and returns only when the child is terminal. Do not poll, sleep, emit heartbeats, or invent
    tool calls: the count is zero; the registry blocks a replacement parent while your claim is
-   live. When a result returns, re-read `STATE.md` and `feature.json`, verify its artifact, and
+   live. When a result returns, re-read `plan.yaml`'s station and approval and `feature.json`,
+   verify its artifact (read the returned digest's `open_questions` only once that check passes:
+   a `PENDING` run with no verified digest has returned nothing to read, and a return closed as
+   refused has no accepted digest), and
    treat the digest as a claim until disk confirms it (DEC-204).
 5. **Weigh your own context and the feature's spend.** You do nothing to obtain either figure. On
    your wake the harness hook reads your own OMP transcript off disk and, only when you are over
@@ -92,8 +104,8 @@ never at startup (DEC-150, DEC-158); other personas' references share the direct
    Stages run in order and the first refusal stops the rest: fix the named stage, never re-issue
    later ones by hand (BUG-1723). The `plan` run alone closes with `--code-grade n_a`, recording
    `code_grade: n_a` so INV-6 demands no `review_sha` for it (BUG-1080). Tokens, `C`, refusals:
-   `ledger.md`. **Three writes are separate, after close-run:** REPLACE `STATE.md`'s `## Current`
-   (values, never narrative, DEC-150); the phase handoff note at a seam; the commit. Then route
+   `ledger.md`. **Two writes are separate, after close-run:** the phase handoff note at a seam;
+   the commit. Then route
    (below).
 7. **Advance until DONE — and done means the success criteria are met, not the tasks exhausted.**
    Each wake advances the plan by exactly one step. **There is no waiting anywhere in this loop.**

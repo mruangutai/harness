@@ -228,13 +228,13 @@ def run_worktree_deep_shape():
     """T-04 PART 3 — DEC-150's shape caps under a two-level worktree layout.
 
     THIS IS THE HALF THAT WAS SILENTLY DARK, and the measurement is why PART 3 was not
-    optional. At `eeabc59`, harness-orchestrator writing a 204-line STATE.md against a
-    120-line budget at the same repo-relative path in three places: the main checkout
-    refused with the SHAPE reason naming DEC-150; one-level `.claude/worktrees/WT1` also
-    refused with that shape reason; two-level `.claude/worktrees/harness/WT1` refused with
-    the DOMAIN reason instead, and NEVER REACHED the shape gate at all. Fixing only
-    classify and the resolve path would have lifted the domain refusal that was masking
-    it — writes succeed, budgets unenforced, suite green.
+    optional. At `eeabc59`, an over-budget state-file write by harness-orchestrator at the
+    same repo-relative path in three places: the main checkout refused with the SHAPE reason
+    naming DEC-150; one-level `.claude/worktrees/WT1` also refused with that shape reason;
+    two-level `.claude/worktrees/harness/WT1` refused with the DOMAIN reason instead, and
+    NEVER REACHED the shape gate at all. Fixing only classify and the resolve path would
+    have lifted the domain refusal that was masking it — writes succeed, budgets unenforced,
+    suite green. The subject here is an over-budget feature.json.
 
     EVERY ASSERTION HERE IS ON THE WORDING, never on the exit code. The domain refusal and
     the shape refusal BOTH exit 2, so an exit-code assertion passes against the masked
@@ -253,8 +253,8 @@ def run_worktree_deep_shape():
     with open(manifest_src, encoding="utf-8") as f:
         manifest_text = f.read()
 
-    over = "\n".join(f"x{i}" for i in range(204)) + "\n"
-    state_rel = os.path.join(".harness", "harness", "features", "FEAT-W", "STATE.md")
+    over = _legal_feature_json(400)
+    state_rel = os.path.join(".harness", "harness", "features", "FEAT-W", "feature.json")
 
     def shape_refusal(root, abs_target):
         os.makedirs(os.path.dirname(abs_target), exist_ok=True)
@@ -268,7 +268,7 @@ def run_worktree_deep_shape():
         d, os.path.join(d, ".claude", "worktrees", "harness", "FEAT-90"), "FEAT-90")
 
     r_root = shape_refusal(d, os.path.join(d, state_rel))
-    wds("baseline: the main checkout refuses an over-budget STATE.md with the SHAPE "
+    wds("baseline: the main checkout refuses an over-budget feature.json with the SHAPE "
         "reason naming DEC-150",
         r_root.returncode == 2 and "DEC-150" in r_root.stderr,
         _d(r_root))
@@ -362,7 +362,7 @@ def run_sweep_clean_tracked():
     which writes a fresh copy of every tracked file, so all 126 files matching SWEEP_GLOBS
     in the new checkout carried an mtime of that second. The sweep asked only
     `st_mtime > _since`, so it shape-checked all 126 — including 25 features whose status
-    is Done — and reported the two long-standing malformed STATE.md files as
+    is Done — and reported long-standing over-budget state files as
     `OVER BUDGET (already written)` against the agent that cut the tree. False in the one
     field an agent acts on: authorship. Both files sit outside any ordinary agent's domain,
     so an agent obeying that message is DENIED by this same hook.
@@ -382,14 +382,13 @@ def run_sweep_clean_tracked():
         with open(os.path.join(root, ".harness", "team-config.yaml"), "w") as f:
             f.write(FIXTURE_MANIFEST)
 
-        # A MALFORMED STATE.md, COMMITTED. This stands in for FEAT-02's real file: an old,
-        # shipped feature carrying an illegal section that nothing in this run wrote.
+        # AN OVER-BUDGET feature.json, COMMITTED. This stands in for an old, shipped
+        # feature's state file that breaks its budget and that nothing in this run wrote.
         fdir = os.path.join(root, ".harness", "harness", "features", "FEAT-OLD")
         os.makedirs(os.path.join(fdir, "notes"))
-        rel_state = ".harness/harness/features/FEAT-OLD/STATE.md"
+        rel_state = ".harness/harness/features/FEAT-OLD/feature.json"
         with open(os.path.join(root, rel_state), "w") as f:
-            f.write("# FEAT-OLD — STATE\n\n## Current\nshipped\n\n"
-                    "## Illegal Section\nhistory that DEC-150 forbids\n")
+            f.write(_legal_feature_json(400))
         commit_all(root, "the malformed file, committed", git=checked_git)
 
         wt = os.path.join(root, ".claude", "worktrees", "harness", "FEAT-NEW")
@@ -419,7 +418,7 @@ def run_sweep_clean_tracked():
 
         def inv_lines(r):
             return [l for l in (r.stdout + r.stderr).splitlines()
-                    if "FEAT-OLD" in l and "STATE.md" in l]
+                    if "FEAT-OLD" in l and "feature.json" in l]
 
         def clear_stamp():
             # The sweep advances a high-water mark on every run, so a second sweep in the
@@ -444,13 +443,13 @@ def run_sweep_clean_tracked():
         # CASE B — a REAL Bash-route write in the worktree IS still reported. Without this
         # the fix is indistinguishable from deleting the sweep.
         with open(wt_state, "a") as f:
-            f.write("\n## Second Illegal Section\nwritten by this run\n")
+            f.write("\n\n")
         clear_stamp()
         r = sweep()
         got = inv_lines(r)
         if not got:
             fails += 1
-            print("FAIL  sweep/clean-tracked B: a modified STATE.md in the worktree was "
+            print("FAIL  sweep/clean-tracked B: a modified feature.json in the worktree was "
                   "NOT reported — the skip is swallowing real writes")
         elif r.returncode != 2:
             fails += 1
@@ -464,13 +463,13 @@ def run_sweep_clean_tracked():
         # it would leave every newly created run/state file unswept.
         newdir = os.path.join(wt, ".harness", "harness", "features", "FEAT-BRANDNEW")
         os.makedirs(newdir)
-        with open(os.path.join(newdir, "STATE.md"), "w") as f:
-            f.write("# x\n\n## Current\nok\n\n## Nope\nillegal\n")
+        with open(os.path.join(newdir, "feature.json"), "w") as f:
+            f.write(_legal_feature_json(400))
         clear_stamp()
         r = sweep()
         if not [l for l in (r.stdout + r.stderr).splitlines() if "FEAT-BRANDNEW" in l]:
             fails += 1
-            print("FAIL  sweep/clean-tracked C: an UNTRACKED malformed STATE.md in the "
+            print("FAIL  sweep/clean-tracked C: an UNTRACKED over-budget feature.json in the "
                   "worktree was not reported — the skip is treating untracked as clean")
         else:
             print("ok    sweep/clean-tracked C: an untracked file is still caught")

@@ -286,7 +286,7 @@ def _call_symbol(index, node):
 #      main call — never an invariant. A top-level `for`/`while`/`with`/`try` (other than an
 #      import guard), an `if` that is not the main guard, or a statement that READS (open, read,
 #      glob, subprocess, a canonical accessor) is a block escaping the table. In the same family:
-#      a source the runner context parses ONCE (plan.yaml as a mapping; BRIEF.md, STATE.md and
+#      a source the runner context parses ONCE (plan.yaml as a mapping; BRIEF.md and
 #      PLAN.md as text) is not re-parsed inside an invariant body — `load_plan(...)` or a
 #      `read(...)`/`open(...)` naming one of those files there is a second parse of a shared
 #      source, which is the drift the context exists to remove.
@@ -315,8 +315,8 @@ CHECKER_TABLE_MODULE = "table"
 # row's run function. A row absent here is a finding -- a new invariant names its family in
 # the lock before it lands, which is the placement rule with teeth.
 ROW_FAMILIES = {
-    "plan": ("INV-35", "INV-3", "INV-4", "INV-5", "INV-34", "INV-32", "INV-51"),
-    "feature_record": ("INV-1", "INV-2", "INV-6", "INV-7", "INV-8", "INV-12", "INV-18", "INV-22",
+    "plan": ("INV-35", "INV-3", "INV-4", "INV-34", "INV-32", "INV-51"),
+    "feature_record": ("INV-1", "INV-6", "INV-7", "INV-8", "INV-12", "INV-18", "INV-22",
                        "INV-23", "INV-33", "INV-39", "INV-40", "INV-43", "INV-47"),
     "run_state": ("INV-15", "INV-16", "INV-36", "INV-46"),
     "seams": ("INV-17",),
@@ -336,7 +336,7 @@ _READER_CALLEES = {"open", "read", "glob", "iglob", "run", "check_output", "Pope
 # loader again has forked the source (FEAT-62 SC-03; feature/harness JSON added by FEAT-63 SC-05,
 # which is what let sixteen re-parses sit under a green audit).
 _SHARED_SOURCE_LOADERS = {"load_plan", "load_feature_json", "load_harness_json"}
-_SHARED_SOURCE_TEXTS = ("BRIEF.md", "STATE.md", "PLAN.md")
+_SHARED_SOURCE_TEXTS = ("BRIEF.md", "PLAN.md")
 _INVARIANT_FN = re.compile(r"^(?:inv_\d+|_inv\d+_\w+|collate_\w+|_collate\d+_\w+)$")
 _INPUT_LITERAL = re.compile(r"^[\w.*-]+\.(?:yaml|yml|json|md|py)$")
 _READ_KINDS = ("path:", "git:", "gh:")

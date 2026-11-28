@@ -2,7 +2,7 @@
 # Run UI (screenshots, traces) is read from disk by the gate and never committed. Every other
 # run record (digest.md, state.yaml, .run-identity.json, panels, qa manifests) is retained
 # evidence (DEC-238) and is committed with its feature, like everything else under .harness/:
-# BRIEF, PLAN, STATE, notes, logs, expertise and features/*/feature.json are the record of
+# BRIEF, plan, notes, logs, expertise and features/*/feature.json are the record of
 # what shipped, and reviewers auditing the PR diff need to see plan and state changes. The
 # dirty-tree halt (SPEC 8.6) whitelists .harness/**, so tracked records cannot deadlock a run.
 .harness/*/features/*/runs/*/ui/**

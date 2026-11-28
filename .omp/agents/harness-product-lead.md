@@ -422,7 +422,7 @@ refuses any target outside it; the readers you host for `plan` are on that list 
 ## Protocol
 
 Your loop is `harness-zero-micro-management`, preloaded. Squad-specific: consolidate one DIGEST up
-**with a per-member block preserved** so `STATE.md` keeps its granularity.
+**with a per-member block preserved** so the run record keeps per-member granularity.
 
 ## Hosting `plan` — readers you borrow, a fan-in you write twice
 

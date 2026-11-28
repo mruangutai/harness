@@ -45,7 +45,7 @@ it saves 378 lines but creates a second file for a decision to fail to land in, 
 this project has already hit once. (That ruling came from an entry since struck under DEC-188 on
 unrelated grounds; this half of it was never what was contradicted.)
 
-**Runtime agents never load this file.** Rule skills, injected Expertise, and `BRIEF`/`PLAN`/`STATE` are
+**Runtime agents never load this file.** Rule skills, injected Expertise, and `BRIEF.md` and `plan.yaml` are
 what the 16 agents read at spawn. SPEC is a build-time artifact, so its size costs harness *development*,
 never harness *operation*.
 
@@ -80,8 +80,7 @@ Four files plus `harness.json` and one directory:
 |---|---|---|---|
 | `.harness/features/<FEAT>/BRIEF.md` | The one statement of done (DEC-231): `## Problem`, `## Done when — by perspective` (one `**<name>** —` line per perspective with something to say), `## KPIs` (optional), `## Success criteria` (`- SC-NN (<perspective>):` with `verify:`), `## Verification gaps`, `## Constraints`, `## Out of scope`, `## Approval`. No `## Goal`, no `REQ-NN`. **The goal of record** — every goal-check grades it per perspective; INV-38 grades its shape. A `patch` mission's BRIEF is at most 120 lines | all personas | `harness-pm` (drafts) · **user approves** |
 | `.harness/features/<FEAT>/plan.yaml` | The declaration (§11.2): `decisions:` (D-NN), `decisions_affected:` (five-field dispositions or explicit `[]`), writer-owned `drafted_at`, `tasks:` (T-NN: `files:` symbol anchors, `intent:`, `verify:`, `traces:` SC ids, `change_type:`, `execution_agent:`, `status:`), `panel:`, `lanes:`, top-level `status` (the station), `approval:`. Written only through `plan-merge.py`; any task-set change resets approval to `pending` | all personas | `harness-pm` authors; the orchestrator runs `set-task-station` and `record-panel` (DEC-229); `sign-approval` is the main session's |
-| `.harness/features/<FEAT>/STATE.md` | Live handoff digest **per flow** — `## Current` (a *pointer* to the in-flight run's `state.yaml`, not a copy) + `## Open Questions`. Nothing else. **Bounded by construction** — no rotation rule needed. Per-feature since DEC-120: with N concurrent flows a single project-level file would have N writers | that flow's agents at spawn | **that feature's orchestrator only** |
-| `.harness/logs/<YYYY-MM-DD>.md` | Append-only **cross-flow** stream, one file per day: flow started, escalation raised, question answered, briefing held. Per-flow detail lives in that feature's `STATE.md` and run dirs. **Not loaded at spawn.** Pruned on a recurring schedule. | on request only | **main session only** — kept single-writer by being the one thing above the flows (DEC-120) |
+| `.harness/logs/<YYYY-MM-DD>.md` | Append-only **cross-flow** stream, one file per day: flow started, escalation raised, question answered, briefing held. Per-flow detail lives in that feature's `plan.yaml`, `feature.json` and run dirs. **Not loaded at spawn.** Pruned on a recurring schedule. | on request only | **main session only** — kept single-writer by being the one thing above the flows (DEC-120) |
 | `.harness/features/<FEAT>/DESIGN.md` | Visual design contract: palette, type scale, spacing, component direction, light/dark. Established by the design pass in `/harness-plan`; the authority UI work implements against. | frontend-dev, documentor, ui-reviewer | `harness-visual-designer` |
 | `.harness/notes/` | Durable artifacts, **feature-scoped where they belong to a feature**: `research-<topic>.md`, `mockups/*.html`, `prototypes/<FEAT>/`, `review-<persona>-<runid>.md`, `uat-<FEAT>.md`, `ship-review-<FEAT>-<runid>.md`, `answers-<FEAT>-<runid>.md`, `feedback.md` (leads-only read), `history/`. | pm, documentor, reviewers, leads | pm, visual-designer, reviewers, orchestrator (`feedback.md`, `ship-review-*`) · **`answers-*` is main-session-only by contract** (§2.1, issue #671) though the manifest still carries a legacy orchestrator grant on it — the orchestrator never exercises it |
 
@@ -183,7 +182,6 @@ Run at every `/harness` entry. The real state is a matrix, not a binary:
 | plan changed after approval | `plan-merge.py` has already reset `approval.status` to `pending` with `reset_reason`; a stale approval never carries onto a changed task set |
 | plan `approval.status: pending` | halt — surface to user for signature, with the one rework ruling (DEC-226) |
 | `feature.json` `mission`, a re-gate or a succession with no matching `judgements[]` entry | INV-40 refuses it — an unrecorded judgement is indistinguishable from an accident (DEC-230) |
-| STATE points at a task absent from PLAN | halt — report inconsistency, offer repair |
 | PLAN task missing `change_type` | pm must fill it before the qa gate can apply |
 | template `schema_version` gap in the control-plane clone's own manifest | tell the user to run `harness-init` with `--upgrade` |
 | `.harness/harness.json` missing or refused by the loader | one violation naming the file and the loader's diagnosis; no config-dependent invariant runs on top of it — repair the file or run `upgrade-config.py` (DEC-256) |
@@ -203,11 +201,11 @@ Run at every `/harness` entry. The real state is a matrix, not a binary:
   `approval: {status: pending}`; sign-approval alone records the explicit user signature.
   Neither pm nor the spawned orchestrator self-approves: only main has the user channel.
   Legacy `PLAN.md` retains its main-owned `## Approval` section.
-- **Each feature's `STATE.md` is owned by that feature's orchestrator (single writer).** One
-  orchestrator per feature is what keeps it single-writer under concurrent flows (DEC-120). Members
-  return to the lead; the
-  lead's consolidated DIGEST carries a **per-member log block**, and the orchestrator appends those
-  — so per-member granularity survives without a second writer.
+- **Each feature's `feature.json` is owned by that feature's orchestrator, its `plan.yaml` station
+  is written only through plan-merge verbs**, and one orchestrator per feature is what keeps them
+  single-writer under concurrent flows (DEC-120). Members return to the lead; the lead's
+  consolidated DIGEST carries a **per-member log block**, so per-member granularity survives in
+  the run digest without a second writer.
 - **Persistent files are written in place; the run dir is for *transient* step outputs.** A persona
   whose deliverable is a canonical file (pm → `PLAN.md`) writes **directly** to `.harness/features/<FEAT>/PLAN.md`.
   Run-dir artifacts (`.harness/features/<feat>/runs/<run>/`) hold reports and intermediates only.
@@ -226,10 +224,9 @@ Run at every `/harness` entry. The real state is a matrix, not a binary:
 
 ### 2.4 Growth is handled by separation, not rotation
 
-`STATE.md` is read by every agent at spawn, so history must not live there.
+Live state files hold no history: `plan.yaml` carries the station, `feature.json` the run ledger,
+and narrative goes to run digests and `notes/`.
 
-- **`STATE.md` holds no history at all** — only `## Current` + `## Open Questions`, both
-  self-clearing. No trimming rule to enforce.
 - **The activity stream lives in `.harness/logs/<YYYY-MM-DD>.md`** — one file per day,
   orchestrator-written, appended as each DIGEST arrives. Never loaded at spawn; an agent reads a
   day's log only when its task explicitly requires history.
@@ -244,11 +241,12 @@ Run at every `/harness` entry. The real state is a matrix, not a binary:
 
 ### 2.5 Pause, resume, and commit policy
 
-**Cross-session pause/resume needs no separate mechanism:** `STATE.md` (`## Current` +
-`## Open Questions`) *is* the handoff artifact, re-read at every `/harness` entry. A mid-team stop
+**Cross-session pause/resume needs no separate mechanism:** `plan.yaml` (station and approval),
+`feature.json` (runs, the open run) and the latest accepted run digest's `open_questions` (as
+§10.1 defines it) are the handoff artifacts, re-read at every `/harness` entry. A mid-team stop
 leaves its run dir behind; the state check surfaces it and offers resume or discard.
 
-**Commit policy:** `BRIEF.md` / `PLAN.md` / `STATE.md` / `notes/` / `logs/` / `expertise/` are
+**Commit policy:** `BRIEF.md` / `plan.yaml` (legacy `PLAN.md`) / `notes/` / `logs/` / `expertise/` are
 **committed**, so reviewers auditing the PR diff see plan and state changes.
 `features/*/feature.json` is **committed** — it is the record of what shipped.
 `features/*/runs/<id>/` records (`digest.md`, `state.yaml`, `.run-identity.json`, panels, QA
@@ -490,7 +488,7 @@ clones it under `workspace_root`; that `harness.json` on its default branch is t
 harness puts into a product repository.
 
 **Templates** live at `.claude/skills/harness/templates/`: `team-config.yaml`, `harness.json`,
-`BRIEF.md`, `PLAN.md`, `STATE.md`, `DESIGN.md`, `plan.yaml`, `gitignore.snippet` and the rest. They
+`BRIEF.md`, `PLAN.md`, `DESIGN.md`, `plan.yaml`, `gitignore.snippet` and the rest. They
 carry the canonical schema plus the generic org, with **placeholders** where a project differs, and
 `harness-init` and `harness-add-repo` read them from the control-plane clone they run in.
 
@@ -1729,13 +1727,18 @@ domain persona and belongs to no squad.
 
 ### 10.1 The loop
 
-1. **Read context** — `BRIEF` + `PLAN` + `STATE`, held **on disk, re-read each cycle** (thin,
-   resumable — recovers after a context reset).
+1. **Read context** — `BRIEF.md`, `plan.yaml`, `feature.json` and the latest accepted run digest's
+   `open_questions`, held **on disk, re-read each cycle** (thin, resumable — recovers after a
+   context reset). The latest accepted run digest is runs/<run-id>/digest.md of the last
+   feature.json runs entry that is closed (its verdict is not PENDING) and not refused (it carries
+   no refusal mapping and no legacy return_disposition: refused); a BLOCKED verdict without either
+   marker is accepted. When no entry qualifies, no digest has been accepted: record that as none
+   accepted, never as an accepted digest with no open questions.
 2. **Decide next** — next task / persona / team per PLAN order + any pending adjustments.
 3. **Delegate** — hand a whole team to its named lead, or a single task to the lead that owns the
    relevant persona. Never to a member directly (§10.2).
 4. **Receive feedback** — collect each `VERDICT` + `DIGEST`.
-5. **Adjust** — log to `STATE`; route (loop-back, insert a gate, escalate, or send **pm** to
+5. **Adjust** — close the run in `feature.json`; route (loop-back, insert a gate, escalate, or send **pm** to
    re-plan).
 6. **Loop** — until PLAN is done, blocked, or awaiting the user.
 
@@ -1782,7 +1785,7 @@ escalation: raise it in `open_questions` with evidence, decided above the dispat
   - *Why no shortcut:* a direct-to-member path would bypass the lead's routing, its assessment of
     the result, and its Expertise — the three things a lead exists for. It would also give the same
     work two possible shapes depending on how it was requested.
-  - *Cost accepted:* one extra spawn for trivial single-task work. In exchange, `STATE.md` sees a
+  - *Cost accepted:* one extra spawn for trivial single-task work. In exchange, the orchestrator sees a
     uniform stream of consolidated DIGESTs, and no work is ever unassessed.
 - **Three domain leads** — `product-lead`, `eng-lead`, `validator-lead`. Each is granted the spawn
   tool. **The team's `lead:` field selects which one hosts that team's DAG** — there is no generic
@@ -1801,7 +1804,7 @@ You: "change the UI so X"
           → SPAWNS harness-frontend-dev, delegates the task
           ← frontend-dev returns VERDICT + DIGEST + artifact
       ← eng-lead assesses the work, reports one consolidated DIGEST up
-  ← orchestrator logs to STATE, decides next step (or briefs you)
+  ← orchestrator closes the run, decides next step (or briefs you)
 ```
 
 The orchestrator **monitors** the leads; the leads **run their squads**. The orchestrator does not
@@ -2044,8 +2047,8 @@ that. The tier that can see across runs is the tier that bounds them. Exhausting
 `/harness` entry until you resolve it.
 
 > ⚠️ **You may work another feature meanwhile — in another worktree.** A git worktree is the unit of
-> concurrency (§15.2, DEC-95) and each worktree has its own `.harness/`, so `STATE.md ## Current`
-> stays singular *within* a flow while N flows run at once — which is exactly what DEC-120's
+> concurrency (§15.2, DEC-95) and each worktree has its own `.harness/`, so a feature's station and
+> open run stay singular *within* a flow while N flows run at once — which is exactly what DEC-120's
 > one-orchestrator-per-feature shape exists to allow. What does **not** work is two flows sharing one
 > checkout: mutator serialization is per-team rather than cross-feature, and committed Expertise
 > files, daily logs and `PLAN.md` task statuses would then have two writers. So a `BLOCKED` feature
@@ -2057,8 +2060,8 @@ that. The tier that can see across runs is the tier that bounds them. Exhausting
   DIGEST-predicate routing applies here too — the host may *insert* a gate (pm `flags:[security]` →
   add `security-reviewer`) or halt, but may **never** reassign step ownership or invent steps
   outside the team's personas.
-- **Ad-hoc `/harness` mode:** the orchestrator reads STATE, then routes the *next* persona using
-  VERDICT + DIGEST.
+- **Ad-hoc `/harness` mode:** the orchestrator reads `plan.yaml`, `feature.json` and the latest
+  accepted run digest (§10.1), then routes the *next* persona using VERDICT + DIGEST.
 
 In both, **the orchestrator routes; members never pick who runs next.**
 
@@ -2702,8 +2705,8 @@ is not a limitation admitted late — it is the difference between a constraint 
 on one machine*. The unit is the **session-checkout pair**, not the session (DEC-120).
 
 Inside one session, N concurrent orchestrators are the *design*, and they do not collide:
-`STATE.md` and `feature.json` are per-feature and each has exactly one orchestrator, and `logs/` is
-written only by the main session.
+`plan.yaml`, `feature.json` and the run digests are per-feature, each feature has exactly one
+orchestrator, and `logs/` is written only by the main session.
 
 What is still unsafe is **two sessions over one checkout**. Two main sessions means two writers, and
 the protection is uneven — which of the three matters depends on the file:
@@ -2734,7 +2737,7 @@ working tree and therefore **its own `.harness/`**:
 
 | | |
 |---|---|
-| **Within a worktree** | `STATE.md ## Current` being singular is *correct* — one feature, one in-flight run, no ambiguity |
+| **Within a worktree** | a feature's station and open run being singular is *correct* — one feature, one in-flight run, no ambiguity |
 | **Across worktrees** | Features are genuinely independent. Mutator serialization is per-team, which is sufficient because the teams are operating on different checkouts |
 | **At merge** | Ordinary git conflict resolution, no special machinery |
 
@@ -2883,7 +2886,7 @@ Recorded as known-absent rather than left to be discovered:
   and a 50-word cap per entry, all enforced by `bin/check-expertise.py`. Every other "budget" in this
   document is a retry counter or an advisory threshold.
 - Every spawn loads the **full CLAUDE.md hierarchy** (measured: ~19KB ≈ 5k tokens) plus all preloaded
-  rule content plus injected Expertise plus `BRIEF`/`PLAN`/`STATE`, before doing any work.
+  rule content plus injected Expertise plus `BRIEF.md`/`plan.yaml`, before doing any work.
 - **Per-run wall-clock includes queue and wake time**, not model time alone, and historical runs
   recorded before the keys existed contribute zero minutes and a `null` token count.
 

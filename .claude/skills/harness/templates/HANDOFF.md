@@ -29,7 +29,7 @@
 ## Next
 
 <one action: what to dispatch, to which lead, with which input paths — cited to a
-PLAN task/SC id. The successor validates this against PLAN/STATE before acting.>
+PLAN task/SC id. The successor validates this against plan.yaml and feature.json before acting.>
 
 ## Trust
 

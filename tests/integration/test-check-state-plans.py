@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""check-state.py INV-3/4/5, INV-6, INV-22, INV-23, INV-34 and INV-35: file content.
+"""check-state.py INV-3/4, INV-6, INV-22, INV-23, INV-34 and INV-35: file content.
 
 Sliced out of tests/integration/test-check-state.py (issue #1527). What a feature's own
-files must contain — the plan read through the loader (INV-3/4/5), the review_sha pin and
+files must contain — the plan read through the loader (INV-3/4), the review_sha pin and
 BUG-1080's plan-phase exemption (INV-6), the run count (INV-22), the DEC-150 document
 budgets (INV-23), a feature directory with no plan.yaml (INV-34) and a plain scalar whose
 unquoted ` #NN` truncates silently (INV-35).
@@ -160,34 +160,15 @@ def case_l():
         check(f"case {name}", ok, detail.strip()[:200])
 
 
-def _fired(feature, state):
-    """The bracketed list case (n) prints: which of the two files INV-23 named."""
-    return " ".join(n for n, on in (("feature.json", feature), ("STATE.md", state)) if on) \
-        or "nothing"
-
-
 def case_n():
-    """INV-23 sweeps the DEC-150 budgets from DISK, and stays quiet when they are met.
+    """INV-23 sweeps the DEC-150 feature.json budget from DISK, and stays quiet when it is met.
 
-    THREE fixtures and PER-FILE assertions, and the per-file part was itself a defect
-    found by mutation. The first draft crossed both budgets at once and asserted only
-    "INV-23" in the output — so raising the feature.json budget from 200 to 250 left the
-    STATE.md finding in the output and the case still reported ok. A test that cannot tell
-    which of two checks fired is not testing either.
-
-    Each fixture now crosses exactly ONE budget by exactly ONE line, and asserts the other
-    file stays silent. That binds the message to the comparison: case (o) below proves the
-    two scripts DECLARE the same number, and this proves the declared number is the one
-    actually enforced.
+    Each fixture sits exactly ONE line either side of the budget, which binds the message to
+    the comparison: case (o) below proves the two scripts DECLARE the same number, and this
+    proves the declared number is the one actually enforced.
     """
-    for label, fl, sl, want_f, want_s in (
-        # 310/290, not 201/200: T-06 raised the feature budget from 200 to 300. Each
-        # fixture still crosses exactly ONE budget by exactly ONE line, which is what
-        # binds the message to the comparison.
-        ("feature.json over", 301, 120, True,  False),
-        ("STATE.md over",     300, 121, False, True),
-        ("both within",       300, 120, False, False),
-    ):
+    # 301/300, not 201/200: T-06 raised the feature budget from 200 to 300.
+    for label, fl, want in (("feature.json over", 301, True), ("within", 300, False)):
         with tempfile.TemporaryDirectory() as tmp:
             h = make_fixture(tmp, '{}', "  parent: 40")
             fd = os.path.join(h, "harness", "features", "FEAT-TEST")
@@ -196,14 +177,11 @@ def case_n():
             # canonical reader still receives one valid document at every size.
             with open(os.path.join(fd, "feature.json"), "w") as f:
                 f.write(feature_json("  parent: 40", line_count=fl))
-            with open(os.path.join(fd, "STATE.md"), "w") as f:
-                f.write("## Current\n" + "\n".join(f"line {i}" for i in range(sl - 1)) + "\n")
             _code, out = run(tmp)
-        got_f = "INV-23 " in out and "FEAT-TEST" in out and "feature.json is" in out
-        got_s = "INV-23 " in out and "FEAT-TEST" in out and "STATE.md is" in out
-        check(f"case (n/{label}): at {fl} feature.json / {sl} STATE.md lines, INV-23 fires on "
-              f"[{_fired(got_f, got_s)}] — wanted [{_fired(want_f, want_s)}]",
-              got_f == want_f and got_s == want_s)
+        got = "INV-23 " in out and "FEAT-TEST" in out and "feature.json is" in out
+        check(f"case (n/{label}): at {fl} feature.json lines, INV-23 "
+              f"{'fires' if got else 'is silent'} — wanted it {'firing' if want else 'silent'}",
+              got == want)
 
 
 def case_p():
@@ -218,8 +196,7 @@ def case_p():
     other; only a boundary fixture binds either of them to reality.
 
     WARN LEVEL IS ASSERTED TOO. INV-23 must report and NOT change the exit code, exactly as
-    for the four state files: an over-budget CLAUDE.md predating the gate must not halt
-    /harness entry, which is the same reasoning that kept FEAT-05/STATE.md from doing so.
+    for feature.json: an over-budget CLAUDE.md predating the gate must not halt /harness entry.
     """
     outs = {}
     for label, n, want in (("over", 81, True), ("at the budget", 80, False)):
@@ -278,14 +255,14 @@ tasks:
 """
 
 
-def _q_out(plan_yaml, feature=None, state_md=None):
+def _q_out(plan_yaml, feature=None):
     """Run check-state on a parent-40 fixture carrying `plan_yaml` and, when given, a
-    replacement feature.json document and a STATE.md; return the output."""
+    replacement feature.json document; return the output."""
     with tempfile.TemporaryDirectory() as tmp:
         fd = os.path.join(make_fixture(tmp, '{}', "  parent: 40"), "harness", "features",
                           "FEAT-TEST")
         files = {"feature.json": None if feature is None else json.dumps(feature),
-                 "plan.yaml": plan_yaml, "STATE.md": state_md}
+                 "plan.yaml": plan_yaml}
         for name, text in files.items():
             if text is not None:
                 with open(os.path.join(fd, name), "w") as f:
@@ -294,12 +271,11 @@ def _q_out(plan_yaml, feature=None, state_md=None):
 
 
 def case_q():
-    """(q) DEC-182: INV-3/4/5 read plan.yaml through the loader, not a regex over prose.
+    """(q) DEC-182: INV-3/4 read plan.yaml through the loader, not a regex over prose.
 
     INV-4's old "no change_type:" case cannot reach the yaml path at all — load_plan
     guarantees the field, so a missing one is a LOAD error, caught before the invariants
-    run. What remains is what the loader does not police: the approval block, and STATE.md
-    pointing at a task the plan does not contain.
+    run. What remains is what the loader does not police: the approval block.
     """
     # approval: approved -> silent; pending -> a note, never a halt
     for status, want_note in (("approved", False), ("pending", True)):
@@ -312,11 +288,6 @@ def case_q():
     out = _q_out("tasks:\n  - id: T-01\n   bad: indent\n")
     check("case (q/malformed): a plan.yaml that does not load is reported, not skipped",
           "plan.yaml does not load" in out, out[:400])
-
-    # INV-5 across the yaml path: STATE.md naming a task the plan lacks.
-    out = _q_out(PLAN_YAML_OK, state_md="## Current\nworking T-99\n")
-    check("case (q/inv5): STATE.md naming a task the plan.yaml lacks is a violation",
-          "references T-99" in out and "plan.yaml" in out, out[:400])
 
 
 # --- BUG-1080: INV-6 must not forbid the plan-phase run DEC-207 legalises ------------
@@ -469,18 +440,15 @@ def case_inv6_producer_is_documented():
 _STATION_ONLY = "station_only: true\ntasks: []\n"
 
 
-def _i34_station_only(tmp, tasks_block=None, state_md=None):
+def _i34_station_only(tmp, tasks_block=None):
     """A feature directory with a feature.json and, unless `tasks_block` is None, a plan.yaml
-    whose tail after the three header lines is `tasks_block` verbatim; plus an optional
-    STATE.md. The header is exactly three lines, so the first tail line is line 4."""
+    whose tail after the three header lines is `tasks_block` verbatim. The header is exactly
+    three lines, so the first tail line is line 4."""
     h = make_fixture(tmp, HARNESS_JSON_SYNC_OFF, "  parent: none")
     feat = os.path.join(h, "harness", "features", "FEAT-TEST")
     if tasks_block is not None:
         with open(os.path.join(feat, "plan.yaml"), "w") as f:
             f.write("schema: plan/1\nfeature: FEAT-TEST\nstatus: review\n" + tasks_block)
-    if state_md is not None:
-        with open(os.path.join(feat, "STATE.md"), "w") as f:
-            f.write(state_md)
     return feat
 
 
@@ -533,32 +501,30 @@ _I34_TASK = (
 
 
 def case_inv34_station_only_is_out_of_scope():
-    """FEAT-41 T-19. A station-only record answers neither `is the goal signed` nor `does
-    STATE.md name a real task`, because it HAS no goal and no tasks.
+    """FEAT-41 T-19. A station-only record does not answer `is the goal signed`, because it
+    HAS no goal and no tasks.
 
     THIS IS SCOPING, NOT A FAIL-OPEN, and the backfill is what forced the distinction: creating
-    twelve station-only plans made two checks visible that had skipped those directories for as
-    long as they had no plan at all. The alternative was to give each one an `approval:` block,
-    which would have FABRICATED twelve signatures nobody gave.
+    twelve station-only plans made the approval check visible where it had skipped those
+    directories for as long as they had no plan at all. The alternative was to give each one an
+    `approval:` block, which would have FABRICATED twelve signatures nobody gave.
     """
     with tempfile.TemporaryDirectory() as tmp:
-        _i34_station_only(tmp, _STATION_ONLY, state_md="## Current\nsee T-01 and T-99\n")
+        _i34_station_only(tmp, _STATION_ONLY)
         _code, out = run(tmp)
-    quiet = ("no `approval:` block" not in out) and ("which is absent from its" not in out)
-    check("case (inv34.c) a station-only plan is exempt from the approval and "
-          "STATE.md-task checks", quiet, out[:400])
+    check("case (inv34.c) a station-only plan is exempt from the approval check",
+          "no `approval:` block" not in out, out[:400])
 
 
 def case_inv34_a_real_plan_is_still_checked():
     """NEGATIVE CONTROL, and the one that stops the exemption widening. A plan WITH tasks is
-    still held to both checks -- if this ever goes quiet, the exemption has swallowed the rule
-    for every plan in the tree, which is the failure mode this whole feature keeps finding."""
+    still held to the approval check -- if this ever goes quiet, the exemption has swallowed the
+    rule for every plan in the tree, which is the failure mode this whole feature keeps finding."""
     with tempfile.TemporaryDirectory() as tmp:
-        _i34_station_only(tmp, _I34_TASK, state_md="## Current\nsee T-99\n")
+        _i34_station_only(tmp, _I34_TASK)
         _code, out = run(tmp)
-    loud = ("no `approval:` block" in out) and ("T-99" in out)
-    check("case (inv34.d) a plan WITH tasks is still checked for approval and for "
-          "STATE.md task ids", loud, out[:400])
+    check("case (inv34.d) a plan WITH tasks is still checked for approval",
+          "no `approval:` block" in out, out[:400])
 
 
 def case_inv34_an_emptied_plan_is_not_station_only():
@@ -566,7 +532,7 @@ def case_inv34_an_emptied_plan_is_not_station_only():
 
     A Bash write emptied a SIGNED plan's `tasks:` while keeping its `approval:` and `status:`.
     The old exemption keyed on the ABSENCE of tasks, so the forged document inherited it and a
-    real dangling-STATE.md-task violation went SILENT. Cycle 3 also showed the existing control
+    real violation on that signed plan went SILENT. Cycle 3 also showed the existing control
     was PARTLY VACUOUS -- deleting the exemption line left it green -- and that NO case covered
     this state. This is that case.
 
@@ -577,14 +543,12 @@ def case_inv34_an_emptied_plan_is_not_station_only():
     """
     with tempfile.TemporaryDirectory() as tmp:
         _i34_station_only(tmp, "approval:\n  status: approved\n  approved_by: X\n"
-                          "  date: 2026-01-01\ntasks: []\n",
-                          state_md="## Current\nsee T-99\n")
+                          "  date: 2026-01-01\ntasks: []\n")
         _code, out = run(tmp)
-    # It must NOT go quiet. Either the load refusal or the dangling-task line is acceptable
-    # evidence; what is unacceptable is silence, which is what the old keying produced.
-    loud = ("does not load" in out) or ("T-99" in out)
+    # It must NOT go quiet: the load refusal is the evidence; silence is what the old keying
+    # produced.
     check("case (inv34.e) a SIGNED plan emptied to `tasks: []` does NOT inherit the "
-          "station-only exemption", loud, out[:500])
+          "station-only exemption", "does not load" in out, out[:500])
 
 
 def case_inv34_marker_cannot_be_minted_onto_a_real_plan():
@@ -592,7 +556,7 @@ def case_inv34_marker_cannot_be_minted_onto_a_real_plan():
 
     MF-3 made `station_only: true` a credential and validated it in ONE direction only, so the
     marker could be MINTED onto a task-bearing SIGNED plan -- via the ungated `apply` verb or a
-    raw Bash write -- durably silencing the approval and STATE.md-task checks for that feature.
+    raw Bash write -- durably silencing the approval check for that feature.
 
     THIS CASE EXISTS BECAUSE A COMMENT CLAIMED IT ALREADY DID. `check-state.py` cited case
     (inv34.d) as asserting this guarantee; two reviewers checked at source and (inv34.d)'s fixture
@@ -600,7 +564,7 @@ def case_inv34_marker_cannot_be_minted_onto_a_real_plan():
     than a missing test, because it stops the next reader looking.
     """
     with tempfile.TemporaryDirectory() as tmp:
-        feat = _i34_station_only(tmp, _I34_TASK, state_md="## Current\nsee T-99\n")
+        feat = _i34_station_only(tmp, _I34_TASK)
         plan = os.path.join(feat, "plan.yaml")
         with open(plan) as f:
             body = f.read()
@@ -610,7 +574,7 @@ def case_inv34_marker_cannot_be_minted_onto_a_real_plan():
         _code, out = run(tmp)
         # It must not go quiet. The load refusal is the expected outcome and is LOUDER than the
         # checks the marker was being used to escape.
-        loud = ("does not load" in out) or ("T-99" in out) or ("station_only" in out)
+        loud = ("does not load" in out) or ("station_only" in out)
         check("case (inv34.f) the station_only marker CANNOT be minted onto a task-bearing "
               "plan to exempt it", loud, out[:500])
 
