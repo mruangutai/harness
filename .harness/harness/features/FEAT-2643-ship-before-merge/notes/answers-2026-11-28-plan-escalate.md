@@ -32,3 +32,4 @@ Each open question from `runs/2026-11-28-01-plan-product/digest.md`, settled wit
 | OQ-14 | Accepted: amend DEC-138/DEC-203 for the successor prefix. |
 | OQ-15 | Accepted. |
 | GC-2 | Accepted, as a T-03 in-build amendment: the intake-abandon text records `feature.json`'s branch before the station-only plan.yaml and abandon. |
+| Rework | Corrected to the proposal: 2 rounds, 90 minutes (operator, 2026-11-28). Signature recorded 3/0 in error. |

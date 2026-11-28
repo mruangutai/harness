@@ -63,8 +63,8 @@
   ],
   "mission": "plan",
   "rework": {
-    "rounds": 3,
-    "wall_clock_minutes": 0,
+    "rounds": 2,
+    "wall_clock_minutes": 90,
     "decision": "notes/answers-2026-11-28-plan-escalate.md"
   },
   "signed_task_hashes": {
