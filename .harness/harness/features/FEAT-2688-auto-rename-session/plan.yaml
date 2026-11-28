@@ -16,7 +16,7 @@ approval:
   approved_by: operator
   status: approved
 drafted_at: '2026-11-28T14:37:05Z'
-status: review
+status: done
 source_issues: [2688]
 lanes:
   resolved_at: 36ee67e584e521a1576b54cc67da734f515571bf
