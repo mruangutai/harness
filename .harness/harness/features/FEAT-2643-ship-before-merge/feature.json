@@ -85,8 +85,16 @@
       "id": "2026-11-28-06-fix-c2-validator",
       "squad": "validator",
       "agent": "harness-validator-lead",
-      "verdict": "PENDING",
-      "started_at": "2026-11-28T16:33:28+00:00"
+      "verdict": "FAIL",
+      "started_at": "2026-11-28T16:33:28+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-06-fix-c2-validator/digest.md",
+        "sha256": "c5974aef86912df9aef7762461017a3a3cb874437e0fdc988c7bd6f794fc0a9d"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T17:11:57+00:00"
     }
   ],
   "judgements": [
@@ -170,9 +178,9 @@
   ],
   "mission": "plan",
   "rework": {
-    "rounds": 2,
-    "wall_clock_minutes": 90,
-    "decision": "notes/answers-2026-11-28-plan-escalate.md"
+    "rounds": 3,
+    "wall_clock_minutes": 180,
+    "decision": "notes/answers-2026-11-28-rework-extension.md"
   },
   "signed_task_hashes": {
     "T-01": "b9b630e6220e572837f36d20a432d50d10d9cdc24f7f608b52ea7b2f5b0f83dc",

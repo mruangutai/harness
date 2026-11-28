@@ -8931,8 +8931,9 @@ on. What has already been committed stays in history.
   receipt it commits `abandoned` and the `runs/` prune on the branch, the pull request is restricted
   to the feature directory by a procedure step no gate enforces, and the merge and the sweep land and
   remove it. A ticket found wrong at intake is an `awaiting_user` question recommending abandon with
-  `--superseded-by` and `--close-sources`, the main session first writing a station-only
-  `plan.yaml` naming the ticket when none exists.
+  `--superseded-by` and `--close-sources`, the main session first recording `feature.json`'s
+  `branch` as the intake worktree's branch, then writing a station-only `plan.yaml` naming the
+  ticket when none exists.
 
 **Over:**
 - A `shipped` station and a seventh board column — the operator rejected vocabulary plus a column

@@ -47,6 +47,7 @@ _bootstrap_sys.path[:] = [
     entry for entry in _bootstrap_sys.path
     if entry and _bootstrap_os.path.realpath(entry) not in _bootstrap_unsafe
 ]
+import errno
 import os
 import shutil
 import stat
@@ -211,25 +212,47 @@ def _is_ship_review(name):
 
 
 def _read_regular(path):
+    """PATH's bytes when it is a regular file; None when it is a link or not regular (a
+    directory, a FIFO), which the caller skips. Any other OSError propagates: an unreadable
+    note must never be mistaken for an absent one. Opened non-blocking so a FIFO cannot hang
+    the sweep, and checked on the raw descriptor before anything reads it."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-    except OSError:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as e:
+        if e.errno == errno.ELOOP:
+            return None
+        raise
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(os.dup(fd), "rb") as f:
+            return f.read()
+    finally:
+        os.close(fd)
+
+
+def _ship(path, feat_dir):
+    """Run gh-sync ship with a private copy of the verified ship-review bytes; the completed
+    process, or None when the note could not be read or the step could not run."""
+    try:
+        body = _ship_review_body(feat_dir)
+    except OSError as e:
+        print(f"post-merge-sweep: SKIP removal of {path} — the ship-review note could not be "
+              f"read ({e}); ship would post no review or an older one")
         return None
-    with os.fdopen(fd, "rb") as f:
-        return f.read() if stat.S_ISREG(os.fstat(f.fileno()).st_mode) else None
-
-
-def _ship_allows_removal(path, feat_dir):
-    """Ship first; require its positive output contract before removing evidence."""
     argv = ["python3", os.path.join(BIN_DIR, "gh-sync.py"), "ship", feat_dir]
-    body = _ship_review_body(feat_dir)
     with tempfile.TemporaryDirectory() as scratch:
         if body is not None:
             copy = os.path.join(scratch, "ship-review.md")
             with open(copy, "wb") as f:
                 f.write(body)
             argv += ["--body-file", copy]
-        ship = _run_step(path, argv)
+        return _run_step(path, argv)
+
+
+def _ship_allows_removal(path, feat_dir):
+    """Ship first; require its positive output contract before removing evidence."""
+    ship = _ship(path, feat_dir)
     if ship is None:
         return False
     _print_proc_output(ship)

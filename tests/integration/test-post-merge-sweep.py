@@ -237,6 +237,9 @@ def _stub_gh(tmp, fail_milestones=(), fail_patterns=()):
     with open(stub, "w") as f:
         f.write("#!/bin/sh\n")
         f.write(f'echo "$@" >> {log}\n')
+        # The bytes of any --body-file, so a case can assert what a comment would post.
+        f.write('prev=""; for a in "$@"; do [ "$prev" = "--body-file" ] && '
+                f'printf "BODY<<%s>>\\n" "$(cat "$a")" >> {log}; prev="$a"; done\n')
         f.write(fail_clauses)
         f.write("exit 0\n")
     os.chmod(stub, 0o755)
@@ -1300,14 +1303,77 @@ def _log_ghsync_argv(fx, argv_log):
     os.chmod(path, 0o755)
 
 
-def _sweep_posts(fx, tmp):
-    """Finalize, squash-land and sweep FX; return (sweep result, the shim log)."""
+def _sweep_posts(fx, tmp, before_sweep=None):
+    """Finalize, squash-land and sweep FX (BEFORE_SWEEP runs just before the sweep); return
+    (sweep result, the shim log)."""
     _ghsync(fx, ["finalize"])
     _squash_land(fx)
     argv_log = os.path.join(tmp, "ghsync-argv.log")
     _log_ghsync_argv(fx, argv_log)
+    if before_sweep:
+        before_sweep()
     r = _sweep(fx)
     return r, (open(argv_log).read() if os.path.exists(argv_log) else "")
+
+
+def _note_fixture(tmp, feature):
+    """A review-station branch feature with a regular ship-review note dated 2026-11-28."""
+    fx = _branch_feature(tmp, feature, "review")
+    notes = os.path.join(fx["dest"], feature_rel("harness", feature, "notes"))
+    with open(os.path.join(notes, "ship-review-2026-11-28.md"), "w") as f:
+        f.write("ship review\n")
+    return fx, notes
+
+
+def case_sc04_directory_note_skipped():
+    """A ship-review-*.md that is a directory is skipped, never aborts the sweep: the newest
+    regular note is posted and the worktree is still removed."""
+    with tempfile.TemporaryDirectory() as tmp:
+        fx, notes = _note_fixture(tmp, "FEAT-949-dir-note")
+        os.makedirs(os.path.join(notes, "ship-review-2026-11-30.md"))
+        with open(os.path.join(notes, "ship-review-2026-11-30.md", "x"), "w") as f:
+            f.write("x\n")
+        _commit_all(fx["dest"], "notes")
+        r, log = _sweep_posts(fx, tmp)
+        return [("SC-04: a ship-review directory is skipped; the regular note is posted and the "
+                 "sweep goes on to remove the worktree",
+                 "BODY<<ship review\n>>" in log and not os.path.isdir(fx["dest"]),
+                 f"log={log!r}\n{r.stdout + r.stderr}")]
+
+
+def case_sc04_unreadable_note_keeps_worktree():
+    """The newest note exists but cannot be read: the sweep never ships with no review or an
+    older one; it keeps the worktree and says why."""
+    with tempfile.TemporaryDirectory() as tmp:
+        fx, notes = _note_fixture(tmp, "FEAT-950-unreadable-note")
+        with open(os.path.join(notes, "ship-review-2026-11-29.md"), "w") as f:
+            f.write("newest\n")
+        _commit_all(fx["dest"], "notes")
+        landed = os.path.join(fx["repo"], feature_rel("harness", "FEAT-950-unreadable-note",
+                                                      "notes", "ship-review-2026-11-29.md"))
+        r, log = _sweep_posts(fx, tmp, before_sweep=lambda: os.chmod(landed, 0))
+        out = r.stdout + r.stderr
+        return [("SC-04: an unreadable newest note keeps the worktree, ships nothing, and names "
+                 "the cause",
+                 "could not be read" in out and "ship " not in log and os.path.isdir(fx["dest"]),
+                 f"log={log!r}\n{out}")]
+
+
+def case_sc04_parent_comment_body():
+    """With a recorded parent, the comment gh receives carries the ship-review note's bytes."""
+    with tempfile.TemporaryDirectory() as tmp:
+        fx, _notes = _note_fixture(tmp, "FEAT-951-parent")
+        fj = os.path.join(fx["feat"], "feature.json")
+        doc = json.load(open(fj))
+        doc["github"]["parent"] = 40
+        with open(fj, "w") as f:
+            json.dump(doc, f, indent=2)
+        _commit_all(fx["dest"], "parent")
+        r, _log = _sweep_posts(fx, tmp)
+        gh = open(fx["log"]).read() if os.path.exists(fx["log"]) else ""
+        return [("SC-04: the parent comment at gh carries the ship-review note's bytes",
+                 any(l.startswith("issue comment 40") for l in gh.splitlines())
+                 and "BODY<<ship review>>" in gh, f"gh={gh!r}\n{r.stdout + r.stderr}")]
 
 
 def _commit_all(cwd, message):
@@ -1569,6 +1635,40 @@ def _sc29_foreign_worktree():
                  and _gh_mutations(fx) == [] and _intact(fx), out)]
 
 
+def case_sc29_branch_must_be_the_features_own():
+    """Leg 2d: the worktree is the feature's, but feature.json records (and the worktree is on)
+    a branch other than feat/<id>: abandon refuses before any GitHub write."""
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, _SC29)
+        subprocess.run(["git", "checkout", "-q", "-b", "feat/elsewhere"], cwd=fx["dest"],
+                       capture_output=True)
+        fj = os.path.join(fx["feat"], "feature.json")
+        doc = json.load(open(fj))
+        doc["branch"] = "feat/elsewhere"
+        with open(fj, "w") as f:
+            json.dump(doc, f, indent=2)
+        _commit_all(fx["dest"], "branch")
+        r = _abandon_sources(fx)
+        out = r.stdout + r.stderr
+        return [("SC-29 (g): a recorded branch other than feat/<id> is refused before any "
+                 "GitHub write", r.returncode == 1 and f"not feature {_SC29}'s own" in out
+                 and _gh_mutations(fx) == [] and os.path.isdir(fx["dest"]), out)]
+
+
+def case_sc29_dry_run_refusal_has_no_yes_footer():
+    """Leg 2e: a dry run that would refuse never tells the operator to re-run with --yes."""
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, _SC29)
+        alias = "FEAT-948-alias"
+        rel = feature_rel("harness", alias)
+        os.symlink(os.path.basename(fx["feat"]), os.path.join(fx["dest"], rel))
+        _commit_all(fx["dest"], alias)
+        r = _abandon_sources(fx, yes=False, feat=os.path.join(fx["dest"], rel))
+        out = r.stdout + r.stderr
+        return [("SC-29 (h): a refusing dry run names the refusal and prints no --yes footer",
+                 "would refuse" in out and "re-run with --yes" not in out, out)]
+
+
 def case_sc29_aliased_feature_dir_refused():
     """A feature directory that is a link to the worktree's own feature (FEAT-948 -> FEAT-944):
     abandoning FEAT-948 must refuse before any GitHub write, never discard FEAT-944's worktree."""
@@ -1617,7 +1717,9 @@ JOBS = (
        case_shape_stamps,
        case_sc04_finalize_then_merge,
        case_sc04_symlinked_note_never_posted, case_sc04_linked_notes_dir_never_posted,
-       case_sc29_aliased_feature_dir_refused,
+       case_sc29_aliased_feature_dir_refused, case_sc29_branch_must_be_the_features_own,
+       case_sc29_dry_run_refusal_has_no_yes_footer, case_sc04_directory_note_skipped,
+       case_sc04_unreadable_note_keeps_worktree, case_sc04_parent_comment_body,
        case_sc18_landed_abandoned_not_shipped,
        case_sc22_abandon_on_branch_then_merge,
        case_sc25_unsigned_abandon_discards,
