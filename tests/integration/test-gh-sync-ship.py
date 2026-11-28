@@ -16,6 +16,7 @@ _anchor_sys.path.insert(0, _anchor_tests)
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
