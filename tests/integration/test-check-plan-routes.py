@@ -844,8 +844,8 @@ def case_41_t04_task_station_vocabulary():
     # A FUNCTION, not a module constant: the import it needs is lazy so cases 19b/19b2/21 can
     # still run this file as a lone copy in a temp dir. See its docstring.
     legal = tuple(cpr().legal_task_statuses())
-    check("case_41a_legal_task_statuses_is_the_mandate_plus_the_terminal_stations",
-          legal == ("backlog", "plan", "ready", "building", "review", "done", "abandoned", "rejected"),
+    check("case_41a_legal_task_statuses_is_the_mandate_plus_the_terminal_station",
+          legal == ("backlog", "plan", "ready", "building", "review", "done", "abandoned"),
           f"got {legal!r}")
     _check_all_accepted("case_41b_every_legal_task_status_and_an_absent_one_are_accepted",
                         _run_with_task_statuses(legal + (None,)))

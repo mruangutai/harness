@@ -92,15 +92,15 @@ def _task_statuses(resulting_doc):
 
 
 def _review_complete(statuses):
-    """Non-empty and every task finished (FEAT-61 T-02): done, abandoned or rejected. A rejected
-    task completes review exactly as an abandoned one does — neither is work still to happen."""
+    """Non-empty and every task finished (FEAT-61 T-02): done or abandoned. An abandoned task
+    completes review — it is not work still to happen."""
     return bool(statuses) and all(factory_config.is_finished(status) for status in statuses)
 
 
 # HISTORICAL ONE-OFF, SPELLED ON PURPOSE (FEAT-61 T-02). This is NOT ACTIVE_STATIONS and NOT
 # FINISHED_STATIONS, and must not be derived from either: `finished` is not evidence that work
-# started — abandoned can happen before execution and rejected happens at intake — so a plan whose
-# only non-ready tasks are abandoned or rejected resumes at ready, not building. `plan` and `ready`
+# started — abandoned can happen before execution — so a plan whose only non-ready tasks are
+# abandoned resumes at ready, not building. `plan` and `ready`
 # are not evidence either. Exactly building, review and done are.
 _WORK_STARTED = ("building", "review", "done")
 
@@ -142,7 +142,7 @@ def _approval_reset_context(base_doc):
     if not isinstance(base_doc, dict):
         return None
     interrupted_phase = base_doc.get("status") or "plan"
-    # A finished feature (done, abandoned, rejected) or a backlog one is never paused at plan;
+    # A finished feature (done or abandoned) or a backlog one is never paused at plan;
     # a feature station outside the vocabulary raises here (FEAT-61 T-02, D-03).
     if not factory_config.is_active(interrupted_phase):
         return None

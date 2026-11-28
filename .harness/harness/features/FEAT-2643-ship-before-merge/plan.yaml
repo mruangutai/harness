@@ -679,7 +679,7 @@ tasks:
     execution_reason: DEC-174 assigns the station table, validate-digest.py and the digest schemas it reads, enforcement surfaces, with their owning tests directly to the main session.
     depends_on:
     - T-02
-    status: ready
+    status: done
     files:
     - path: .claude/skills/harness/bin/factory_config.py
       quote: first-run intake as wrong or superseded

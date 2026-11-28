@@ -383,7 +383,7 @@ check("project: absent phase leaves only the task-local non-terminal card",
 
 # --- FEAT-61 T-02: the active projection is the ACTIVE bucket, not "every board column".
 # --- `backlog` has a column but is not active — the parent keeps its recorded backlog station
-# --- and the tasks keep their own — while abandoned and rejected project nothing at all.
+# --- and the tasks keep their own — while abandoned projects nothing at all.
 _p = gh_board.project(_plan("done", "ready", top="backlog"),
                       _rec(issues={"T-01": 51, "T-02": 52}, parent=50, source_issues=[49]))
 check("project: backlog is a column but never an active projection",

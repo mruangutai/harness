@@ -295,17 +295,6 @@ try:
 finally:
     _td.cleanup()
 
-# Both terminal stations satisfy a task authority; rejected must not leave a successor
-# treating an already-terminal task as actionable.
-_td, _root, _rel = satisfaction_fixture("rejected", "pending")
-try:
-    _got = handoff_done_when.problems(
-        _rel, note("Scope: do the thing\nAuthority: plan-task:T-03.verify"), _root, True)
-    check("satisfaction: rejected task is terminal", len(_got) == 1 and "binds nothing" in _got[0],
-          repr(_got))
-finally:
-    _td.cleanup()
-
 # FEAT-61 T-02: the station predicate is strict and RAISES on a status outside the vocabulary;
 # `_satisfied` absorbs that into indeterminate. The dead word `pending` neither satisfies nor
 # refuses, and no traceback escapes — a satisfaction check must never produce a false refusal.

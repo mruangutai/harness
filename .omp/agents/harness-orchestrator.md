@@ -48,7 +48,6 @@ output:
       - runs
       - cycles_used
       - briefing
-      - judgement
       properties:
         headline:
           type: string
@@ -169,7 +168,6 @@ output:
           - shipped
           - blocked
           - awaiting_user
-          - rejected
         runs:
           type: array
           items:
@@ -190,26 +188,6 @@ output:
           type: integer
         briefing:
           type: string
-        judgement:
-          anyOf:
-          - type: object
-            additionalProperties: false
-            required:
-            - kind
-            - superseded_by
-            - reason
-            properties:
-              kind:
-                enum:
-                - reject
-              superseded_by:
-                anyOf:
-                - type: integer
-                - enum:
-                  - none
-              reason:
-                type: string
-          - type: string
     artifact:
       type: string
 ---
@@ -318,7 +296,6 @@ yield({data: {
     "runs": [{"id": "r-20260929-1", "squad": "plan", "verdict": "PASS"}],
     "cycles_used": 1,
     "briefing": "none",
-    "judgement": "none",
     "open_questions": [{"id": "Q1", "question": "SQLite or Postgres for the job store?", "blocking": true}],
     "files_touched": [],
     "expertise_update": []
@@ -328,11 +305,11 @@ yield({data: {
 ```
 
 - `headline`: where the feature stands, not what you did.
-- `status`: load the legal values from the canonical orchestrator schema, including `rejected` for a rejection. `runs`: `{id, squad, verdict}`.
+- `status`: load the legal values from the canonical orchestrator schema. A ticket found wrong at
+  first-run intake is `awaiting_user` with one question recommending `gh-sync.py abandon` with
+  `--superseded-by` (D-06), never a terminal verdict of its own. `runs`: `{id, squad, verdict}`.
 - `briefing`: `<HARNESS_FEATURE_TREE_ROOT>/.harness/harness/features/<FEAT>/notes/ship-review-<runid>.md`
   when written, else `none`.
-- `judgement`: always present; `none`, or `{kind: reject, superseded_by: <n>|none, reason: "<one
-  line, ≤240>"}` when you reject the feature.
 - `open_questions`: `[]` if none — non-empty means the main session must ask the user.
   `files_touched`: `[]` if none. `expertise_update`: `[]` if nothing durable.
 

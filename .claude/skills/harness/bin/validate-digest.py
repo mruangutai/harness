@@ -1386,28 +1386,9 @@ def _field_message(canonical, field, digest, message):
         return (f"task={value!r} is not a task id — write your task's `T-NN` id exactly "
                 f"as your dispatch carries it (T-05), or `none` if this dispatch carries "
                 f"no PLAN task.")
-    if canonical == "harness-orchestrator" and field in ("judgement", "cycles_used"):
-        return _rejection_message(field, value, digest.get("status"))
     if _ENUM_MISS_RE.search(message):
         return _enum_message(canonical, field, value)
     return None
-
-
-def _rejection_message(field, value, status):
-    """FEAT-1714's `status: rejected` pairing: one judgement mapping and zero cycles on a
-    rejection, and `judgement: none` on every other status."""
-    if field == "cycles_used":
-        return (f"cycles_used={value!r} on status: rejected — a first-run rejection spends "
-                f"no cycle; write 0." if status == "rejected" else None)
-    if status != "rejected":
-        return (f"judgement={value!r} on status: {status} — judgement is `none` unless "
-                f"status is rejected.")
-    if isinstance(value, dict):
-        return None  # a mapping's own key faults are reported at their paths
-    return (f"judgement={value!r} on status: rejected — a rejection carries one mapping "
-            f"{{kind: reject, superseded_by: <positive int or none>, reason: <one line, "
-            f"at most 240 characters>}}.")
-
 
 def _at(obj, parts):
     for part in parts:

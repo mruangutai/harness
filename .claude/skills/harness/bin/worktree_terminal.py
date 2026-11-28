@@ -470,8 +470,8 @@ def _landed_plan_classification(owner_root, default_branch, features_rel, resolv
     if not landed:
         # A plan that records no station is live work, not a vocabulary miss.
         return None
-    # `done` and every TERMINAL_STATIONS name are terminal on the default branch (FEAT-1714
-    # T-03): a rejected or abandoned feature whose record has landed will never build, so its
+    # `done` and `abandoned` are terminal on the default branch (DEC-262): an abandoned
+    # feature whose record has landed will never build, so its
     # worktree is exactly what INV-29 exists to reclaim. The predicate is STRICT (FEAT-61 T-02,
     # D-03): a landed station outside the vocabulary is "unresolved" — the same posture as an
     # unreadable plan, for the same reason: folding it into "not terminal" is the silent
