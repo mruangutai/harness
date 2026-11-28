@@ -41,8 +41,16 @@
       "id": "2026-11-28-03-validate-validator",
       "squad": "validator",
       "agent": "harness-validator-lead",
-      "verdict": "PENDING",
-      "started_at": "2026-11-28T21:05:32+00:00"
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T21:05:32+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-03-validate-validator/digest.md",
+        "sha256": "0e65cd48b8aad9aa26b565836cee6d2b307da831a1cace4f2a07999db1b97025"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T21:23:44+00:00"
     }
   ],
   "judgements": [
@@ -59,6 +67,13 @@
       "kind": "amendment",
       "decision": "T-01.intent",
       "reason": "operator ruling Q-G1 (notes/ruling-validate-c1.md): exit gate on create only; quoted --file with spaces; create as subcommand"
+    },
+    {
+      "at": "2026-11-28T21:23:48+00:00",
+      "by": "harness-orchestrator",
+      "kind": "continue",
+      "decision": "continue",
+      "reason": "Q-R1 accepted as advisory per delegated advisor ruling (notes/ruling-validate-c1.md); no must_fix remains; proceed to ship"
     }
   ],
   "mission": "patch",
