@@ -196,7 +196,7 @@ class Ctx:
         self.feat_dirs = _discover_feature_dirs(self.H, self.root)
         # A SHIPPED FEATURE IS NEVER AN AUDIT SUBJECT (DEC-252). Shipped is derived (DEC-262):
         # `done` here AND on the default branch's snapshot, `shipped.is_shipped`. It leaves the
-        # subject list here, before any up-front load below opens its BRIEF, plan or STATE.md and
+        # subject list here, before any up-front load below opens its BRIEF or plan and
         # before any per-feature row runs; only the cross-feature comparisons read it again, as
         # data (`population`, INV-29, INV-52). `feat_dirs` keeps every discovered directory.
         self.features, self.shipped = _split_shipped(self.root, self.feat_dirs, keep)
@@ -204,7 +204,7 @@ class Ctx:
     def _selected(self, tail):
         """`{feature: path}` of `tail` inside each SELECTED feature directory that has it.
         The per-feature loads below read the audit's subject and nothing else (FEAT-1559): a
-        narrowed or sparse run never opens another feature's BRIEF, plan or STATE.md."""
+        narrowed or sparse run never opens another feature's BRIEF or plan."""
         out = {}
         for feat in self.features:
             path = os.path.join(self.root, self.feat_dirs[feat], tail)
@@ -233,14 +233,11 @@ class Ctx:
             except harness_yaml.YamlParseError as _e:
                 # A plan that does not load is a VIOLATION, never a silent skip — the whole point
                 # of DEC-182 is that a malformed plan stops being something a regex half-reads.
-                bad.append(f"{self.fpath(_feat, 'plan.yaml')} does not load, so INV-3/4/5 cannot be checked "
+                bad.append(f"{self.fpath(_feat, 'plan.yaml')} does not load, so INV-3/4 cannot be checked "
                            f"for it: {_e}")
 
-    def _load_states_and_abandoned(self):
+    def _load_abandoned(self):
         H, bad = self.H, self.bad
-        # STATE.md is per-feature since DEC-120; read the selected ones.
-        self.states = {f: read(p) for f, p in self._selected("STATE.md").items()}
-
         # Onboarding itself is signalled by harness.json + team-config.yaml (DEC-129), not a BRIEF:
         # a freshly-onboarded project legitimately has zero features yet.
         if not os.path.isfile(os.path.join(H, "harness.json")):
@@ -365,7 +362,7 @@ class Ctx:
         self._load_features(keep)
         self._load_plans()
         self._load_plan_docs()
-        self._load_states_and_abandoned()
+        self._load_abandoned()
         self._load_git_top()
         self._load_config()
         self._load_eras()

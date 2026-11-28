@@ -870,8 +870,8 @@ def test_load_plan_accepts_a_station_only_record_and_only_with_a_station():
         # FEAT-41 HIGH-1, cycle 4, found independently by two reviewers. THE MARKER WAS VALIDATED
         # IN ONE DIRECTION ONLY: empty tasks => marker required, never marker => tasks must be
         # empty. So the credential could be MINTED onto a task-bearing signed plan -- through the
-        # ungated `apply` verb or a raw Bash write -- and it durably silenced the approval and
-        # STATE.md-task checks for that feature.
+        # ungated `apply` verb or a raw Bash write -- and it durably silenced the approval
+        # check for that feature.
         #
         # MF-3 replaced "an absence cannot be a credential" with a FORGEABLE one, which is the
         # same mistake wearing the opposite sign. A credential has to be checked BOTH ways: it

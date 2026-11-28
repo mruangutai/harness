@@ -7,7 +7,6 @@ from check_state.feature_record import (
     inv_1,
     inv_12,
     inv_18,
-    inv_2,
     inv_22,
     inv_23,
     inv_33,
@@ -20,7 +19,7 @@ from check_state.feature_record import (
     inv_8,
 )
 from check_state.host import inv_19, inv_42, inv_45, inv_48
-from check_state.plan import inv_3, inv_32, inv_34, inv_35, inv_4, inv_5, inv_51
+from check_state.plan import inv_3, inv_32, inv_34, inv_35, inv_4, inv_51
 from check_state.run_state import inv_15, inv_16, inv_36, inv_46
 from check_state.seams import inv_17
 from check_state.worktrees import inv_25, inv_27, inv_29, inv_31
@@ -66,7 +65,6 @@ _FEATURE_JSON = "path:.harness/*/features/*/feature.json"
 _PLAN_YAML = "path:.harness/*/features/*/plan.yaml"
 _PLAN_MD = "path:.harness/*/features/*/PLAN.md"
 _BRIEF = "path:.harness/*/features/*/BRIEF.md"
-_STATE_MD = "path:.harness/*/features/*/STATE.md"
 _HARNESS_JSON = "path:.harness/harness.json"
 _RUN_STATE = "path:.harness/*/features/*/runs/*/state.yaml"
 _HANDOFF = "path:.harness/*/features/*/notes/handoff-*.md"
@@ -83,17 +81,11 @@ INVARIANTS = (
         Inv("INV-1", inv_1, "feature", (_BRIEF, _PLAN_YAML),
             "a feature's BRIEF.md is signed before its flows run", "DEC-129"),
     )),
-    Group("state-has-goal", (
-        Inv("INV-2", inv_2, "feature", (_STATE_MD, _BRIEF),
-            "a feature with a STATE.md has a BRIEF.md", "DEC-129"),
-    )),
     Group("plan-record", (
         Inv("INV-3", inv_3, "feature", (_PLAN_YAML, _PLAN_MD),
             "the plan carries an approval block; a pending signature is noted", "DEC-182"),
         Inv("INV-4", inv_4, "feature", (_PLAN_MD,),
             "every PLAN.md task carries change_type so the qa gate can apply", "DEC-129"),
-        Inv("INV-5", inv_5, "feature", (_PLAN_YAML, _PLAN_MD, _STATE_MD),
-            "STATE.md names no task its plan does not contain", "DEC-129"),
     )),
 # INV-32 BEGIN (FEAT-45 T-07)
     Group("panel-record", (
@@ -133,8 +125,8 @@ INVARIANTS = (
             "every feature directory carries a plan.yaml, the only place a station is recorded", "DEC-182"),
     )),
     Group("budgets", (
-        Inv("INV-23", inv_23, "repo", (_FEATURE_JSON, _STATE_MD, "path:CLAUDE.md"),
-            "feature.json, STATE.md and CLAUDE.md stay within their line budgets (notes)", "DEC-150"),
+        Inv("INV-23", inv_23, "repo", (_FEATURE_JSON, "path:CLAUDE.md"),
+            "feature.json and CLAUDE.md stay within their line budgets (notes)", "DEC-150"),
     )),
     Group("run-state", (
         Inv("INV-16", inv_16, "feature", (_RUN_STATE, "path:.claude/skills/harness/schemas/run-state.json"),
@@ -230,6 +222,8 @@ INVARIANTS = (
 # Retired numbers stay in the catalogue so `--list` and old digests resolve; a retired number
 # is never run and never reused (DEC-205).
 RETIRED = {
+    "INV-2": "DEC-129 — the per-feature status file is retired; INV-1 grades a feature's goal of record",
+    "INV-5": "DEC-129 — the per-feature status file is retired; nothing names plan tasks outside the plan",
     "INV-9": "DEC-233 — host enforcement moved to OMP; INV-45 grades the port surface",
     "INV-10": "check-docs.sh struck — a decision the tree contradicts is removed, not marked stale",
     "INV-13": "DEC-256 — the validated loader defaults an absent github block and refuses sync without a pinned repo",

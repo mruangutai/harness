@@ -611,7 +611,7 @@ def case_inv33j_unloadable_and_legacy_plans_compare_as_bytes():
 # a guard that only exempts is as wrong as no guard at all.
 # THE ASSERTION IS THE VIOLATION LINE, NEVER THE EXIT CODE. A bare fixture holding only
 # plan.yaml is red for reasons that have nothing to do with INV-32 — no BRIEF.md, no
-# feature.json, no STATE.md — which is why every pre-existing INV-32 case above asserts
+# feature.json — which is why every pre-existing INV-32 case above asserts
 # `code == 1` and reads the text. An exit-code assertion here would pass or fail on those
 # unrelated invariants instead of on the era guard, so it would not bind what it names.
 def _inv32_violations(out):

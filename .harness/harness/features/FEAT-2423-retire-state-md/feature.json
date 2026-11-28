@@ -44,6 +44,13 @@
       "kind": "mission",
       "decision": "plan",
       "reason": "removes check-state INV-2/5/23 and a check-domain budget (enforcement layer, DEC-174); strikes DEC-45; spans skills, agents, bin, tests, 39 feature dirs"
+    },
+    {
+      "at": "2026-11-28T19:06:01+00:00",
+      "by": "harness-orchestrator",
+      "kind": "amendment",
+      "decision": "T-01.intent",
+      "reason": "FEAT-2643 retired INV-44 before this build; the --list case asserts INV-51 at rows[-9] and eight retired rows (INV-2,5,9,10,13,28,30,44), not INV-44 at rows[-8] and seven"
     }
   ],
   "mission": "plan",

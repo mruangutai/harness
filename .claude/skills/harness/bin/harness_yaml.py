@@ -516,7 +516,7 @@ def _validate_plan_tasks(tasks, path):
         tid = str(t["id"])
         if tid in seen:
             # The duplicate would silently shadow in every id-keyed consumer —
-            # the dispatch map, gh-sync's issue map, INV-5's membership test.
+            # the dispatch map, gh-sync's issue map.
             raise PlanSchemaError(path, f"duplicate task id {tid!r}")
         seen.add(tid)
 
@@ -882,7 +882,7 @@ def _refuse_a_minted_marker(claimed, tasks, path):
         # independently). The marker was checked in ONE direction only -- empty tasks means the
         # marker is required -- and never the other, so it could be MINTED onto a task-bearing
         # signed plan through the ungated `apply` verb or a raw Bash write. It then silenced the
-        # approval and STATE.md-task checks for that feature, durably.
+        # approval check for that feature, durably.
         #
         # MF-3 REPLACED AN ABSENCE-AS-CREDENTIAL WITH A FORGEABLE ONE, which is the same mistake
         # wearing the opposite sign. A credential must be checked BOTH ways: present when claimed,
@@ -896,5 +896,5 @@ def _refuse_a_minted_marker(claimed, tasks, path):
             path,
             "`station_only:` may only be `true` on a record with an EMPTY `tasks:` list. A plan "
             "that carries tasks is not a station-only record, and the marker cannot be used to "
-            "exempt one from the approval and STATE.md checks.")
+            "exempt one from the approval check.")
 
