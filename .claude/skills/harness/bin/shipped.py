@@ -12,6 +12,10 @@ Every doubt — no git checkout, no default branch, no ref, no blob, a git error
 is "not shipped", and the feature keeps every check. HEAD and the index are never read: a pull
 request's merge-ref checkout tracks the feature at `done` before it merges.
 
+`landed_commits` is that default-branch half alone, from committed bytes only, for any station:
+`feature-worktree.py clean` authorises cleanup from it and reads the same commits' feature.json
+through `committed_text` (DEC-263).
+
 No json, yaml or harness_yaml load happens here: the station is one line of text.
 """
 import os
@@ -139,20 +143,20 @@ def _parse_batch(out, paths):
 
 
 def _load_snapshot(top, ref):
-    """{plan path: station} at `ref`, or None when the ref does not resolve."""
+    """(commit, {plan path: station}) at `ref`, or None when the ref does not resolve."""
     commit = _git(top, ["rev-parse", "--verify", "-q", ref + "^{commit}"])
     if commit is None:
         return None
     commit = commit.decode("ascii", "replace").strip()
     listing = _git(top, ["ls-tree", "-r", "--name-only", "-z", commit, "--", ".harness"])
     if listing is None:
-        return {}
+        return commit, {}
     paths = [p for p in listing.decode("utf-8", "replace").split("\0") if _PLAN_PATH.match(p)]
     if not paths:
-        return {}
+        return commit, {}
     request = "".join(f"{commit}:{p}\n" for p in paths).encode("utf-8")
     out = _git(top, ["cat-file", "--batch"], stdin=request)
-    return {} if out is None else _parse_batch(out, paths)
+    return commit, ({} if out is None else _parse_batch(out, paths))
 
 
 def _snapshot(top, ref):
@@ -162,13 +166,26 @@ def _snapshot(top, ref):
     return _SNAPSHOTS[key]
 
 
-def _default_branch_reads_done(top, rel, branch):
-    """Whether every resolving default-branch ref reads `done` at `rel`: the remote-tracking ref
-    and the local branch both, when both resolve; False when neither does."""
+def landed_commits(top, rel, station, branch):
+    """The default-branch commits whose committed plan.yaml at `rel` (repo-relative, "/"-separated)
+    reads `station`: one per resolving ref, the remote-tracking ref then the local branch, when
+    every resolving ref reads it; [] otherwise, and when neither resolves. Committed bytes only:
+    the working tree, HEAD and the index are never read."""
     snaps = [_snapshot(top, ref) for ref in (f"refs/remotes/origin/{branch}",
                                              f"refs/heads/{branch}")]
     resolved = [s for s in snaps if s is not None]
-    return bool(resolved) and all(stations.get(rel) == "done" for stations in resolved)
+    if not resolved or any(stations.get(rel) != station for _commit, stations in resolved):
+        return []
+    return [commit for commit, _stations in resolved]
+
+
+def committed_text(top, commit, rel):
+    """The UTF-8 text of the blob at `rel` in `commit`, or None when it is absent or undecodable."""
+    blob = _git(top, ["cat-file", "blob", f"{commit}:{rel}"])
+    try:
+        return None if blob is None else blob.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
 
 
 def is_shipped(feature_dir):
@@ -180,5 +197,5 @@ def is_shipped(feature_dir):
     if top is None or branch is None:
         return False
     plan = os.path.realpath(os.path.join(feature_dir, "plan.yaml"))
-    return _default_branch_reads_done(top, os.path.relpath(plan, top).replace(os.sep, "/"),
-                                      branch)
+    return bool(landed_commits(top, os.path.relpath(plan, top).replace(os.sep, "/"), "done",
+                               branch))

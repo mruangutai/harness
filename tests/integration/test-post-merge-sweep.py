@@ -614,40 +614,53 @@ def case_unvalidated_feature_is_not_shipped():
     return results
 
 
+def _ignored_working_note(repo, dest, feature, rules):
+    """Append `rules` to repo's info/exclude and write the ignored notes/x.md in the worktree."""
+    with open(os.path.join(repo, ".git", "info", "exclude"), "a") as f:
+        f.write(rules)
+    note = os.path.join(dest, feature_rel("harness", feature, "notes", "x.md"))
+    os.makedirs(os.path.dirname(note))
+    with open(note, "w") as f:
+        f.write("observation\n")
+    return note
+
+
+def _sweep_output(sweep, repo, env):
+    r = subprocess.run([sweep], cwd=repo, capture_output=True, text=True, env=env)
+    return r.stdout + r.stderr
+
+
 def case_working_files_cleaned_before_removal():
     """SC-09 (DEC-263): a terminal feature whose worktree holds an ignored notes/x.md is shipped,
     then the sweep removes the working file through feature-worktree.py clean and only then
-    removes the worktree. A clean that refuses (a listed project note that is a directory) keeps
-    the worktree and its working files and names the clean command."""
-    results = []
+    removes the worktree."""
     with tempfile.TemporaryDirectory() as tmp:
         repo, sweep, _, log, env = _fixture(tmp)
         _commit_feature(repo, "FEAT-944-working-files", "Done", milestone=7)
         dest = _add_wt(repo, "FEAT-944-working-files")
-        with open(os.path.join(repo, ".git", "info", "exclude"), "a") as f:
-            f.write(".harness/*/features/*/notes/\n")
-        note = os.path.join(dest, ".harness", "harness", "features", "FEAT-944-working-files",
-                            "notes", "x.md")
-        os.makedirs(os.path.dirname(note))
-        open(note, "w").write("observation\n")
-
-        r = subprocess.run([sweep], cwd=repo, capture_output=True, text=True, env=env)
-        out = r.stdout + r.stderr
+        note = _ignored_working_note(repo, dest, "FEAT-944-working-files",
+                                     ".harness/*/features/*/notes/\n")
+        out = _sweep_output(sweep, repo, env)
         log_text = _read_or(log)
-        results.append(("SC-09: the feature is shipped (its milestone is closed)",
-                        "milestones/7" in log_text, f"log={log_text!r} out={out[-600:]!r}"))
-        results.append(("SC-09: ship runs before the cleanup removes the working file",
-                        out.find("milestone #7 closed") != -1
-                        and out.find("milestone #7 closed") < out.find("REMOVED "),
-                        f"out={out[-800:]!r}"))
-        results.append(("SC-09: the working file and then the worktree are removed",
-                        not os.path.exists(note) and not os.path.isdir(dest)
-                        and "WOULD DISCARD WORKING FILES" not in out,
-                        f"dest={dest} out={out[-800:]!r}"))
+        closed = out.find("milestone #7 closed")
+        return [("SC-09: the feature is shipped (its milestone is closed)",
+                 "milestones/7" in log_text, f"log={log_text!r} out={out[-600:]!r}"),
+                ("SC-09: ship runs before the cleanup removes the working file",
+                 closed != -1 and closed < out.find("REMOVED "), f"out={out[-800:]!r}"),
+                ("SC-09: the working file and then the worktree are removed",
+                 not os.path.exists(note) and not os.path.isdir(dest)
+                 and "WOULD DISCARD WORKING FILES" not in out,
+                 f"dest={dest} out={out[-800:]!r}")]
 
+
+def case_refused_clean_keeps_worktree():
+    """SC-09 (DEC-263): a clean that refuses (a listed project note that is a directory) keeps
+    the worktree, its working file and the note, and names the clean command. The sweep never
+    attempts the removal after the refusal: a sweep that did would reach remove's GATE 2b, which
+    keeps the worktree too, so only its absent removal attempt tells the two apart (qa F2)."""
+    feature = "FEAT-945-clean-refused"
     with tempfile.TemporaryDirectory() as tmp:
-        repo, sweep, _, log, env = _fixture(tmp)
-        feature = "FEAT-945-clean-refused"
+        repo, sweep, _, _log, env = _fixture(tmp)
         commit_feature(repo, feature,
                        {"feature_id": feature, "runs": _VALIDATED,
                         "project_notes": [".harness/notes/dir-note.md"],
@@ -656,25 +669,22 @@ def case_working_files_cleaned_before_removal():
                        "harness", f"add {feature}", plan_station="done")
         held = os.path.join(repo, ".harness", "notes", "dir-note.md", "kept.md")
         os.makedirs(os.path.dirname(held))
-        open(held, "w").write("held\n")
+        with open(held, "w") as f:
+            f.write("held\n")
         dest = _add_wt(repo, feature)
-        with open(os.path.join(repo, ".git", "info", "exclude"), "a") as f:
-            f.write(".harness/*/features/*/notes/\n.harness/notes/\n")
-        note = os.path.join(dest, feature_rel("harness", feature, "notes", "x.md"))
-        os.makedirs(os.path.dirname(note))
-        open(note, "w").write("observation\n")
-
-        r = subprocess.run([sweep], cwd=repo, capture_output=True, text=True, env=env)
-        out = r.stdout + r.stderr
-        results.append(("SC-09: a refused cleanup keeps the worktree, its working file and the "
-                        "listed note",
-                        os.path.isdir(dest) and os.path.isfile(note) and os.path.isfile(held),
-                        f"dest={dest} out={out[-800:]!r}"))
-        results.append(("SC-09: the refused cleanup is named with the clean command",
-                        "working-file cleanup exited 7" in out
-                        and f"feature-worktree.py clean --repo harness --id {feature} --yes" in out,
-                        f"out={out[-800:]!r}"))
-    return results
+        note = _ignored_working_note(repo, dest, feature,
+                                     ".harness/*/features/*/notes/\n.harness/notes/\n")
+        out = _sweep_output(sweep, repo, env)
+        return [("SC-09: a refused cleanup keeps the worktree, its working file and the listed note",
+                 os.path.isdir(dest) and os.path.isfile(note) and os.path.isfile(held),
+                 f"dest={dest} out={out[-800:]!r}"),
+                ("SC-09: the refused cleanup is named with the clean command",
+                 "working-file cleanup exited 7" in out
+                 and f"feature-worktree.py clean --repo harness --id {feature} --yes" in out,
+                 f"out={out[-800:]!r}"),
+                ("SC-09: the sweep never attempts the removal after a refused cleanup",
+                 "removal declined" not in out and "WOULD DISCARD WORKING FILES" not in out,
+                 f"out={out[-800:]!r}")]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1802,6 +1812,7 @@ JOBS = (
      case_skip_is_not_success,
      case_unvalidated_feature_is_not_shipped,
      case_working_files_cleaned_before_removal,
+     case_refused_clean_keeps_worktree,
      case_failed_keeps,
      case_held_removes,
      case_failed_guard_red_proof,

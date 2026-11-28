@@ -271,20 +271,26 @@ def test_swap_after_validation(tmp):
           and not os.path.lexists(os.path.join(notes_parent + "-orig", "a.md")))
 
 
-def test_claims_dir(tmp):
-    """must_fix 4: project-note claims come from claims_dir (the record that authorised the
-    cleanup), not from the deletion copy's own, possibly stale, ledger."""
+def test_claims(tmp):
+    """MF-C5-1: project-note claims are the list the caller passes (read from the committed record
+    that authorised the cleanup), not the deletion copy's own, possibly stale, ledger."""
     owner = os.path.join(tmp, "owner-claims")
     stale = feature(os.path.join(owner, "wt"), notes=[".harness/notes/stale.md"])
-    landed = feature(owner, notes=[".harness/notes/landed.md"])
     landed_note = write(os.path.join(owner, ".harness", "notes", "landed.md"))
     stale_note = write(os.path.join(owner, ".harness", "notes", "stale.md"))
-    check("targets reads claims from claims_dir",
-          wf.targets(stale, owner, claims_dir=landed)[-1:] == [landed_note],
-          wf.targets(stale, owner, claims_dir=landed))
-    wf.clean(stale, owner, emit=lambda _l: None, claims_dir=landed)
-    check("clean removes the note the landed record claims and keeps the stale claim",
+    claims = [".harness/notes/landed.md"]
+    check("targets reads claims from the notes it is given",
+          wf.targets(stale, owner, notes=claims)[-1:] == [landed_note],
+          wf.targets(stale, owner, notes=claims))
+    wf.clean(stale, owner, emit=lambda _l: None, notes=claims)
+    check("clean removes the given claim and keeps the copy's own stale claim",
           not os.path.exists(landed_note) and os.path.exists(stale_note))
+    text = json.dumps({"project_notes": claims})
+    check("project_notes_of_text reads a committed feature.json's claims",
+          wf.project_notes_of_text(text, "main:feature.json") == claims)
+    check("project_notes_of_text refuses an invalid claim",
+          raises(wf.project_notes_of_text, json.dumps({"project_notes": ["/abs.md"]}), "x"))
+    check("project_notes_of_text: absent key gives []", wf.project_notes_of_text("{}", "x") == [])
 
 
 def _git(cwd, *args):
@@ -351,7 +357,7 @@ def main():
                      test_directory_note_refuses, test_parent_symlink_refuses,
                      test_feature_directory, test_clean_command, test_owner_none,
                      test_scratch, test_symlinked_ancestor_refuses, test_symlinked_feature_dir_refuses,
-                     test_swap_after_validation, test_claims_dir, test_untracked_counts,
+                     test_swap_after_validation, test_claims, test_untracked_counts,
                      test_untracked_undecodable_name):
             try:
                 test(tmp)

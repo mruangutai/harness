@@ -111,6 +111,7 @@ call time, is the only binary override (tests point it at a fake that logs calls
 import json
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 import sys
@@ -1866,7 +1867,7 @@ def _abandon_before_signature(run, plan, rec, held):
         print(f"gh-sync: FAILED — {len(unlanded)} required GitHub write(s) did not land "
               f"({names}), so the worktree and branch are kept; fix the cause and re-run abandon")
         sys.exit(1)
-    _clean_before_discard(run.feat_dir, target)
+    _clean_before_discard(run.feat_dir, target, run.discard_uncommitted)
     code = _discard_worktree(target, run.discard_uncommitted, dry_run=False)
     if code == 0:
         print(f"gh-sync: abandoned {os.path.basename(os.path.abspath(run.feat_dir))} before "
@@ -1965,13 +1966,18 @@ def _identity_cause(feat_dir, fid, real_id, top, branch):
     return None
 
 
+def _discard_args(target, discard_uncommitted):
+    """feature-worktree.py discard's arguments for TARGET, with the force flag abandon was
+    authorised with: what the discard runs and what a failed cleanup tells the operator to run."""
+    repo, fid, top, branch = target
+    return (["discard", "--repo", repo, "--id", fid, "--expect-worktree", top, "--expect-branch",
+             branch] + (["--discard-uncommitted"] if discard_uncommitted else []))
+
+
 def _discard_worktree(target, discard_uncommitted, dry_run):
     """Run feature-worktree.py discard on TARGET; echo its output and return its exit code."""
-    repo, fid, top, branch = target
-    cmd = [sys.executable, os.path.join(_BIN_DIR, "feature-worktree.py"), "discard",
-           "--repo", repo, "--id", fid, "--expect-worktree", top, "--expect-branch", branch]
-    cmd += ["--discard-uncommitted"] if discard_uncommitted else []
-    cmd += ["--dry-run"] if dry_run else []
+    cmd = ([sys.executable, os.path.join(_BIN_DIR, "feature-worktree.py")]
+           + _discard_args(target, discard_uncommitted) + (["--dry-run"] if dry_run else []))
     r = subprocess.run(cmd, cwd=_BIN_DIR, capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     sys.stderr.write(r.stderr)
@@ -2103,7 +2109,7 @@ def _working_targets(feat_dir):
         die(f"the feature's working files could not be listed: {exc}")
 
 
-def _clean_before_discard(feat_dir, target):
+def _clean_before_discard(feat_dir, target, discard_uncommitted):
     """Remove a pre-signature abandon's local working files and listed project notes (DEC-263).
 
     Runs only once every required GitHub write has landed, so GitHub holds the record, and
@@ -2111,7 +2117,8 @@ def _clean_before_discard(feat_dir, target):
     be read. Any failure - a refused layout, an owner root that does not resolve, an OSError
     mid-removal - is reported with what was already removed, keeps the worktree and branch and
     exits 4: no landed record exists for `feature-worktree.py clean` to accept, so the operator
-    removes the rest by hand and runs the discard alone, never abandon again."""
+    removes the rest by hand and runs the discard alone, never abandon again. That discard is
+    printed on its own line, shell-quoted, with the force flag abandon was authorised with."""
     removed = []
 
     def emit(line):
@@ -2124,15 +2131,15 @@ def _clean_before_discard(feat_dir, target):
                       if working_files.project_notes(feat_dir) else None)
         working_files.clean(feat_dir, owner_root, emit=emit)
     except (working_files.WorkingFilesError, feature_corpus.CorpusError, OSError) as exc:
-        repo, fid, top, branch = target
         print(f"gh-sync: the GitHub writes landed, but working-file cleanup failed: {exc}",
               file=sys.stderr)
         for path in removed:
             print(f"gh-sync: removed before the failure: {path}", file=sys.stderr)
-        print(f"gh-sync: the worktree and branch are kept; remove the remaining working files by "
-              f"hand, then delete both with: python3 {os.path.join(_BIN_DIR, 'feature-worktree.py')} "
-              f"discard --repo {repo} --id {fid} --expect-worktree {top} --expect-branch "
-              f"{branch} - do not re-run abandon; its GitHub writes have landed", file=sys.stderr)
+        print("gh-sync: the worktree and branch are kept - do not re-run abandon; its GitHub "
+              "writes have landed. Remove the remaining working files by hand, then delete both "
+              "with:", file=sys.stderr)
+        print("    " + shlex.join(["python3", os.path.join(_BIN_DIR, "feature-worktree.py")]
+                                  + _discard_args(target, discard_uncommitted)), file=sys.stderr)
         sys.exit(4)
 
 

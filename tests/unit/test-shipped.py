@@ -170,6 +170,26 @@ def case_local_station_not_done():
               probe(root) is False)
 
 
+def case_landed_commits_reads_committed_bytes():
+    """MF-C5-1: landed_commits names the default-branch commits whose committed plan reads the
+    station, and never reads the working tree."""
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "abandoned", "landed")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        rel = FEATURE.replace(os.sep, "/") + "/plan.yaml"
+        shipped.cache_clear()
+        check("landed_commits: both refs read abandoned -> both commits",
+              shipped.landed_commits(root, rel, "abandoned", "main") == [head, head])
+        with open(os.path.join(root, FEATURE, "plan.yaml"), "w") as fh:
+            fh.write("status: done\n")
+        shipped.cache_clear()
+        check("landed_commits: an uncommitted done is not landed",
+              shipped.landed_commits(root, rel, "done", "main") == [])
+
+
 def main():
     case_landed_on_both_refs()
     case_only_local_default_branch()
@@ -182,6 +202,7 @@ def main():
     case_no_default_branch_ref()
     case_failing_git()
     case_local_station_not_done()
+    case_landed_commits_reads_committed_bytes()
     print(f"\n{len(FAILURES)} failure(s)")
     return 1 if FAILURES else 0
 

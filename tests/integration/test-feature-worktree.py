@@ -1136,22 +1136,94 @@ def case_gate_2b_ignores_committed_notes(fx):
           f"rc={r2.returncode} stdout={r2.stdout!r} stderr={r2.stderr!r}")
 
 
+def _refused_intact(c, dest, rel_dir):
+    """clean exited 7 with REFUSED and the three working directories are all still present."""
+    return (c.returncode == 7 and "REFUSED clean:" in c.stdout + c.stderr
+            and _working_present(dest, rel_dir) == ["notes", "runs", "observations"])
+
+
 def case_clean_refuses_without_terminal_station(fx):
-    """clean runs only when the landed (owner) record reads done or abandoned; a worktree's own
-    terminal record never authorises it, because a branch writes its terminal station before the
-    merge (DEC-263)."""
+    """clean runs only on a committed terminal record: `done` on the default branch, `abandoned`
+    there or on the feature branch. A worktree's committed `done` never authorises it, because a
+    branch writes `done` before the merge (DEC-263)."""
     for wt_id, owner_station, wt_station, label in (
             ("FEAT-62", "building", "building", "both copies read building"),
             ("FEAT-63", None, "plan", "the owner copy is absent and the worktree copy reads plan"),
-            ("FEAT-65", "building", "abandoned",
-             "the owner copy reads building and the worktree copy reads abandoned"),
             ("FEAT-66", None, "done", "the owner copy is absent and the worktree copy reads done")):
         info, rel_dir = _working_fixture(fx, wt_id, wt_id, owner_station, wt_station)
         c = run_cli(["clean", "--repo", "harness", "--id", wt_id, "--yes"], fx)
         check(f"clean: exits 7 and removes nothing when {label}",
-              c.returncode == 7 and "REFUSED clean:" in c.stdout + c.stderr
-              and _working_present(info["dest"], rel_dir) == ["notes", "runs", "observations"],
+              _refused_intact(c, info["dest"], rel_dir),
               f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
+def case_clean_refuses_uncommitted_owner_done(fx):
+    """MF-C5-1 (a): an uncommitted owner edit to `done`, claiming a project note, authorises
+    nothing while the default branch reads review: exit 7, the files and the note survive."""
+    owner = fx["repoA"]
+    note = ".harness/notes/uncommitted-claim-50.md"
+    _write(os.path.join(owner, note), "note\n")
+    info, rel_dir = _working_fixture(fx, "FEAT-50", "FEAT-50", "review", "review")
+    _write(os.path.join(owner, rel_dir, "plan.yaml"), "status: done\n")
+    _write(os.path.join(owner, rel_dir, "feature.json"), json.dumps({"project_notes": [note]}) + "\n")
+    c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-50", "--yes"], fx)
+    git(owner, "checkout", "-q", "--", rel_dir)
+    check("clean: an uncommitted owner edit to done exits 7 and removes nothing, note included",
+          _refused_intact(c, info["dest"], rel_dir) and os.path.exists(os.path.join(owner, note)),
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
+def case_clean_refuses_side_branch_done(fx):
+    """MF-C5-1 (b): the owner checkout on a side branch whose commit carries `done` that the
+    default branch lacks authorises nothing: exit 7, the files survive."""
+    owner = fx["repoA"]
+    info, rel_dir = _working_fixture(fx, "FEAT-51", "FEAT-51", "review", "review")
+    git(owner, "checkout", "-q", "-b", "side-51")
+    _write(os.path.join(owner, rel_dir, "plan.yaml"), "status: done\n")
+    git(owner, "commit", "-q", "-m", "side branch done", "--", rel_dir)
+    c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-51", "--yes"], fx)
+    git(owner, "checkout", "-q", "main")
+    check("clean: an owner checkout on a side branch carrying done exits 7 and removes nothing",
+          _refused_intact(c, info["dest"], rel_dir),
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
+def case_clean_abandoned_on_feature_branch(fx):
+    """OQ-C5-ABANDON: a post-signature abandon commits `abandoned` on the feature branch, and that
+    committed record authorises clean before any merge; an uncommitted `abandoned` does not."""
+    for wt_id, owner_station, label in (
+            ("FEAT-52", None, "the owner copy is absent"),
+            ("FEAT-65", "building", "the default branch reads building")):
+        info, rel_dir = _working_fixture(fx, wt_id, wt_id, owner_station, "abandoned")
+        c = run_cli(["clean", "--repo", "harness", "--id", wt_id, "--yes"], fx)
+        check(f"clean --yes: abandoned committed on the feature branch succeeds when {label}",
+              c.returncode == 0 and _working_present(info["dest"], rel_dir) == [],
+              f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+    info, rel_dir = _working_fixture(fx, "FEAT-53", "FEAT-53", None, "building")
+    _write(os.path.join(info["dest"], rel_dir, "plan.yaml"), "status: abandoned\n")
+    c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-53", "--yes"], fx)
+    check("clean: an uncommitted abandoned in the worktree exits 7 and removes nothing",
+          _refused_intact(c, info["dest"], rel_dir),
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
+def case_clean_claims_from_committed_record(fx):
+    """MF-C5-1: project-note claims come from the committed record that authorised clean, never
+    from the owner's working tree: a note only an uncommitted edit claims survives."""
+    owner = fx["repoA"]
+    listed, extra = ".harness/notes/committed-claim-54.md", ".harness/notes/uncommitted-claim-54.md"
+    for note in (listed, extra):
+        _write(os.path.join(owner, note), "note\n")
+    info, rel_dir = _working_fixture(fx, "FEAT-54", "FEAT-54", "done", "done", [listed])
+    _write(os.path.join(owner, rel_dir, "feature.json"),
+           json.dumps({"project_notes": [listed, extra]}) + "\n")
+    c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-54", "--yes"], fx)
+    git(owner, "checkout", "-q", "--", rel_dir)
+    check("clean --yes removes the committed claim and keeps the uncommitted one",
+          c.returncode == 0 and not os.path.exists(os.path.join(owner, listed))
+          and os.path.exists(os.path.join(owner, extra))
+          and _working_present(info["dest"], rel_dir) == [],
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
 
 
 def case_clean_at_terminal_stations(fx):
@@ -1686,6 +1758,10 @@ _CASES = (
     (case_gate_2b_refuses_ignored_working_files, ("fx",)),
     (case_gate_2b_ignores_committed_notes, ("fx",)),
     (case_clean_refuses_without_terminal_station, ("fx",)),
+    (case_clean_refuses_uncommitted_owner_done, ("fx",)),
+    (case_clean_refuses_side_branch_done, ("fx",)),
+    (case_clean_abandoned_on_feature_branch, ("fx",)),
+    (case_clean_claims_from_committed_record, ("fx",)),
     (case_clean_at_terminal_stations, ("fx",)),
     (case_clean_refuses_directory_note, ("fx",)),
     (case_clean_short_id_and_root, ("root",)),

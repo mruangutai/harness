@@ -7,8 +7,10 @@ cannot be asserted (D-01) — so the worktree lifecycle ships as one CLI here, w
 deletes the worktree AND its branch of a feature whose records will never land — an abandon before
 signature — and has no landed-artifact gate; it removes only the checkout and branch its caller
 names, so it can never delete a different one. `clean` removes a feature's local working files
-(notes/, runs/, observations/, scratch/ and its listed project notes, DEC-263) once its landed
-record reads a terminal station, through bin/working_files.py.
+(notes/, runs/, observations/, scratch/ and its listed project notes, DEC-263) through
+bin/working_files.py once a committed record reads a terminal station: `done` or `abandoned` on
+the default branch, or `abandoned` on the feature branch. It never reads a working tree for that
+authority or for the project-note claims, which come from the same committed record.
 
 --repo accepts exactly two forms:
 
@@ -536,8 +538,8 @@ def _contained(copy):
 
 
 def _held_copies(owner, wt_segment, features_rel, fid):
-    """The contained feature directories that linked worktrees named for fid hold. A failed
-    `git worktree list` refuses: an unknown worktree population is never "none"."""
+    """(worktree, feature copy) for each linked worktree named for fid that holds a contained
+    copy. A failed `git worktree list` refuses: an unknown worktree population is never "none"."""
     linked = _linked_worktree_paths(owner)
     if linked is None:
         _refuse_clean(f"git worktree list failed in {owner}, so the worktrees holding {fid} are "
@@ -550,7 +552,7 @@ def _held_copies(owner, wt_segment, features_rel, fid):
         wt_features = os.path.join(path, features_rel)
         copy = os.path.join(wt_features, _artifact_id(fid, wt_features))
         if _contained(copy):
-            held.append(copy)
+            held.append((path, copy))
     return held
 
 
@@ -562,10 +564,22 @@ def _owner_copy(owner, features_rel, fid):
     return copy
 
 
+def _held_copy(owner, wt_segment, features_rel, fid):
+    """The one (worktree, copy) _held_copies finds, or None; exit 5 when two hold it."""
+    held = _held_copies(owner, wt_segment, features_rel, fid)
+    if len(held) > 1:
+        print(f"REFUSED clean: {fid} is held by {len(held)} linked worktrees: "
+              f"{', '.join(copy for _wt, copy in held)}; nothing was removed")
+        sys.exit(5)
+    return held[0] if held else None
+
+
 def _clean_copies(args):
-    """(owner, owner copy, worktree copy or None) for clean, resolved at the worktree seam. Both
-    copies are physically contained: no symlinked feature directory or ancestor below a checkout."""
-    _role, owner_root, wt_segment, segment, _branch = next(
+    """(owner, default branch, feature_rel, owner copy, (worktree, copy) or None) for clean,
+    resolved at the worktree seam; feature_rel is the "/"-separated repo-relative feature
+    directory. Both copies are physically contained: no symlinked feature directory or ancestor
+    below a checkout."""
+    _role, owner_root, wt_segment, segment, branch = next(
         t for t in targets(args.repo) if t[3] is not None)
     try:
         owner = feature_corpus.owner_root(owner_root)
@@ -573,29 +587,49 @@ def _clean_copies(args):
         _refuse_clean(exc)
     features_rel = os.path.join(".harness", segment, "features")
     owner_copy = _owner_copy(owner, features_rel, args.id)
-    held = _held_copies(owner, wt_segment, features_rel, args.id)
-    if len(held) > 1:
-        print(f"REFUSED clean: {args.id} is held by {len(held)} linked worktrees: "
-              f"{', '.join(held)}; nothing was removed")
-        sys.exit(5)
-    return owner, owner_copy, (held[0] if held else None)
+    held = _held_copy(owner, wt_segment, features_rel, args.id)
+    name = os.path.basename(held[1] if held else owner_copy)
+    return owner, branch, f".harness/{segment}/features/{name}", owner_copy, held
 
 
-def _authorising_copy(fid, owner_copy):
-    """The landed owner copy, whose record makes clean legal and whose project-note claims it
-    removes, when it reads a finished station; exit 7 otherwise. A worktree's own record never
-    authorises: under FEAT-2643 a branch writes `done` or `abandoned` before its merge, and the
-    working files stay until that record is durable on the default branch (DEC-263)."""
-    import factory_config
+def _authorising_commits(owner, branch, feature_rel, branch_name):
+    """The commits whose committed record authorises clean, from committed bytes only (DEC-263):
+    every resolving default-branch ref reading `done` or `abandoned`, derived as shipped.py
+    derives "shipped"; else the feature branch `feat/<branch_name>` when its commit reads
+    `abandoned`, which a post-signature abandon commits before any merge; else []. The working
+    tree, HEAD and the index of either checkout are never read."""
     import shipped
-    station = shipped.lenient_station(owner_copy) if os.path.isdir(owner_copy) else None
-    if station in factory_config.FINISHED_STATIONS:
-        return owner_copy
-    _refuse_clean(f"{fid}'s landed record is at {station or 'no station (absent)'}, not a terminal "
-                  f"station; working files are cleaned only once a terminal record has landed")
+    plan_rel = f"{feature_rel}/plan.yaml"
+    for station in ("done", "abandoned"):
+        commits = shipped.landed_commits(owner, plan_rel, station, branch)
+        if commits:
+            return commits
+    r = _run_git(["rev-parse", "--verify", "-q", f"refs/heads/feat/{branch_name}^{{commit}}"],
+                 owner)
+    if r.returncode != 0:
+        return []
+    commit = r.stdout.strip()
+    text = shipped.committed_text(owner, commit, plan_rel)
+    return [commit] if text is not None and shipped.station_of_text(text) == "abandoned" else []
 
 
-def _clean_now(feature_dir, owner, claims_dir):
+def _committed_claims(owner, commits, feature_rel):
+    """The project notes every authorising commit's own feature.json claims, in the first
+    commit's order; refuses clean (exit 7) on an invalid claim list."""
+    import shipped
+    claims = None
+    for commit in commits:
+        where = f"{commit}:{feature_rel}/feature.json"
+        text = shipped.committed_text(owner, commit, f"{feature_rel}/feature.json")
+        try:
+            notes = [] if text is None else working_files.project_notes_of_text(text, where)
+        except working_files.WorkingFilesError as exc:
+            _refuse_clean(exc)
+        claims = notes if claims is None else [n for n in claims if n in notes]
+    return claims
+
+
+def _clean_now(feature_dir, owner, notes):
     """Run working_files.clean, printing REMOVED per path; exit 7 on a refusal, 1 on an OSError
     after naming what was already removed."""
     removed = []
@@ -606,7 +640,7 @@ def _clean_now(feature_dir, owner, claims_dir):
         print(f"REMOVED {path}")
 
     try:
-        working_files.clean(feature_dir, owner, emit=emit, claims_dir=claims_dir)
+        working_files.clean(feature_dir, owner, emit=emit, notes=notes)
     except working_files.WorkingFilesError as exc:
         _refuse_clean(exc)
     except OSError as exc:
@@ -616,21 +650,32 @@ def _clean_now(feature_dir, owner, claims_dir):
         sys.exit(1)
 
 
+def _clean_authority(args):
+    """(owner, feature directory to clean, claimed project notes), or exit 7 when no committed
+    terminal record authorises the cleanup."""
+    owner, branch, feature_rel, owner_copy, held = _clean_copies(args)
+    commits = _authorising_commits(owner, branch, feature_rel,
+                                   os.path.basename(held[0]) if held else args.id)
+    if not commits:
+        _refuse_clean(f"{args.id} has no committed terminal record: {branch} does not read done "
+                      f"or abandoned and its feature branch's commit does not read abandoned; "
+                      f"working files are cleaned only once a terminal record is committed")
+    return owner, (held[1] if held else owner_copy), _committed_claims(owner, commits, feature_rel)
+
+
 def cmd_clean(args):
-    """Remove a feature's working files once its landed record is terminal: the files of the
-    worktree copy when one exists (else the owner copy), and the project notes the landed record
-    claims."""
+    """Remove a feature's working files once a committed record is terminal: the files of the
+    worktree copy when one exists (else the owner copy), and the project notes that committed
+    record claims."""
     if not _ID_RE.match(args.id):
         sys.stderr.write(
             f"feature-worktree: clean: --id {args.id!r} does not match the flow-id form "
             f"FEAT-<n> or BUG-<n>, with an optional kebab slug\n"
         )
         sys.exit(2)
-    owner, owner_copy, wt_copy = _clean_copies(args)
-    claims_dir = _authorising_copy(args.id, owner_copy)
-    feature_dir = wt_copy or owner_copy
+    owner, feature_dir, notes = _clean_authority(args)
     try:
-        paths = working_files.targets(feature_dir, owner, claims_dir=claims_dir)
+        paths = working_files.targets(feature_dir, owner, notes=notes)
     except working_files.WorkingFilesError as exc:
         _refuse_clean(exc)
     if not paths:
@@ -641,7 +686,7 @@ def cmd_clean(args):
             print(f"WOULD REMOVE {p}")
         print("re-run with --yes to remove them")
         return
-    _clean_now(feature_dir, owner, claims_dir)
+    _clean_now(feature_dir, owner, notes)
 
 
 def _build_parser():

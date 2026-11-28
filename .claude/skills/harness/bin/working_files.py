@@ -67,13 +67,9 @@ def feature_directory(root, feature):
     return found[0]
 
 
-def project_notes(feature_dir):
-    """The validated `project_notes` list of feature_dir/feature.json; [] when the file or the
-    key is absent."""
-    try:
-        doc = record_read.load_feature_json(os.path.join(feature_dir, "feature.json"))
-    except record_read.FeatureJsonError as exc:
-        raise WorkingFilesError(str(exc)) from exc
+def _notes_of(doc):
+    """The validated `project_notes` of a loaded feature.json mapping; [] when it or the key is
+    absent."""
     if doc is None or "project_notes" not in doc:
         return []
     notes = doc["project_notes"]
@@ -82,18 +78,36 @@ def project_notes(feature_dir):
     return [validate_project_note(note) for note in notes]
 
 
-def _candidates(feature_dir, owner_root, claims_dir):
+def project_notes(feature_dir):
+    """The validated `project_notes` list of feature_dir/feature.json; [] when the file or the
+    key is absent."""
+    try:
+        return _notes_of(record_read.load_feature_json(os.path.join(feature_dir, "feature.json")))
+    except record_read.FeatureJsonError as exc:
+        raise WorkingFilesError(str(exc)) from exc
+
+
+def project_notes_of_text(text, context):
+    """The validated `project_notes` of feature.json text, such as a committed blob named by
+    `context`; [] when the key is absent."""
+    try:
+        return _notes_of(record_read.load_feature_json(text=text, context=context))
+    except record_read.FeatureJsonError as exc:
+        raise WorkingFilesError(str(exc)) from exc
+
+
+def _candidates(feature_dir, owner_root, notes):
     dirs = [os.path.join(feature_dir, d) for d in WORKING_DIRS]
-    notes = project_notes(feature_dir if claims_dir is None else claims_dir)
-    return dirs, [os.path.join(owner_root, note) for note in notes]
+    claimed = project_notes(feature_dir) if notes is None else notes
+    return dirs, [os.path.join(owner_root, note) for note in claimed]
 
 
-def targets(feature_dir, owner_root, claims_dir=None):
+def targets(feature_dir, owner_root, notes=None):
     """Absolute paths that exist (lexists): notes/, runs/, observations/, scratch/, then each
-    project note claims_dir (feature_dir when None) lists, under owner_root in list order.
-    owner_root is unread when none is listed."""
-    dirs, notes = _candidates(feature_dir, owner_root, claims_dir)
-    return [p for p in dirs + notes if os.path.lexists(p)]
+    project note in `notes` (feature_dir's own feature.json claims when None), under owner_root in
+    list order. owner_root is unread when none is listed."""
+    dirs, claimed = _candidates(feature_dir, owner_root, notes)
+    return [p for p in dirs + claimed if os.path.lexists(p)]
 
 
 def _open_below(base, names):
@@ -191,16 +205,18 @@ def _remove_all(doomed, dry_run, emit):
     return removed
 
 
-def clean(feature_dir, owner_root, dry_run=False, emit=print, claims_dir=None):
-    """Remove the feature's working files and the project notes claims_dir (feature_dir when
-    None: the record that authorised the cleanup) lists, refusing before any removal on an
-    uncontained feature directory or an unsafe project-note layout. Emits one line per target and
-    returns the removed paths; an OSError propagates after the removals already emitted."""
-    claims = feature_dir if claims_dir is None else claims_dir
-    contained(claims)
+def clean(feature_dir, owner_root, dry_run=False, emit=print, notes=None):
+    """Remove the feature's working files and the project notes in `notes` (feature_dir's own
+    feature.json claims when None; a caller passes the claims of the record that authorised the
+    cleanup), refusing before any removal on an uncontained feature directory or an unsafe
+    project-note layout. Emits one line per target and returns the removed paths; an OSError
+    propagates after the removals already emitted."""
+    if notes is None:
+        contained(feature_dir)
+        notes = project_notes(feature_dir)
     with contextlib.ExitStack() as held:
         doomed = (_working_entries(held, feature_dir)
-                  + _note_entries(held, owner_root, project_notes(claims)))
+                  + _note_entries(held, owner_root, [validate_project_note(n) for n in notes]))
         return _remove_all(doomed, dry_run, emit)
 
 

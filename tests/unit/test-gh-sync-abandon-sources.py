@@ -21,6 +21,7 @@ import io
 import json
 import os
 import re
+import shlex
 import sys
 import tempfile
 from pathlib import Path
@@ -118,7 +119,8 @@ class Seams:
         gh_sync.ensure_labels = lambda repo, labels: self.events.append(("labels", sorted(labels)))
         gh_sync._record_station = lambda d, station: (
             self.events.append(("station", station)) or self.station_ok)
-        gh_sync._clean_before_discard = lambda d, target: self.events.append(("clean", target[1]))
+        gh_sync._clean_before_discard = lambda d, target, uncommitted: self.events.append(
+            ("clean", target[1]))
         gh_sync._require_feature_branch = lambda d, verb: self.events.append(("branch", verb))
         gh_sync._commit_feature_records = lambda d, names, message: self.events.append(
             ("commit", list(names)))
@@ -613,7 +615,7 @@ for label, fake, removed in (
     with tempfile.TemporaryDirectory() as tmp:
         d = probe_dir(tmp)
         with mock.patch.object(gh_sync.working_files, "clean", fake):
-            out, err, code = call_in(gh_sync._clean_before_discard, d, TARGET)
+            out, err, code = call_in(gh_sync._clean_before_discard, d, TARGET, False)
     check(f"CL-01 {label}: _clean_before_discard exits 4 naming the landed GitHub writes, the "
           "discard to run and 'do not re-run abandon'",
           code == 4 and "the GitHub writes landed, but working-file cleanup failed" in err
@@ -628,10 +630,57 @@ with tempfile.TemporaryDirectory() as tmp:
         raise gh_sync.feature_corpus.CorpusError("not a checkout")
 
     with mock.patch.object(gh_sync.feature_corpus, "owner_root", no_owner):
-        out, err, code = call_in(gh_sync._clean_before_discard, d, TARGET)
+        out, err, code = call_in(gh_sync._clean_before_discard, d, TARGET, False)
     check("CL-02 an owner-root lookup failure exits 4 the same way, never a traceback",
           code == 4 and "not a checkout" in err and DISCARD in err
           and "do not re-run abandon" in err, f"code={code} err={err!r}")
+
+
+# --- MF-C5-4 (SC-17): the printed discard retry is the authorised command, shell-quoted ---------
+def printed_discard(err):
+    """The argv of the discard command printed on its own line after 'delete both with:'."""
+    lines = err.splitlines()
+    at = next(i for i, line in enumerate(lines) if line.rstrip().endswith("delete both with:"))
+    return shlex.split(lines[at + 1])
+
+
+SPACED = ("harness", "FEAT-0-probe", "/wt/with space/FEAT-0-probe", "feat/FEAT-0-probe")
+for label, target, forced in (("a forced abandon", TARGET, True),
+                              ("a worktree path with a space", SPACED, False)):
+    with tempfile.TemporaryDirectory() as tmp:
+        d = probe_dir(tmp)
+        with mock.patch.object(gh_sync.working_files, "clean", failing_clean(OSError("disk gone"))):
+            out, err, code = call_in(gh_sync._clean_before_discard, d, target, forced)
+    try:
+        argv = printed_discard(err)
+    except (StopIteration, IndexError, ValueError) as exc:
+        argv = repr(exc)
+    want = (["python3", os.path.join(gh_sync._BIN_DIR, "feature-worktree.py"), "discard",
+             "--repo", target[0], "--id", target[1], "--expect-worktree", target[2],
+             "--expect-branch", target[3]] + (["--discard-uncommitted"] if forced else []))
+    check(f"CL-05 {label}: the printed discard retry shlex-parses to the authorised discard argv",
+          code == 4 and argv == want, f"argv={argv!r} err={err!r}")
+
+# --- MF-C5-3 (SC-17): skip-distill's cleanup child fails after the committed decline ------------
+with tempfile.TemporaryDirectory() as tmp:
+    d = probe_dir(tmp)
+    argv = ["clean", "--repo", "harness", "--id", "FEAT-0-probe", "--yes"]
+    events = []
+    with mock.patch.object(gh_sync, "_skip_distill_inputs",
+                           lambda fd, rf: (d, "declined on purpose", False, tmp, argv)), \
+            mock.patch.object(gh_sync, "_record_decline",
+                              lambda *a: events.append(("judgement",))), \
+            mock.patch.object(gh_sync, "_commit_feature_records",
+                              lambda fd, names, msg: events.append(("commit", list(names)))), \
+            mock.patch.object(gh_sync, "_feature_worktree",
+                              lambda a, owner: events.append(("clean", list(a))) or 1):
+        out, err, code = call_in(gh_sync.cmd_skip_distill, d, "reason", True)
+    check("CL-04 skip-distill --yes whose cleanup child exits 1 exits 4 naming the clean retry and "
+          "'do not re-run skip-distill', the decline recorded and committed once",
+          code == 4 and "distill decline was recorded" in err and "exited 1" in err
+          and WF.retry_command(d) in err and "do not re-run skip-distill" in err
+          and events == [("judgement",), ("commit", ["feature.json"]), ("clean", argv)],
+          f"code={code} err={err!r} events={events!r}")
 
 print(f"\n{len(failures)} FAILED" if failures else "\nALL PASSED")
 sys.exit(1 if failures else 0)
