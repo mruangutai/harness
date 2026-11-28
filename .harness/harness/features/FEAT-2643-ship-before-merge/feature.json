@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2643-ship-before-merge",
   "branch": "feat/FEAT-2643-ship-before-merge",
   "pr": null,
-  "review_sha": "none",
+  "review_sha": "116a9c2fc814d56a5319babf2b9496481d4e4ad7",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -50,6 +50,13 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T13:22:55+00:00"
+    },
+    {
+      "id": "2026-11-28-04-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PENDING",
+      "started_at": "2026-11-28T15:25:38+00:00"
     }
   ],
   "judgements": [
