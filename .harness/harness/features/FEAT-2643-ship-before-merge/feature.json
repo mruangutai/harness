@@ -240,6 +240,13 @@
       "kind": "regate",
       "decision": "accepted by ruling; proceed to ship",
       "reason": "fix c3 FAIL accepted after fix c4 by advisor ruling (notes/answers-2026-11-28-fix-c3-advisor.md); feature-close distill at ship"
+    },
+    {
+      "at": "2026-11-28T18:05:58+00:00",
+      "by": "harness-orchestrator",
+      "kind": "succession",
+      "decision": "continue",
+      "reason": "handoff-validate seq-7: the ship sequence continued in the same main session (distill-product, distill-validator, finalize)"
     }
   ],
   "mission": "plan",
