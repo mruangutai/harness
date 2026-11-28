@@ -3,7 +3,7 @@
   "branch": "feat/FEAT-2643-ship-before-merge",
   "pr": null,
   "review_sha": "2648acdd7cd673937e9e7245aecdacf255b84813",
-  "cycles_used": 0,
+  "cycles_used": 1,
   "max_total_cycles": 10,
   "runs": [
     {
@@ -130,8 +130,16 @@
       "id": "distill-validator",
       "squad": "validator",
       "agent": "harness-validator-lead",
-      "verdict": "PENDING",
-      "started_at": "2026-11-28T17:46:36+00:00"
+      "verdict": "BLOCKED",
+      "started_at": "2026-11-28T17:46:36+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-validator/digest.md",
+        "sha256": "3f5bd28d04030a3b8a68d8f1c6af418e4b5e796bad9bfd83b934717880bc7ec9"
+      },
+      "cycles_used": 1,
+      "tokens": null,
+      "ended_at": "2026-11-28T17:57:40+00:00"
     }
   ],
   "judgements": [
