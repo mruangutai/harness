@@ -258,7 +258,8 @@ if shutil.which(GH) is None:
 state_result = subprocess.run(
     [GH, "issue", "view", num, "-R", REPO, "--json", "state", "-q", ".state"],
     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-state = state_result.stdout.rstrip("\n")
+# #2468: a nonzero exit is unverified state, even when stdout holds a state.
+state = state_result.stdout.rstrip("\n") if state_result.returncode == 0 else ""
 if not state:
     auth_result = subprocess.run(
         [GH, "auth", "status"], stdout=subprocess.DEVNULL,
@@ -270,8 +271,8 @@ if not state:
         )
         raise SystemExit(0)
     deny(
-        f"Issue #{num} not found in {REPO}. Use a real issue number, "
-        "or create it first."
+        f"Cannot verify issue #{num}: gh could not read it from {REPO}. "
+        "Use a real issue number, or create it first."
     )
     raise SystemExit(0)
 

@@ -432,6 +432,27 @@ def _broad_catches(path):
                  or isinstance(node.type, ast.Name) and node.type.id == "Exception")]
 
 
+def run_issue_2468():
+    """#2468: an issue read that exits nonzero is unverified state, whatever it prints."""
+    cmd = "git check" + "out -b fix/123-typo"
+    root = _fixture({"sync": True, "repo": "acme/widgets"})
+    lying = os.path.join(root, "gh-lying")
+    with open(lying, "w") as f:
+        f.write('#!/bin/sh\nif [ "$1" = issue ]; then echo OPEN; exit 1; fi\nexit 0\n')
+    os.chmod(lying, 0o755)
+    decision, reason, _ = _hook(fire(cmd, root=root, gh_bin=lying))
+    check("#2468 gh issue view that exits nonzero with OPEN on stdout denies",
+          decision == "deny" and "#123" in reason, f"decision={decision!r} reason={reason!r}")
+    honest = os.path.join(root, "gh-honest")
+    with open(honest, "w") as f:
+        f.write('#!/bin/sh\nif [ "$1" = issue ]; then echo OPEN; fi\nexit 0\n')
+    os.chmod(honest, 0o755)
+    r = fire(cmd, root=root, gh_bin=honest)
+    decision, reason, body = _hook(r)
+    check("#2468 control: the same OPEN read with exit 0 allows",
+          decision is None and "OPEN issue #123" in r.stdout, f"stdout={r.stdout!r} stderr={r.stderr!r}")
+
+
 def run_config_faults():
     for label, derive in _CONFIG_FAULTS:
         _config_fault_case(label, derive)
@@ -453,6 +474,7 @@ def main():
     run_no_root()
     run_body_failure()
     run_issue_2107()
+    run_issue_2468()
     run_config_faults()
     return C.report()
 

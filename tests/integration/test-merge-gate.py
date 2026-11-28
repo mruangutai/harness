@@ -214,26 +214,44 @@ check("T-05 absent or recovery-required build_entry denies for every feature id"
       allowed == [], f"{len(allowed)} not denied, e.g. {allowed[:3]}")
 root, _ = fixture()
 r, d, reason = gate("gh pr merge 7", root, "/nonexistent/gh")
-check("T-05 unresolvable gh falls back and denies a locally owed receipt",
-      r.returncode == 0 and d == "deny" and "FEAT-9001-fixture-non-era" in reason
-      and "gh-sync.py open" in reason,
+check("#2468 unresolvable gh denies: the PR head branch cannot be read",
+      r.returncode == 0 and d == "deny" and "head branch of PR 7 could not be read" in reason,
       f"rc={r.returncode} stderr={r.stderr!r} reason={reason!r}")
 root, directory = fixture()
 fake = fake_gh(os.path.join(root, "gh-fail"), "#!/bin/sh\necho unavailable >&2\nexit 9\n")
 update_record(directory, branch="other")
 add_malformed_record(root)
 r, d, reason = gate("gh pr merge 7", root, fake)
-check("FEAT-2225 gh outage with no matching feature denies: changed paths unreadable",
-      d == "deny" and "could not be read" in reason, f"decision={d} reason={reason!r}")
+check("#2468 gh outage with no matching feature denies: the PR head branch cannot be read",
+      d == "deny" and "head branch of PR 7 could not be read" in reason,
+      f"decision={d} reason={reason!r}")
 view_only_fails = fake_gh(os.path.join(root, "gh-view-fails"),
                           '#!/bin/sh\nif [ "$2" = diff ]; then echo src/ordinary.py; exit 0; fi\n'
                           'echo unavailable >&2\nexit 9\n')
-r, d, _ = gate("gh pr merge 7", root, view_only_fails)
-check("T-05 gh head outage with readable ordinary diff and no matching feature allows",
-      d is None and "could not verify" in r.stderr, f"decision={d} stderr={r.stderr!r}")
+r, d, reason = gate("gh pr merge 7", root, view_only_fails)
+check("#2468 gh head outage denies even with a readable ordinary diff and no matching feature",
+      d == "deny" and "head branch of PR 7 could not be read" in reason,
+      f"decision={d} reason={reason!r}")
 update_record(directory, branch="feature/test")
 r, d, reason = gate("gh pr merge 7", root, fake)
-check("T-05 gh outage with a feature owing a receipt denies", d == "deny" and "could not verify" not in reason, reason)
+check("T-05 gh outage with a feature owing a receipt denies",
+      d == "deny" and "head branch of PR 7 could not be read" in reason, reason)
+# #2468: a failed gh pr view that still prints a branch is not a verified head. The branch it
+# prints owns a healthy receipt, so trusting the output would allow the merge.
+root, _ = fixture(entry="opened")
+lying = fake_gh(os.path.join(root, "gh-lying"),
+                '#!/bin/sh\nif [ "$2" = diff ]; then echo src/ordinary.py; exit 0; fi\n'
+                'echo feature/test\nexit 9\n')
+r, d, reason = gate("gh pr merge 7", root, lying)
+check("#2468 gh pr view that exits nonzero with a branch on stdout denies",
+      d == "deny" and "head branch of PR 7 could not be read" in reason,
+      f"decision={d} reason={reason!r}")
+ok_head = fake_gh(os.path.join(root, "gh-ok-head"),
+                  '#!/bin/sh\nif [ "$2" = diff ]; then echo src/ordinary.py; exit 0; fi\n'
+                  'echo feature/test\n')
+r, d, reason = gate("gh pr merge 7", root, ok_head)
+check("#2468 control: the same branch read with exit 0 allows the healthy receipt",
+      d is None, f"decision={d} reason={reason!r}")
 root, directory = fixture()
 write(os.path.join(directory, "plan.yaml"), "")
 r, d, reason = gate("git merge feature/test", root)

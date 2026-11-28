@@ -3221,6 +3221,15 @@ the quality filter, and pm sees the backlog at next triage anyway). Mechanically
 `gh-sync.py backlog <feature-dir>` reads the accepted residuals, which the main session passes after
 the briefing decision — part of the door's shipped row alongside `ship`.
 
+**Amended by #2468 (2026-11-28) — the merge gate denies when it cannot read the PR head.** "Best
+effort" covers the outbound mirror's writes. It never let an enforcement gate act on state it could
+not verify. `merge-gate.py` used to fall back to the local branch when `gh pr view` failed, and it
+allowed the merge with this entry as its reason. But the gate finds the owning feature by the head
+branch, so a wrong branch could skip that feature's receipt check. It now denies with the gh
+failure, as DEC-144 already does for branch creation. A `gh pr merge` needs a working `gh` anyway,
+so the denial costs a retry. A gh read that exits nonzero is a failure even when it prints a value:
+both `merge-gate.py` and `branch-create-gate.py` now check the exit code before they use the output.
+
 ---
 
 ## DEC-139 — Debug is an investigation segment, not a team; bugs are BUG-NN flows through the same gates

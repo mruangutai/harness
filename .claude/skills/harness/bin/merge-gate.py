@@ -197,8 +197,12 @@ def gh_head(number, repo):
         )
     except OSError as exc:
         return "", str(exc)
+    branch = result.stdout.strip()
+    if result.returncode == 0 and branch:
+        return branch, None
+    # #2468: a nonzero exit is unverified state, even when stdout holds a branch name.
     text = (result.stderr or result.stdout).strip()
-    return result.stdout.strip(), text.splitlines()[0] if text else "gh pr view failed"
+    return "", text.splitlines()[0] if text else f"gh pr view exited {result.returncode}"
 
 
 def head_branch(command, cwd, repo):
@@ -207,8 +211,7 @@ def head_branch(command, cwd, repo):
         return value.removeprefix("origin/"), None
     if kind != "gh" or not value:
         return local_branch(cwd), None
-    branch, failure = gh_head(value, repo)
-    return (branch, None) if branch else (local_branch(cwd), failure)
+    return gh_head(value, repo)
 
 
 # Only readable JSON objects with the matching branch can own a merge. Unattributable records are
@@ -252,12 +255,6 @@ def _read_command():
     except artifact_accessors.ArtifactAccessError:
         return None
     return (payload.get("tool_input") or {}).get("command") or ""
-
-
-def _print_unverified(branch, failure):
-    """Explain an allowed merge whose GitHub head could not be resolved."""
-    if failure:
-        print(f"merge-gate: could not verify this merge - the head branch could not be resolved through gh ({failure}) and the local branch {branch} owes no build-entry receipt; allowing it, because GitHub is a mirror and never a gate (DEC-138).", file=sys.stderr)
 
 
 def _enforce_receipt(record_binding, record_schema, gh_config, feat_dir, document, root):
@@ -366,6 +363,13 @@ def _evaluate_merge(command, gh_config):
     kind, value = merge_ref(command)
     branch, failure = head_branch(
         command, os.getcwd(), gh_config.get("repo") or "")
+    if failure:
+        # #2468 (DEC-138 amendment): without the PR's head branch the gate cannot tell which
+        # feature owns this merge, so it cannot check that feature's receipt. It denies.
+        deny(f"merge-gate: the head branch of PR {value} could not be read through gh "
+             f"({failure}), so this merge cannot be attributed to a feature and is denied. "
+             f"Check gh (gh auth status) and re-run the merge.")
+        return
     try:
         owners = feature_for(branch, ROOT)
     except feature_corpus.CorpusError as exc:
@@ -376,8 +380,6 @@ def _evaluate_merge(command, gh_config):
               or _distill_refusal(kind, value, gh_config, owners))
     if reason:
         deny(reason)
-        return
-    _print_unverified(branch, failure)
 
 
 # ---- merge-distill executor ------------------------------------------------------------------
