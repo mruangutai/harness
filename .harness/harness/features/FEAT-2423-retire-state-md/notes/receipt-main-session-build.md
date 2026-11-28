@@ -44,3 +44,12 @@
 - **_REDIRECT:** rewritten in `feature_record/schema.py`. `REDIRECT_SENTENCE` in `test-validate-feature-json.py` carries the same literal.
 - **test-answers-provenance:** both state-template cases are deleted, and the write-grant case asserts the pre-#671 tail without the retired name. Red: with `ORCH_CANONICAL` pointed at a /tmp copy carrying "`notes/answers-*.md`, and your own Expertise file. Read anything.", the case FAILs. Against the real file it PASSes.
 - **Verify:** T-03's verify exits 0.
+
+## T-04: SPEC, the .harness README and org.html
+- **SPEC.md:**
+  - §1, §2, §2.2, §2.3, §2.4, §2.5, the templates list, §10.1, §10.2, §10.5, §10.6, §15 and the cost bullet now describe live state as plan.yaml, feature.json and run digests. The status-file and stale-pointer rows are deleted.
+  - §10.1 carries D-01's definition verbatim.
+  - The §2.4 logs bullet is unchanged and keeps DEC-45's separation rule.
+- **.harness/README.md:** the status-file row and the template-list entry are deleted, and the ownership bullet is rewritten.
+- **org.html:** removed with `git rm`.
+- **Verify:** T-04's verify exits 0, and test-answers-provenance passes 10/10.
