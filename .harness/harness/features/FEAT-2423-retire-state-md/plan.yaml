@@ -713,7 +713,7 @@ tasks:
   - T-02
   - T-03
   - T-04
-  status: ready
+  status: done
   files:
   - .harness/harness/docs/DECISIONS.md
   - .harness/harness/docs/DECISIONS-INDEX.md
