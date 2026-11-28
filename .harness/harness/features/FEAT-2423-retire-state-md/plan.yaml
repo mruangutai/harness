@@ -645,7 +645,7 @@ tasks:
   execution_reason: The documents the gates cite change in the same main-session-direct feature (DEC-174).
   depends_on:
   - T-03
-  status: ready
+  status: done
   files:
   - .harness/harness/docs/SPEC.md
   - .harness/README.md
