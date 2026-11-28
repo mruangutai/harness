@@ -1,0 +1,58 @@
+{
+  "batches": [
+    {
+      "after_sha256": "5ddac38bd682e853993edee07cd1b04167460d01f4a47471af17d59f81eb46da",
+      "before_sha256": "ffb87bec66c209a0ddff32cf47f192a726b060a2c950dfacf4dee77742d8255b",
+      "destination": ".harness/expertise/harness-qa.md",
+      "id": "bb5b663b252e6d8f8466a7fb358a90f4ed1a697c7637d41b15f9d599998148fa",
+      "ops": [
+        {
+          "entry": "WHEN a test asserts a refusal or red, above all one retargeted onto a surviving artifact, DO enumerate every diagnostic producer reaching that target, assert the intended cause text and exclude the others — a co-firing or unrelated diagnostic satisfies exit code and absent mutation, masking a deleted guard.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-12",
+          "why": "Sharpens G-12 with QC-2 and my own miss: a reviewer found a second co-firing producer on a cap witness and a schema diagnostic satisfying a retargeted sweep red; my mutant enumerated only one sibling producer. Replace, not add: same rule family."
+        },
+        {
+          "entry": "WHEN rating exposure of a test-witness gap DO rate the trigger as the routine edit that would hide behind it — a fixture, helper or sibling-diagnostic change — not as a production regression; in a test-heavy repo that edit is plausible, and 'contrived' under-reports it.",
+          "op": "replace",
+          "section": "Outcomes",
+          "target": "O-02",
+          "why": "QC-1: I rated a witness gap contrived and the lead kept the reviewer's plausible/med. Displaces O-02, which P-11 (probe adjacent route/boundary) and O-06 (mutate each site) already subsume; Outcomes is at cap."
+        },
+        {
+          "entry": "WHEN crediting a test to a kind's cmd or a verify clause DO confirm the runner selects it and fails closed — file lists, case regexes and env gates never grow with added cases, and a multi-line script exits on its last command, masking earlier failed checks; report each gap.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-14",
+          "why": "QC-3 (pm observation: multi-line verify masks an earlier failed absence check) is the same runner-credibility family as P-14; folded in by replacement since Patterns is at cap."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a test asserts a refusal DO assert its cause text, not just the exit code and absent mutation — an earlier, unrelated refusal (a preflight the fixture itself trips) satisfies both and masks a deleted guard.",
+          "section": "Gotchas",
+          "target": "G-12"
+        },
+        {
+          "original": "WHEN a gate's trigger covers multiple tool types DO verify each route independently reaches the enforcement logic — a check can be logically correct yet unreachable on some routes (an early exit keyed on tool name), and a green run looks the same whether it fired or not.",
+          "section": "Outcomes",
+          "target": "O-02"
+        },
+        {
+          "original": "WHEN crediting a test to a kind's cmd or a verify's red-first set DO confirm that runner actually selects it — explicit file lists, case regexes and flag or env gates do not grow when cases are added; witness each excluded case with its own mutant and report the gap.",
+          "section": "Patterns",
+          "target": "P-14"
+        }
+      ],
+      "recorded_at_ns": 1795895021592722000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2423-retire-state-md",
+  "parent_id": "DistillValidator2423",
+  "persona": "harness-qa",
+  "runtime_id": "DistillValidator2423.AmusedBobcat",
+  "schema": 1
+}

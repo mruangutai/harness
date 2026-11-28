@@ -1,0 +1,93 @@
+{
+  "batches": [
+    {
+      "after_sha256": "548ef4bd565df01847ce29bb2114dd9cf626e7b018e81b99a12bae9f255fc930",
+      "before_sha256": "9e9972eb1600d4c1d7c7b7cf1b405d46b5f44d7a8fb357e58479178d69ad594d",
+      "destination": ".harness/harness/expertise/harness-pm.md",
+      "id": "75e73a5cb2b9777ea1f44a413a167a025a88f9e0ddefddba081646b6a699c8c0",
+      "ops": [
+        {
+          "entry": "WHEN a census or plan-merge check must see paths outside this feature's directory DO use git grep at a ref, or check --root on the main checkout: the feature worktree is a sparse cone of its own directory, so rg misses tracked files and foreign anchors FAIL. Keep it sparse.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-16",
+          "why": "C-3 plus own log bullet 2: check --root worktree failed 40 foreign anchors while the main checkout resolved 78/78 (operator ruling: check against main, keep the cone sparse), and an rg over the sparse worktree missed tracked files git grep at HEAD found."
+        }
+      ],
+      "originals": [
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-16"
+        }
+      ],
+      "recorded_at_ns": 1795894767826039000,
+      "seq": 1,
+      "supersedes": []
+    },
+    {
+      "after_sha256": "3c78b6fa973467b04777b4cc2651f295bf4ddf9307e179a195619100354ce34f",
+      "before_sha256": "4ded6c14867c28ba8ff8ced71f4e0ff34c7b3013fbaf12b11c10aa13e0aef3a9",
+      "destination": ".harness/expertise/harness-pm.md",
+      "id": "461e6df6e719749b18d0db17af80d787e45310c21285aa8655f3392096e872aa",
+      "ops": [
+        {
+          "op": "drop",
+          "section": "Patterns",
+          "target": "P-12",
+          "why": "Displaced at cap by P-20: largely subsumed by P-04 (grade each item and every shape the clause reaches separately; a matching sample passes on conformers alone), so it is the weakest survivor."
+        },
+        {
+          "entry": "WHEN a ruling or dependency sequences the build after another branch lands DO re-derive every position- or count-dependent literal in intent and verify at that branch's head before signature, or phrase it independent of position: the predecessor can shift the counted set, leaving the signed literal wrong at build.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-20",
+          "why": "C-2: a signed catalogue-position literal computed at the pre-merge base was wrong once the sequenced predecessor retired another row, forcing an amendment at build; P-08 exercises literals only against the tree as it stands at signature, not the base the build will actually run on."
+        },
+        {
+          "op": "drop",
+          "section": "Gotchas",
+          "target": "G-16",
+          "why": "Displaced at cap by G-23: narrowest gotcha (only a command defaulting to a worktree path) and tied to one repository's worktree layout; multi-line verify exit masking recurs in every verify authored."
+        },
+        {
+          "entry": "WHEN authoring a multi-line verify run as one script DO open it with set -e -o pipefail and capture expected-nonzero exits as rc=0; cmd || rc=$?; test \"$rc\" -eq 1: otherwise only the last command's exit counts, masking earlier failed checks, and cmd; test $? aborts on success.",
+          "op": "add",
+          "section": "Gotchas",
+          "target": "G-23",
+          "why": "C-1 (own log, scope reader high finding): seven tasks' absence checks could fail while the verify passed; G-14 covers an erroring search passing a zero-count test, not masking by sequence, and the set -e fix breaks the usual exit-1 idiom unless rewritten."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN grading a class-scoped criterion from a receipt DO first read what its own disclosure and the signed gaps say it omits; grade met only if the receipt or a census reaches every class member, else partial naming the unsampled states. A ruling prescribing that evidence does not widen it.",
+          "section": "Patterns",
+          "target": "P-12"
+        },
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-20"
+        },
+        {
+          "original": "WHEN a criterion's command defaults to a path inside the feature worktree DO state the owner-root override inside the criterion: the worktree does not outlive the branch, so a post-merge re-run reads as unrunnable rather than red, and the criterion can never be re-verified.",
+          "section": "Gotchas",
+          "target": "G-16"
+        },
+        {
+          "original": null,
+          "section": "Gotchas",
+          "target": "G-23"
+        }
+      ],
+      "recorded_at_ns": 1795894767881731000,
+      "seq": 2,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2423-retire-state-md",
+  "parent_id": "DistillProduct2423",
+  "persona": "harness-pm",
+  "runtime_id": "DistillProduct2423.LiteraryClam",
+  "schema": 1
+}
