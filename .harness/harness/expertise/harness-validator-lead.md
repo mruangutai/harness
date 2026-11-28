@@ -7,5 +7,6 @@
 - G-02: WHEN a gate relies on this repository's run digests DO establish that required artifacts are tracked at the reviewed pin before crediting them as durable evidence — `runs/**` is gitignored by default, so local presence neither proves repository-state completeness nor survival after worktree removal.
 - G-03: WHEN a panel finding's only remedy edits the harness skill bin/ tree DO route it as an operator decision, not a fix cycle — that tree is main-session-direct, no lead holds write authority over it, and a routed FAIL spends a cycle proving it.
 - G-04: WHEN an acceptance clause counts `^FAIL ` lines over this repo's suite output DO read the runner's exit status and per-file verdicts instead — a unit test reprints captured FAIL lines as its own success proof, so a green suite reads as red.
+- G-05: WHEN an integration receipt here is red only on test-check-plan-routes.py case_19 DO check host load and concurrent runs before ruling — its 60s subprocess cap reddens under heavy load and passes alone; take a solo rerun as the receipt of record, never a waiver.
 ## Outcomes (max 10)
 ## Open (max 5)

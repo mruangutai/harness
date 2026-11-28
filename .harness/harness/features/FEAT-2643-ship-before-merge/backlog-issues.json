@@ -26,5 +26,9 @@
   "enhancement:shipped snapshot cache reads equal local and remote commits twice; Ctx.is_finished re-reads the plan": {
     "number": 2730,
     "typed": true
+  },
+  "bug:distill return validator refuses a member's expertise_update that misreports receipt-held ops instead of reconciling against the receipt (12 refusals, FEAT-2643 ui-reviewer)": {
+    "number": 2731,
+    "typed": true
   }
 }

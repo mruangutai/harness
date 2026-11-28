@@ -1,0 +1,91 @@
+{
+  "batches": [
+    {
+      "after_sha256": "aaceeb347a3ba5b504cd3ded83f0d49ea164709b75bbdf11abc3086bf8513f2a",
+      "before_sha256": "da5709f2981510ac44f7344de48c48086eecd6255ce8a046cc81a5a92fd6bd46",
+      "destination": ".harness/expertise/harness-code-reviewer.md",
+      "id": "06765a63bc3487b351ac391e76dc6a89a14348912e18c3ffb52867586e0ee311",
+      "ops": [
+        {
+          "op": "drop",
+          "section": "Patterns",
+          "target": "P-12",
+          "why": "The full-suite prescription is weaker than targeted branch tracing and conflicts with the current narrow-check rule; existing test-evidence entries retain the coverage principle."
+        },
+        {
+          "entry": "WHEN closing a path-identity finding DO check aliases of the input and its ancestors, not just the original mismatch. Verify the guard binds the requested identity before resolution and rejects a different resolved target before any write.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-17",
+          "why": "The first closure review confirmed the literal mismatch but missed identity being taken after resolution; the same cycle found a leaf-only guard missed aliased ancestors."
+        },
+        {
+          "op": "drop",
+          "section": "Gotchas",
+          "target": "G-08",
+          "why": "The lock-specific test recipe is less broadly useful than checking how file readers classify rejected candidates."
+        },
+        {
+          "entry": "WHEN a fix tightens file selection DO test matching names backed by nonregular objects and by unreadable regular files. Check that ineligible entries are skipped, read failures do not masquerade as absence, and either outcome leaves later independent records reachable.",
+          "op": "add",
+          "section": "Gotchas",
+          "target": "G-16",
+          "why": "The narrowed reader crashed on a directory and silently treated unreadable eligible notes as absent; later-record coverage was missing."
+        },
+        {
+          "op": "drop",
+          "section": "Outcomes",
+          "target": "O-07",
+          "why": "The vocabulary-lock remedy has narrower application to reviewer decisions than calibrating the reachability of failure scenarios."
+        },
+        {
+          "entry": "WHEN rating a fail-open in a filesystem metadata check DO probe the claimed trigger on the relevant host under ordinary permissions before calling it plausible. Injected errors prove the code path, not that the proposed real-world trigger reaches it.",
+          "op": "add",
+          "section": "Outcomes",
+          "target": "O-12",
+          "why": "The real permission probe reached an existing refusal, while injected stat failure alone bypassed it; the distinction changed severity."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN judging whether a security-relevant branch is exercised DO run a full-suite dynamic trace (e.g. sys.settrace) rather than reason fixture-by-fixture — each hostile fixture can be caught earlier, leaving the branch at zero real executions though it looks reachable; then check for a discriminating mutant.",
+          "section": "Patterns",
+          "target": "P-12"
+        },
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-17"
+        },
+        {
+          "original": "WHEN source order is offered as proof that feedback runs after a lock helper DO require an executable fixture to acquire the same lock non-blocking and assert it is free — call placement cannot prevent a later refactor from moving execution inside the lock.",
+          "section": "Gotchas",
+          "target": "G-08"
+        },
+        {
+          "original": null,
+          "section": "Gotchas",
+          "target": "G-16"
+        },
+        {
+          "original": "WHEN a stricter duplication or vocabulary lock flags a real production site DO derive that site from the governing authority rather than exempt it — an exemption preserves the divergence class the lock is meant to prevent.",
+          "section": "Outcomes",
+          "target": "O-07"
+        },
+        {
+          "original": null,
+          "section": "Outcomes",
+          "target": "O-12"
+        }
+      ],
+      "recorded_at_ns": 1795888238797474000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2643-ship-before-merge",
+  "parent_id": "FEAT2643DistillValidator",
+  "persona": "harness-code-reviewer",
+  "runtime_id": "FEAT2643DistillValidator.RegularDamselfly",
+  "schema": 1
+}
