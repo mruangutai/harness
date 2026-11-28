@@ -222,6 +222,15 @@ def _terminal_exemption():
               not any("item-edit" in l and "ITEM_40" in l for l in log), str(log))
 
 
+def _set_top_station(feat, station):
+    """Rewrite only plan.yaml's top-level `status:` to STATION (the task lines are indented)."""
+    plan = os.path.join(feat, "plan.yaml")
+    with open(plan, encoding="utf-8") as f:
+        text = f.read()
+    with open(plan, "w", encoding="utf-8") as f:
+        f.write(text.replace("\nstatus: done\n", f"\nstatus: {station}\n", 1))
+
+
 def _loud_pair():
     # THE LOUD PAIR (SC-04/D-02), one fixture per half, both required.
     # Half 1: the station write (item-edit) of one card fails -> exit 0, one ERROR line on stderr
@@ -233,13 +242,8 @@ def _loud_pair():
         feat = stage_ship(tmp, "FEAT-89-loud-item-edit-fails", {"T-01": 41, "T-02": 42},
                           parent=40)
         # stage_ship lands the feature at done (FEAT-2643); this case models a feature still in
-        # flight, so the terminal exemption must not apply. Only the top-level station line
-        # moves; the task lines are indented.
-        plan = os.path.join(feat, "plan.yaml")
-        with open(plan, encoding="utf-8") as f:
-            text = f.read()
-        with open(plan, "w", encoding="utf-8") as f:
-            f.write(text.replace("\nstatus: done\n", "\nstatus: building\n", 1))
+        # flight, so the terminal exemption must not apply.
+        _set_top_station(feat, "building")
         r = run(["start-task", feat, "T-02"], tmp,
                 ship_env(tmp, "40=Building 41=Building 42=Backlog", SHIP_EDIT_FAIL="ITEM_42"))
         log = calls(tmp)

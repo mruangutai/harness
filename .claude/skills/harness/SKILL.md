@@ -54,11 +54,12 @@ never at startup (DEC-150, DEC-158); other personas' references share the direct
    `patch` mission. If it is wrong — already fixed, superseded, or refused by a later ruling — return
    **`awaiting_user`** with exactly one question recommending `gh-sync.py abandon` with
    `--superseded-by` naming the successor or `none`, and `--close-sources` (DEC-230's asking rule).
-   On the operator's yes, when no `plan.yaml` exists yet, the main session first writes the
-   station-only `plan.yaml` (`schema: plan/1`, `feature`, `status: plan`, `station_only: true`,
-   `source_issues` holding that ticket, `tasks: []`) through `plan-merge.py apply`, so the abandon
-   posts its reason on that ticket; abandon refuses a run before signature that would post no
-   reason comment.
+   On the operator's yes, the main session first records `feature.json`'s `branch` as the intake
+   worktree's branch, because abandon `--yes` runs only on the branch the record names. Then, when
+   no `plan.yaml` exists yet, it writes the station-only `plan.yaml` (`schema: plan/1`,
+   `feature`, `status: plan`, `station_only: true`, `source_issues` holding that ticket,
+   `tasks: []`) through `plan-merge.py apply`, so the abandon posts its reason on that ticket;
+   abandon refuses a run before signature that would post no reason comment.
 2. **Decide next** — next task/team in PLAN order, plus any pending adjustment from the last cycle.
 3. **Delegate to a lead, never a member.** Every governed prompt starts with the literal line
    `HARNESS-FEATURE: <FEAT-NN-slug|BUG-NN-slug>` — first, because the dispatch gate keys its claim

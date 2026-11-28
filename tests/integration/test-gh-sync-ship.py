@@ -56,11 +56,23 @@ def _stage_finalize(tmp, name, station="review", validated=True):
     return feat
 
 
+# The branch carries one merged pull request, so the ship that recorded `pr` (before DEC-262)
+# would have written feature.json: the byte-identity below is discriminating, not a no-op.
+_MERGED_PR_STUB = FAKE_GH_STATIONS.replace(
+    'case "$1 $2" in',
+    'case "$*" in\n  *"pr list"*) echo \'[{"number": 99}]\'; exit 0 ;;\nesac\ncase "$1 $2" in', 1)
+
+
 def _sc03_shipped_writes_nothing():
     with tempfile.TemporaryDirectory() as tmp:
-        install_gh(tmp, FAKE_GH_STATIONS)
+        install_gh(tmp, _MERGED_PR_STUB)
         feat = stage_ship(tmp, "FEAT-50-writes-nothing", {"T-01": 41}, parent=40, milestone=7)
         open(os.path.join(feat, "backlog-issues.json"), "w").write("{}\n")
+        fj = os.path.join(feat, "feature.json")
+        doc = read_feature_json(fj)
+        doc.update(branch="feat/FEAT-50-writes-nothing", pr=None)
+        with open(fj, "w", encoding="utf-8") as target:
+            json.dump(doc, target, indent=2)
         land_on_main(tmp)
         before, head_before = _snapshot(feat), head(tmp)
         r = run(["ship", feat], tmp, ship_env(tmp, "40=Review 41=Review"))

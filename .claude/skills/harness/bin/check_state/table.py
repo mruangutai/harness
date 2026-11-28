@@ -233,7 +233,7 @@ RETIRED = {
     "INV-9": "DEC-233 — host enforcement moved to OMP; INV-45 grades the port surface",
     "INV-10": "check-docs.sh struck — a decision the tree contradicts is removed, not marked stale",
     "INV-13": "DEC-256 — the validated loader defaults an absent github block and refuses sync without a pinned repo",
-    "INV-28": "DEC-252 — a shipped feature is checked for nothing; gh-sync.py ship records the PR",
+    "INV-28": "DEC-252 — a shipped feature is checked for nothing; nothing records the PR since DEC-262",
     "INV-30": "DEC-252 — a shipped feature is checked for nothing; gh-sync.py ship closes the milestone",
     "INV-44": "DEC-262 — rejected is deleted; abandoned is the one terminal outcome besides shipping",
 }

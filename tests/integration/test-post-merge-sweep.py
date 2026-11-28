@@ -1326,6 +1326,33 @@ def case_sc04_finalize_then_merge():
     return results
 
 
+def case_sc04_symlinked_note_never_posted():
+    """A landed ship-review symlink is never passed to ship: ship posts the file's bytes, so a
+    symlink would publish whatever it points at. The newest REGULAR note is used instead."""
+    with tempfile.TemporaryDirectory() as tmp:
+        feature = "FEAT-945-symlinked-note"
+        notes = feature_rel("harness", feature, "notes")
+        fx = _branch_feature(tmp, feature, "review")
+        secret = os.path.join(tmp, "secret.txt")
+        with open(secret, "w") as f:
+            f.write("not for GitHub\n")
+        with open(os.path.join(fx["dest"], notes, "ship-review-2026-11-28.md"), "w") as f:
+            f.write("ship review\n")
+        os.symlink(secret, os.path.join(fx["dest"], notes, "ship-review-2026-11-29.md"))
+        subprocess.run(["git", "add", "-A"], cwd=fx["dest"], capture_output=True)
+        subprocess.run(["git", "commit", "-qm", "notes"], cwd=fx["dest"], capture_output=True)
+        _ghsync(fx, ["finalize"])
+        _squash_land(fx)
+        argv_log = os.path.join(tmp, "ghsync-argv.log")
+        _log_ghsync_argv(fx, argv_log)
+        _sweep(fx)
+        argv = open(argv_log).read() if os.path.exists(argv_log) else ""
+        regular = os.path.realpath(os.path.join(fx["repo"], notes, "ship-review-2026-11-28.md"))
+        return [("SC-04: a symlinked ship-review note is never passed to ship; the newest regular "
+                 "note is", f"--body-file {regular}" in argv and "2026-11-29" not in argv,
+                 f"argv={argv!r}")]
+
+
 def case_sc18_landed_abandoned_not_shipped():
     results = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -1428,9 +1455,11 @@ def _sc25_copy_inside_worktree():
         inner = os.path.join(fx["dest"], ".claude", "skills", "harness")
         shutil.copytree(os.path.dirname(os.path.dirname(fx["ghsync"])), inner)
         r = _abandon_sources(fx, script=os.path.join(inner, "bin", "gh-sync.py"))
-        return [("SC-25: a gh-sync.py copy inside the worktree exits 1 before any gh mutation",
-                 r.returncode == 1 and _gh_mutations(fx) == [] and _intact(fx),
-                 r.stdout + r.stderr)]
+        out = r.stdout + r.stderr
+        return [("SC-25: a gh-sync.py copy inside the worktree exits 1 before any gh mutation, "
+                 "naming that cause",
+                 r.returncode == 1 and "lies inside the worktree abandon would delete" in out
+                 and _gh_mutations(fx) == [] and _intact(fx), out)]
 
 
 def case_sc25_unsigned_abandon_discards():
@@ -1493,9 +1522,28 @@ def _sc29_comment_fails():
                  and "comment #51" in out and _intact(fx), out)]
 
 
+def _sc29_foreign_worktree():
+    """A feature directory committed inside ANOTHER feature's worktree, its record naming that
+    worktree's branch: abandon must refuse before any GitHub write, because the checkout it would
+    discard is not this feature's own."""
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, _SC29)
+        other = "FEAT-946-other"
+        rel = feature_rel("harness", other)
+        shutil.copytree(fx["feat"], os.path.join(fx["dest"], rel))
+        subprocess.run(["git", "add", "-A"], cwd=fx["dest"], capture_output=True)
+        subprocess.run(["git", "commit", "-qm", other], cwd=fx["dest"], capture_output=True)
+        r = _abandon_sources(fx, feat=os.path.join(fx["dest"], rel))
+        out = r.stdout + r.stderr
+        return [("SC-29 (e): a feature directory inside another feature's worktree is refused "
+                 "before any GitHub write, naming the mismatch",
+                 r.returncode == 1 and f"not feature {other}'s own worktree" in out
+                 and _gh_mutations(fx) == [] and _intact(fx), out)]
+
+
 def case_sc29_discard_never_hits_the_wrong_checkout():
     return (_sc29_same_named_clone() + _sc29_no_comment() + _sc29_hidden_untracked()
-            + _sc29_comment_fails())
+            + _sc29_comment_fails() + _sc29_foreign_worktree())
 
 
 # Every job builds its own tempdir fixture and never touches cwd or os.environ, so jobs run in a
@@ -1524,6 +1572,7 @@ JOBS = (
        case_prototype_node_modules,
        case_shape_stamps,
        case_sc04_finalize_then_merge,
+       case_sc04_symlinked_note_never_posted,
        case_sc18_landed_abandoned_not_shipped,
        case_sc22_abandon_on_branch_then_merge,
        case_sc25_unsigned_abandon_discards,

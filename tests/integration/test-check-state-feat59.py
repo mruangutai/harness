@@ -126,6 +126,10 @@ def _violations(out, tag):
     return [l for l in _lines(out, tag) if l.startswith("  VIOLATION")]
 
 
+def _one_saying(v, needle):
+    return len(v) == 1 and needle in v[0]
+
+
 def _notes(out, tag):
     return [l for l in _lines(out, tag) if l.startswith("  note")]
 

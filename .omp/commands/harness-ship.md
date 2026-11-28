@@ -57,9 +57,10 @@ Read `.omp/commands/harness.md` and follow it with **mission: ship**. The differ
 
 - **Then the rest of the ship sequence, in the feature worktree, in this order (DEC-262).** The
   prune above is step 1.
-  2. `gh-sync.py backlog <worktree-feature-dir>` for each residual finding the user accepted as
-     backlog; it records each receipt in `backlog-issues.json`.
-  3. The feature-close distill, per `references/distillation.md` (D-04).
+  2. `gh-sync.py backlog <worktree-feature-dir> <nature>:<title> ...` (nature: `bug`, `chore` or
+     `enhancement`) for the residual findings the user accepted as backlog; it records each
+     receipt in `backlog-issues.json`.
+  3. The feature-close distill, per `references/distillation.md` (DEC-262).
   4. Commit everything in the feature directory, the newest `notes/ship-review-*.md` included, so
      the worktree holds no uncommitted change.
   5. `gh-sync.py finalize <worktree-feature-dir>` records `done` and commits the final records on

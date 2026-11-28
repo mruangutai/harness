@@ -117,41 +117,46 @@ def fleet_binding_cases():
         check("fleet fixtures cannot escape the shared fake through env_extra", guarded)
 
 
-def fleet_unproven_command_cases():
+def _bytes(path):
+    with open(path, "rb") as source:
+        return source.read()
 
+
+def _unproven_fixture(tmp, command):
+    """A fleet feature with an unproven active receipt (a parent, build_entry opened, no
+    provenance). For ship it is also shipped (DEC-262), so ship's not-shipped refusal does not
+    pre-empt the provenance refusal under test. Returns (feat, feature.json path)."""
+    feat = stage_fleet(tmp)
+    path = os.path.join(feat, "feature.json")
+    doc = read_feature_json(path)
+    doc["github"] = {"parent": 12, "build_entry": "opened"}
+    with open(path, "w", encoding="utf-8") as target:
+        json.dump(doc, target, indent=2)
+    if command == "ship":
+        add_plan_station(feat, "FEAT-9000-fleet", "done")
+        land_on_main(tmp)
+    return feat, path
+
+
+_MUTATION_TOKENS = ("issue create", "issue close", "issue edit", "label create", "project item-",
+                    "api -X POST", "api -X PATCH", "api -X DELETE")
+
+
+def fleet_unproven_command_cases():
     commands = [
         ["open"], ["start-task", "T-01"], ["status", "building"],
         ["ship"], ["abandon", "--yes"],
         ["backlog", "bug:fixture"], ["recover-terminal", "--yes"]]
     for command in commands:
         with tempfile.TemporaryDirectory() as tmp:
-            feat = stage_fleet(tmp)
-            path = os.path.join(feat, "feature.json")
-            doc = read_feature_json(path)
-            doc["github"] = {"parent": 12, "build_entry": "opened"}
-            with open(path, "w", encoding="utf-8") as target:
-                json.dump(doc, target, indent=2)
-            with open(path, "rb") as source:
-                before = source.read()
-            with open(os.path.join(feat, "plan.yaml"), "rb") as source:
-                plan_before = source.read()
-            if command[0] == "ship":
-                # Shipped (DEC-262), so ship's not-shipped refusal does not pre-empt the
-                # provenance refusal this case is about.
-                add_plan_station(feat, "FEAT-9000-fleet", "done")
-                land_on_main(tmp)
-                with open(os.path.join(feat, "plan.yaml"), "rb") as source:
-                    plan_before = source.read()
+            feat, path = _unproven_fixture(tmp, command[0])
+            plan = os.path.join(feat, "plan.yaml")
+            before, plan_before = _bytes(path), _bytes(plan)
             result = run([command[0], feat] + command[1:], tmp)
-            with open(path, "rb") as source:
-                same_ledger = source.read() == before
-            with open(os.path.join(feat, "plan.yaml"), "rb") as source:
-                same_plan = source.read() == plan_before
-            mutations = [call for call in calls(tmp) if any(token in call for token in (
-                "issue create", "issue close", "issue edit", "label create", "project item-",
-                "api -X POST", "api -X PATCH", "api -X DELETE"))]
+            unchanged = _bytes(path) == before and _bytes(plan) == plan_before
+            mutations = [c for c in calls(tmp) if any(t in c for t in _MUTATION_TOKENS)]
             check(f"{command[0]} refuses unproven active fleet receipts before any mutation",
-                  result.returncode == 2 and same_ledger and same_plan and not mutations
+                  result.returncode == 2 and unchanged and not mutations
                   and "provenance" in result.stdout + result.stderr,
                   f"rc={result.returncode} out={result.stdout} err={result.stderr} calls={calls(tmp)}")
 

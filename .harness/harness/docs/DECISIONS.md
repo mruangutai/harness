@@ -3152,7 +3152,7 @@ The mechanism follows from the rule: any subcommand that posts takes its body fr
 never from a string the mirror assembled — `--reason-file <path>` / `--body-file`, pointing at the
 approved artifact. The one assembled text is the fixed successor line `gh-sync.py abandon
 --superseded-by` puts before the operator's reason, `Superseded by #N: ` or `No successor was
-named: `, with the reason itself posted unchanged after it (DEC-203, DEC-262). The mirror *cannot* editorialize, because it has no text of its own to post. A
+named: `, with the reason itself posted unchanged after it (DEC-203, DEC-262). Beyond that fixed line the mirror *cannot* editorialize, because it has no text of its own to post. A
 closed ticket with a distinct icon and no explanation is opaque to the only audience the mirror
 exists for, which is why the abandonment reason is posted at all.
 
@@ -8904,16 +8904,18 @@ on. What has already been committed stays in history.
   default branch's snapshot of the same `plan.yaml` reads `done` too: the remote-tracking default
   branch when it resolves, else the local one, and both when both resolve. Each read takes one
   column-zero `status:` line (`bin/shipped.py`). There is no new station.
-- **D-02, the final records are written on the branch.** `gh-sync.py finalize` records `done` and
+- **D-02, the pull request number is no longer recorded.** Nothing writes or reads `feature.json`
+  `pr`; post-merge `gh-sync.py ship`, run by the sweep, is GitHub-only, writes no file, and refuses
+  a feature that has not shipped. The clean-clone station PR is gone.
+- **D-03, the final records are written on the branch.** `gh-sync.py finalize` records `done` and
   commits `plan.yaml`, `feature.json` and `backlog-issues.json` on the feature branch before the
   pull request. It refuses a detached HEAD, the default branch, a branch other than the one
   `feature.json` records, a station other than `review` or `done`, and a missing validate handoff.
-- **D-03, ship is GitHub-only and post-merge.** The post-merge sweep runs `gh-sync.py ship`, which
-  writes no file and refuses a feature that has not shipped. Nothing records the pull request
-  number; the clean-clone station PR is gone.
 - **D-04, distillation rides the one PR.** The feature-close distill runs in the feature worktree
   after the operator's ship instruction and before `finalize`.
-- **D-05, the sequence.** Prune run evidence, `backlog` for each accepted residual, distill, commit
+- **D-05, the PR window.** A feature at `done` that has not shipped keeps every check a feature at
+  `review` gets, and INV-17 owes `notes/handoff-validate.md` there.
+- **The ship sequence.** Prune run evidence, `backlog` for each accepted residual, distill, commit
   the feature directory, `finalize`, push and open the one PR, merge (the user's call, through
   `merge-gate.py merge-distill` when Expertise changed), then `git pull` fires the sweep, which ships
   and removes the worktree.

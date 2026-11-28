@@ -1893,7 +1893,8 @@ def _unsigned_preflight(run, plan):
 def _discard_target(feat_dir):
     """(target, None) or (None, cause); target is (REPO, ID, TOP, BRANCH) for
     feature-worktree.py discard, resolved once so the deletion names only what abandon
-    validated."""
+    validated. The checkout must be the feature's own worktree: its id is the feature id, so a
+    feature directory carried inside another feature's worktree never discards that worktree."""
     r = _feature_git(feat_dir, ["rev-parse", "--show-toplevel"])
     if r.returncode != 0:
         return None, f"git could not resolve the checkout of {feat_dir}: {_git_detail(r)}"
@@ -1903,7 +1904,10 @@ def _discard_target(feat_dir):
     repo = worktree_terminal.repo_arg_for_segment(segment) if segment else None
     if repo is None:
         return None, f"no feature-worktree.py repository resolves for {feat_dir}"
-    return (repo, os.path.basename(top), top, _feature_doc(feat_dir).get("branch")), None
+    if os.path.basename(top) != parts[-1]:
+        return None, (f"the checkout {top} is not feature {parts[-1]}'s own worktree (its id is "
+                      f"{os.path.basename(top)})")
+    return (repo, parts[-1], top, _feature_doc(feat_dir).get("branch")), None
 
 
 def _discard_worktree(target, discard_uncommitted, dry_run):

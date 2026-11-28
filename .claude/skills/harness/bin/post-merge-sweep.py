@@ -192,11 +192,17 @@ def _run_step(path, argv):
 
 
 def _ship_review_note(feat_dir):
-    """The newest notes/ship-review-*.md by name sort, or None."""
+    """The newest notes/ship-review-*.md by name sort that is a regular file, or None. A symlink
+    is never chosen: ship posts the file's bytes, so a landed symlink would publish its target."""
     notes = os.path.join(feat_dir, "notes")
     names = sorted(n for n in (os.listdir(notes) if os.path.isdir(notes) else ())
-                   if n.startswith("ship-review-") and n.endswith(".md"))
+                   if n.startswith("ship-review-") and n.endswith(".md")
+                   and _regular_file(os.path.join(notes, n)))
     return os.path.join(notes, names[-1]) if names else None
+
+
+def _regular_file(path):
+    return os.path.isfile(path) and not os.path.islink(path)
 
 
 def _ship_allows_removal(path, feat_dir):

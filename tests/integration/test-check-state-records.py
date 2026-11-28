@@ -99,39 +99,56 @@ def _inv32_run(doc, script=SCRIPT, era=None, record=None, land=False, as_yaml=Fa
     return result
 
 
+_GOOD_FINDING = {"id": "PF-shape", "severity": "low", "reader": "scope", "kind": "form",
+                 "summary": "x", "disposition": "open"}
+_OFF_FINDING = {**_GOOD_FINDING, "disposition": "addressed: in T-01", "resolution": "x"}
+_MARKER_FINDING = {**_GOOD_FINDING, "id": "PF-graded", "disposition": "resolved",
+                   "resolved_by": "T-01"}
+
+
+def _shape_violations(out):
+    return _lines_with(out, "VIOLATION", "PF-shape")
+
+
+def _done_doc():
+    """A done plan carrying an off-template finding and a resolved marker finding."""
+    doc = _inv32_plan(finding=[_OFF_FINDING, _MARKER_FINDING])
+    doc["status"] = "done"
+    return doc
+
+
 def case_2095_off_template_finding_is_a_violation():
-    """#2095: a non-terminal plan's finding outside templates/plan.yaml's shape is an INV-32
+    """#2095: an unshipped plan's finding outside templates/plan.yaml's shape is an INV-32
     violation naming the finding and each departure, on a pending plan as well as a signed one.
-    A shipped plan -- done here AND on main (DEC-262) -- is era-exempt: it is never rewritten, so
-    its record stands as it landed. That fixture also carries a resolved finding, whose INV-32
-    note proves the plan loaded and was graded, so the exemption cannot pass by reading nothing.
-    Its PR-window twin, done but absent from main, is still checked and reports the shape."""
-    good = {"id": "PF-shape", "severity": "low", "reader": "scope", "kind": "form",
-            "summary": "x", "disposition": "open"}
-    off = {**good, "disposition": "addressed: in T-01", "resolution": "x"}
-    marker = {**good, "id": "PF-graded", "disposition": "resolved", "resolved_by": "T-01"}
-
-    def shape_violations(out):
-        return _lines_with(out, "VIOLATION", "PF-shape")
-
-    _, signed, _ = _inv32_run(_inv32_plan(finding=[off]))
-    pending_doc = _inv32_plan(finding=[off])
+    A shipped plan -- done here AND on main (DEC-262) -- is checked for nothing, so its record
+    stands as it landed. Anti-vacuity: the identical plan, unlanded, loads and is graded (its
+    resolved finding's INV-32 note), so the shipped run's silence is the exemption, never a plan
+    that failed to load."""
+    _, signed, _ = _inv32_run(_inv32_plan(finding=[_OFF_FINDING]))
+    pending_doc = _inv32_plan(finding=[_OFF_FINDING])
     pending_doc["approval"] = {"status": "pending"}
     _, pending, _ = _inv32_run(pending_doc)
-    _, clean, _ = _inv32_run(_inv32_plan(finding=[good]))
-    done_doc = _inv32_plan(finding=[off, marker])
-    done_doc["status"] = "done"
-    _, done, _ = _inv32_run(done_doc, land=True, as_yaml=True)
-    _, window, _ = _inv32_run(done_doc, as_yaml=True)
+    _, clean, _ = _inv32_run(_inv32_plan(finding=[_GOOD_FINDING]))
+    _, shipped, _ = _inv32_run(_done_doc(), land=True, as_yaml=True)
+    _, twin, _ = _inv32_run(_done_doc(), as_yaml=True)
     checks = [
-        any("disposition" in line and "resolution" in line for line in shape_violations(signed)),
-        any("disposition" in line for line in shape_violations(pending)),
-        not shape_violations(clean),
-        not shape_violations(done) and "FEAT-INV32" not in done,
-        any("disposition" in line for line in shape_violations(window)),
+        any("disposition" in line and "resolution" in line for line in _shape_violations(signed)),
+        any("disposition" in line for line in _shape_violations(pending)),
+        not _shape_violations(clean),
+        "FEAT-INV32" not in shipped and "PF-graded" in twin,
     ]
-    check("#2095 off-template panel findings are INV-32 violations on unshipped plans, the PR "
-          "window included", all(checks), f"{checks}\n{signed}\n{done}\n{window}")
+    check("#2095 off-template panel findings are INV-32 violations on unshipped plans; a shipped "
+          "plan is checked for nothing", all(checks), f"{checks}\n{signed}\n{shipped}\n{twin}")
+
+
+def case_2095_pr_window_is_checked():
+    """SC-07: a plan at done that is absent from main is in the PR window and keeps INV-32: the
+    off-template finding is reported, and the resolved finding's note proves it was graded."""
+    _, window, _ = _inv32_run(_done_doc(), as_yaml=True)
+    check("#2095 SC-07: a done plan absent from main (the PR window) still reports the "
+          "off-template finding",
+          any("disposition" in line for line in _shape_violations(window))
+          and "PF-graded" in window, window)
 
 
 def case_inv32_unrated_severity_fails_closed():
@@ -1178,7 +1195,8 @@ def case_refusal_provenance_never_satisfies_live_validation():
 
 _CASES = (
     case_inv32, case_inv32_unrated_severity_fails_closed,
-    case_2095_off_template_finding_is_a_violation, case_inv32_pre_era_is_exempt,
+    case_2095_off_template_finding_is_a_violation, case_2095_pr_window_is_checked,
+    case_inv32_pre_era_is_exempt,
     case_inv32_era_boundary_is_exact, case_inv32_patch_mission_has_no_panel,
     case_inv32_patch_mission_exempts_only_one_task, case_inv32_undated_approval_fails,
     case_inv32_era_guard_is_load_bearing, case_inv32_era_comes_from_project_config,
