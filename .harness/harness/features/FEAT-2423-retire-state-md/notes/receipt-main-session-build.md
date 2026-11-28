@@ -63,3 +63,13 @@
 ## T-06 and T-07: tracked status files
 - **Deletions:** the 19 BUG-* copies are removed in T-06, and the 20 FEAT-* copies plus the kaya FEAT-01 copy in T-07, each with `git rm --sparse` on exactly its task's `files:` list. Neither guard refused. Before the deletion, the tracked set equalled the union of the two lists: 40 files.
 - **Verify:** T-06's and T-07's verify both exit 0. The cumulative sweep finds no tracked copy, no skill, agent, team-config or template mention, no test line naming the file, and no bare-token literal.
+
+## LEAD-02: red at base, green on the build
+Base is `3c49011`.
+- **T-01 and T-02:** red was shown by the tests themselves (see above).
+- **T-03:** red was shown by the provenance mutant.
+- **T-03, T-04 and T-07 greps:** each is red at base. At base, SKILL.md has 3 matches, SPEC.md 12, the prior-check-domain fixture 11 and the approval test 4.
+- **T-05:** red at base, because DEC-45 is not struck there.
+- **T-06 and T-07 listings:** red at base, because `git ls-tree` lists 40 tracked feature status files.
+- **Green:** every task's verify exits 0 on the build (see above).
+- **code-grade:** run with `--base <merge-base> --head HEAD` on the committed tree. Its one FAIL, in the new routing case (grade 2 against bar 3), was fixed by splitting the case into helpers. There are now no FAIL lines.
