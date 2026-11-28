@@ -55,7 +55,7 @@ tasks:
     execution_mode: main-session-direct
     execution_reason: DEC-174 - adds a refusal to gh-sync.py, a Harness gate script, with its tests; FEAT-2622 is the precedent.
     depends_on: []
-    status: ready
+    status: done
     files:
       - .claude/skills/harness/bin/gh-sync.py
       - tests/integration/test-gh-backlog-issue-types.py
