@@ -32,3 +32,15 @@
   - The worktree suite's deep-shape and clean-tracked cases now use an over-budget `feature.json`, still asserting DEC-150 and every outcome.
 - **Fixtures:** the retired name is removed from both `prior-*` fixtures. The changes are the ROUTING constant, the shape block, the sweep entry, the orphan tuple and comments; nothing else in either fixture changed.
 - **Verify:** T-02's verify exits 0. The five suites pass, including `test-check-domain-claims.py` and `test-check-plan-routes.py` on the edited fixtures, and the name grep is clean.
+
+## T-03: playbook, templates and agent bodies
+- **SKILL.md:**
+  - Step 1 now reads the station and approval from plan.yaml, the open run from feature.json `runs`, and the open questions from the latest accepted run digest. It carries D-01's definition verbatim and first-cycle instantiation of `feature.json` only.
+  - Step 4 re-reads plan.yaml and feature.json before trusting a digest.
+  - Step 6 now has two writes.
+- **Supporting files:**
+  - `succession.md`, the HANDOFF template, the templates README row, both team-config comments, `gitignore.snippet`, and the orchestrator and product-lead agent bodies are retargeted.
+  - `templates/STATE.md` is deleted with `git rm`.
+- **_REDIRECT:** rewritten in `feature_record/schema.py`. `REDIRECT_SENTENCE` in `test-validate-feature-json.py` carries the same literal.
+- **test-answers-provenance:** both state-template cases are deleted, and the write-grant case asserts the pre-#671 tail without the retired name. Red: with `ORCH_CANONICAL` pointed at a /tmp copy carrying "`notes/answers-*.md`, and your own Expertise file. Read anything.", the case FAILs. Against the real file it PASSes.
+- **Verify:** T-03's verify exits 0.

@@ -20,7 +20,6 @@ HARNESS_MD = ROOT / ".omp" / "commands" / "harness.md"
 ORCH_CANONICAL = ROOT / ".omp" / "agents" / "harness-orchestrator.md"
 SKILL_MD = ROOT / ".claude" / "skills" / "harness" / "SKILL.md"
 SPEC_MD = ROOT / ".harness" / "harness" / "docs" / "SPEC.md"
-STATE_TEMPLATE = ROOT / ".claude" / "skills" / "harness" / "templates" / "STATE.md"
 
 C = Checks()
 check = C.check
@@ -56,7 +55,7 @@ def case_orchestrator_canonical_forbids_self_authoring():
 
 def case_orchestrator_canonical_no_longer_claims_the_write_grant():
     text = read(ORCH_CANONICAL)
-    stale = "your feature's directory (`STATE.md`, `feature.json`,\n`runs/` metadata), `notes/answers-*.md`, and your own Expertise file. Read anything."
+    stale = "`notes/answers-*.md`, and your own Expertise file. Read anything."
     check("case_orchestrator_canonical_no_longer_claims_the_write_grant",
           stale not in text, "the pre-#671 Domain wording (write-framed answers grant) survives")
 
@@ -119,21 +118,6 @@ def case_skill_lateral_routing_no_longer_claims_a_second_write():
           "the DEC-78 supersession")
 
 
-def case_state_template_reconciled_with_dec_120():
-    text = read(STATE_TEMPLATE)
-    check("case_state_template_reconciled_with_dec_120",
-          "the MAIN SESSION asks the user and writes" in text and "issue #671" in text,
-          "templates/STATE.md still tells a new feature's orchestrator that IT asks/writes "
-          "the answers file")
-
-
-def case_state_template_no_longer_says_orchestrator_asks():
-    text = read(STATE_TEMPLATE)
-    check("case_state_template_no_longer_says_orchestrator_asks",
-          "the orchestrator asks the user, writes the answers" not in text,
-          "templates/STATE.md still carries the pre-DEC-120 'orchestrator asks' wording")
-
-
 def main():
     case_harness_md_names_the_sole_authority()
     case_orchestrator_canonical_trusts_only_handed_path()
@@ -145,8 +129,6 @@ def main():
     case_spec_names_the_main_session_as_asker()
     case_spec_lateral_routing_no_longer_claims_a_second_write()
     case_skill_lateral_routing_no_longer_claims_a_second_write()
-    case_state_template_reconciled_with_dec_120()
-    case_state_template_no_longer_says_orchestrator_asks()
     return C.report()
 
 
