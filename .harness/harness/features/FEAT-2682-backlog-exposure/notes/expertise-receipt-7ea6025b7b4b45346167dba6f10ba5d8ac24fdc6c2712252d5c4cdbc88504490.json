@@ -1,0 +1,34 @@
+{
+  "batches": [
+    {
+      "after_sha256": "a977fdf2eaedad5d034f8942d5c072d45035fd1967ed9fbd10829b7ee1bdffb2",
+      "before_sha256": "97ca37f609a1811cbf8d9f235cff207bf07ad48b61f3496561dd20a0cd538f2d",
+      "destination": ".harness/expertise/harness-validator-lead.md",
+      "id": "55b82bf0791eafb5f5b956c132f79aff14f59c770ab5939b244f4b0f59c6e30a",
+      "ops": [
+        {
+          "entry": "WHEN writing a must-fix acceptance DO require that inputs outside the defect class are refused and admitted exactly as before, witnessed by a sibling case at both pins — a fix can widen a refusal or collapse a check while every acceptance clause and the gate's exit stay green.",
+          "op": "replace",
+          "section": "Outcomes",
+          "target": "O-02",
+          "why": "Run-02 must-fix 1's acceptance bound only the defect witness; the whitespace-title fix then refused rated spaced titles that filed at the prior pin (run-03 med regression, code-reviewer). Same failure shape as old O-02's collapsed check in the opposite direction, so generalized at equal length."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a must-fix restructures tests to clear a structural gate DO put 'every predicate still rejects what it rejected before' in its acceptance — gate exit 0 and an unchanged PASS-name set both held while a string check collapsed to truthiness, caught only a cycle later.",
+          "section": "Outcomes",
+          "target": "O-02"
+        }
+      ],
+      "recorded_at_ns": 1795892303381315000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2682-backlog-exposure",
+  "parent_id": "Main",
+  "persona": "harness-validator-lead",
+  "runtime_id": "FEAT2682DistillValidator",
+  "schema": 1
+}

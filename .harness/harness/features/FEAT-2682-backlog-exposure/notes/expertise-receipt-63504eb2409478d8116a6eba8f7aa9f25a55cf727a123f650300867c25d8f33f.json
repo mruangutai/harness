@@ -1,0 +1,46 @@
+{
+  "batches": [
+    {
+      "after_sha256": "b40ea806336a4c30bf04fa3ff3535020ad651906ce636ffa86ce51501a9c7741",
+      "before_sha256": "78ce067ab5cc790afc7015642d1869c3f8f32b9e6364db14c16134d4262357b2",
+      "destination": ".harness/expertise/harness-security-reviewer.md",
+      "id": "30d4f9a6de38f55e3b97855f085354e3f44253547a5b3ee64c1b33da0303a720",
+      "ops": [
+        {
+          "entry": "WHEN rating who controls a CLI or configuration input DO trace how an untrusted party can supply the triggering value under the actual invocation path. If only the authorized operator can supply it, rate operator control, even when the input reaches a refusal gate.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-12",
+          "why": "The lead found no untrusted path to argv; control of a parser-boundary token was not evidence of adversary control. This displaces the less discriminating capability-delta entry; P-02 still covers comparing existing capabilities."
+        },
+        {
+          "entry": "WHEN a change adds a free-text field DO trace where accepted and rejected values are echoed, including errors, logs, and receipts. Escaping controls prevents forged lines, not disclosure of pasted secrets; identify who can read each echo.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-13",
+          "why": "The new reason reached captured stdout on refusal despite repr escaping. This cross-repo disclosure check displaces the narrower digest-field consistency reminder; G-07 still covers forged diagnostic lines."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a finding's threat actor already holds the underlying capability DO calibrate severity on the capability delta, not scenario vividness — no new privilege caps it low even with a vivid narrative, but defeating detection of an already-accepted risk is itself a delta worth a finding.",
+          "section": "Patterns",
+          "target": "P-12"
+        },
+        {
+          "original": "WHEN a threat_model entry is unmitigated in prose (assessed-and-dismissed, precondition-absent, or scope-closed) DO set its structured `mitigated` field to false, not true — a downstream reader routes on the YAML field, never the prose; a mismatched field misroutes even when the prose reasoning is correct.",
+          "section": "Gotchas",
+          "target": "G-13"
+        }
+      ],
+      "recorded_at_ns": 1795892222557045000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2682-backlog-exposure",
+  "parent_id": "FEAT2682DistillValidator",
+  "persona": "harness-security-reviewer",
+  "runtime_id": "FEAT2682DistillValidator.PhysicalWolf",
+  "schema": 1
+}

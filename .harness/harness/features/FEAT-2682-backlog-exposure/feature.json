@@ -50,6 +50,36 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T18:48:07+00:00"
+    },
+    {
+      "id": "distill-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T18:49:21+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-product/digest.md",
+        "sha256": "d4266035c85b3fee46918154a676147f99230535d1bd5aa9212816b30728b2c5"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T18:52:39+00:00"
+    },
+    {
+      "id": "distill-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T18:52:41+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-validator/digest.md",
+        "sha256": "09e2408b1035701994ead4a1ea211a482a9692b37830807082a60b59c0aa656b"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T18:59:46+00:00"
     }
   ],
   "judgements": [
