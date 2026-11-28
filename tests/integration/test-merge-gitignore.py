@@ -154,7 +154,7 @@ WORKING_FILES = [
     FEATURE + "observations/a.md", FEATURE + "scratch/pytest.log", ".harness/notes/project.md",
     FEATURE + "state.yaml.lock",
 ]
-RECORD_FILES = [FEATURE + name for name in ("plan.yaml", "feature.json", "BRIEF.md", "STATE.md")]
+RECORD_FILES = [FEATURE + name for name in ("plan.yaml", "feature.json", "BRIEF.md")]
 PREVIOUS_HEADER = (
     "# --- harness ---\n"
     "# Run UI is never committed; every other run record is retained evidence (DEC-238)\n"

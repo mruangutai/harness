@@ -200,7 +200,7 @@ lanes:
 
 decisions:
   - id: D-01
-    choice: A feature's notes/ (prototypes, mockups and screenshots included), runs/ (all of it, not only ui/) and observations/, and every project note under .harness/notes/, are local working files - ignored by four directory rules in .gitignore and templates/gitignore.snippet, untracked here with git rm --cached, history never rewritten, and a committed guard test refuses any tracked one; the committed feature record is feature.json, plan.yaml, BRIEF.md and STATE.md. Recorded as a new decision that strikes DEC-257.
+    choice: A feature's notes/ (prototypes, mockups and screenshots included), runs/ (all of it, not only ui/) and observations/, and every project note under .harness/notes/, are local working files - ignored by four directory rules in .gitignore and templates/gitignore.snippet, untracked here with git rm --cached, history never rewritten, and a committed guard test refuses any tracked one; the committed feature record is feature.json, plan.yaml and BRIEF.md. Recorded as a new decision that strikes DEC-257.
     because: Since FEAT-71 about half of main's object growth is notes and runs and deleting them later never shrinks history; the operator ruled notes exist only for distill and expertise. An ignore rule alone leaves already-tracked files and in-flight branches tracked, so the index is guarded too.
     dec: DEC-263
   - id: D-02
@@ -216,8 +216,8 @@ decisions:
     because: merge-distill already runs in the live distill worktree where the receipts exist, so committing them only served the git ls-tree exclusion that an untracked receipt makes dead.
     dec: DEC-263
   - id: D-05
-    choice: 'One module, bin/working_files.py, owns cleanup and its path contract. It removes the feature directory''s notes/, runs/ and observations/ recursively, unlinks each project note feature.json project_notes lists as one file or symlink, refuses before removing anything when a listed note is a directory or the .harness/notes parent is a symlink or resolves elsewhere, never follows a symlink, and owns the project-note path validator feature-record.py imports. Every caller runs it only after its own terminal write has succeeded, so a refused write leaves every file in place. Callers - merge-gate.py merge-distill after a successful merge; gh-sync.py abandon --yes after it records abandoned; plan-merge.py set-feature-station whenever it has written rejected, which covers gh-sync.py reject --yes with a numeric successor (it writes the station through that verb) and the caller of reject --superseded-by none alike; gh-sync.py skip-distill after it records and commits the declined distill (D-11); and a new feature-worktree.py clean verb, which resolves the owner checkout from whichever checkout runs it and the one linked worktree holding the feature directory, named by the short or the full id, refuses when two hold it, and is refused unless the landed record (the owner checkout''s plan.yaml, which ship writes) or the worktree''s plan.yaml reads done, abandoned or rejected - the routine skip-distill runs, the route for a distill that changed no Expertise, and the retry for a failed cleanup. A terminal command whose write landed but whose cleanup failed names what was removed and the clean command and never asks for the terminal command again: gh-sync.py and merge-gate.py exit 4, plan-merge.py set-feature-station exits 10, a code no plan-merge path returned before.'
-    because: The operator wants cleanup to be a routine, not a hand step, and ruled on 2026-11-27 (GC-01) that writing rejected and declining a distill run it automatically, overriding the drafted caller-run step; one implementation keeps every cleaning path - abandon, the rejected write, merge-distill, skip-distill and clean, while ship leaves the files for distill - deleting the same bounded set (generalizes DEC-238's abandon prune). Cleaning inside set-feature-station, after its locked write returns, is the one place both reject paths share and the one point where the station is known to have landed, so the evidence of an intake whose station write refuses is never destroyed. Rejected - cleaning inside gh-sync.py reject for the none path, which cannot know whether its caller's later station write succeeds.
+    choice: 'One module, bin/working_files.py, owns cleanup and its path contract. It removes the feature directory''s notes/, runs/, observations/ and scratch/ recursively, unlinks each project note feature.json project_notes lists as one file or symlink, refuses before removing anything when a listed note is a directory or the .harness/notes parent is a symlink or resolves elsewhere, never follows a symlink, and owns the project-note path validator feature-record.py imports. Every caller runs it only once the record it closes is committed, so an uncommitted or refused write leaves every file in place. Callers - post-merge-sweep.py, through feature-worktree.py clean, after gh-sync.py ship has run for a shipped feature or for a landed abandoned record and before it removes the worktree; gh-sync.py abandon --yes before signature, once every required GitHub write landed and before feature-worktree.py discard; gh-sync.py skip-distill after it records and commits the declined distill (D-11); and a new feature-worktree.py clean verb, which resolves the owner checkout from whichever checkout runs it and the one linked worktree holding the feature directory, named by the short or the full id, refuses when two hold it, and authorises itself from committed bytes only - done or abandoned on the default branch, as bin/shipped.py derives shipped, or abandoned committed on the feature branch - reading the project-note claims from that same committed record; it is the routine the sweep and skip-distill run and the retry for a failed cleanup. gh-sync.py finalize, a post-signature abandon and merge-gate.py merge-distill remove nothing. A terminal command whose record landed but whose cleanup failed names what was removed and the command that finishes the job and never asks for the terminal command again: abandon and skip-distill exit 4, abandon printing its discard command shell-quoted with the force flag it was authorised with, and the sweep keeps the worktree and names the clean command.'
+    because: The operator wants cleanup to be a routine, not a hand step, and ruled on 2026-11-27 (GC-01) that declining a distill runs it automatically, overriding the drafted caller-run step; one implementation keeps every cleaning path - the sweep, pre-signature abandon, skip-distill and clean - deleting the same bounded set (generalizes DEC-238's abandon prune). FEAT-2643 (DEC-262) moved the terminal records onto the feature branch before the merge, so cleanup moved from the terminal verbs to the post-merge sweep, after ship's ship-review note, the last read of a working file; and a committed record, never a working tree, is the only authority clean accepts (operator rulings 2026-11-28, notes/answers-integrate-2643.md fix-c5).
     dec: DEC-263
   - id: D-06
     choice: feature.json gains project_notes, a list of .harness/notes/<name> paths, written only by feature-record.py project-note; the orchestrator records the grilling artifact and every other .harness/notes/ path its dispatch hands it at its first cycle; cleanup deletes only listed project notes and never one no feature claimed.
@@ -262,7 +262,7 @@ decisions_affected:
   disposition: amend
   clause: '**Abandon prunes.** `gh-sync.py abandon` removes `runs/` in the same act as recording the'
   successor: D-05
-  reason: Abandon, set-feature-station when it writes rejected, skip-distill, merge-distill and clean all delete notes, runs and observations through one routine, and INV-51 retires.
+  reason: Nothing prunes runs/ any more; a pre-signature abandon removes notes, runs, observations and scratch through the one routine once its GitHub writes land, a post-signature abandon commits abandoned and leaves them for the sweep or clean, and INV-51 retires.
 - dec: DEC-238
   disposition: amend
   clause: '**Ship keeps the record and drops the rest.**'
@@ -333,7 +333,7 @@ decisions_affected:
   disposition: amend
   clause: record `abandoned` before pruning `runs/` under INV-51 and DEC-238.
   successor: D-05
-  reason: Abandon records the station, then the shared routine deletes notes, runs, observations and claimed project notes; INV-51 retires.
+  reason: A post-signature abandon commits abandoned and deletes nothing; its working files and claimed project notes go when the sweep or clean runs on that committed record, a pre-signature abandon removes them once its GitHub writes land, and INV-51 retires.
 - dec: DEC-208
   disposition: amend
   clause: keeps the INV-15 pointer
@@ -445,7 +445,7 @@ decisions_affected:
   disposition: amend
   clause: ship keeps the passing validate runs, abandon keeps nothing
   successor: D-05
-  reason: Ship keeps no run evidence and leaves the local working files for distill; abandon, the rejected write, merge-distill, skip-distill and clean remove them through one routine.
+  reason: Ship keeps no run evidence; the post-merge sweep after ship, a pre-signature abandon after its GitHub writes, skip-distill after its committed decline and clean on a committed terminal record remove the working files through one routine.
 - dec: DEC-238
   disposition: amend
   clause: A feature's `runs/<id>/` is evidence for one reader
@@ -480,12 +480,12 @@ decisions_affected:
   disposition: amend
   clause: '`rejected` last on the numeric-successor path.'
   successor: D-05
-  reason: Reject records rejected through plan-merge.py set-feature-station, on the numeric-successor path and when the caller of none writes it, and that write removes the working files once it has succeeded.
+  reason: DEC-262 deleted reject and the rejected station, so no write of rejected exists to remove working files; cleanup runs only through the callers D-05 names.
 - dec: DEC-230
   disposition: amend
-  clause: The seven kinds are exhaustive
+  clause: The six kinds are exhaustive
   successor: D-11
-  reason: An eighth kind, distill with decision declined, records a declined distill, written by gh-sync.py skip-distill.
+  reason: A seventh kind, distill with decision declined, records a declined distill, written by gh-sync.py skip-distill.
 - dec: DEC-174
   disposition: keep
   clause: Planning such a change through the harness remains fine and useful;

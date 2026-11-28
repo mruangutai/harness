@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DEC-263: a feature's notes/, runs/, observations/ and scratch/, and .harness/notes/, are local
 working files. None is tracked, the repository .gitignore ignores each class, and the
-committed record (plan.yaml, feature.json, BRIEF.md, STATE.md) stays un-ignored."""
+committed record (plan.yaml, feature.json, BRIEF.md) stays un-ignored."""
 import re
 import subprocess
 import sys
@@ -28,7 +28,7 @@ IGNORED = (
     SCRATCH_PROBE,
 )
 RECORD = tuple(".harness/harness/features/FEAT-0-probe/" + name
-               for name in ("plan.yaml", "feature.json", "BRIEF.md", "STATE.md"))
+               for name in ("plan.yaml", "feature.json", "BRIEF.md"))
 
 failures = 0
 

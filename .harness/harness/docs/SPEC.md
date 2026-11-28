@@ -2392,7 +2392,8 @@ and never committed (DEC-263). One routine removes them, with the feature's `not
 `observations/` and `scratch/`, only once the record that closes the feature is durable: the
 post-merge sweep after `ship` (which reads the ship-review note) and before it removes the
 worktree, a pre-signature abandon once its GitHub writes land, skip-distill, or
-`feature-worktree.py clean` on a landed terminal station. `finalize`, a post-signature abandon and
+`feature-worktree.py clean` on a committed terminal record (`done` or `abandoned` on the default
+branch, or `abandoned` on the feature branch). `finalize`, a post-signature abandon and
 merge-distill remove nothing. `feature.json` is **committed**, so the durable record of what
 shipped (branch, PR, runs, verdicts) survives either way.
 

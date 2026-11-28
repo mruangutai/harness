@@ -8913,17 +8913,15 @@ that only CI's run remains. What has already been committed stays in history.
 - **D-03, the final records are written on the branch.** `gh-sync.py finalize` records `done` and
   commits `plan.yaml`, `feature.json` and `backlog-issues.json` on the feature branch before the
   pull request. It refuses a detached HEAD, the default branch, a branch other than the one
-  `feature.json` records, a station other than `review` or `done`, and a feature whose
-  `feature.json` records no validator PASS (DEC-263).
+  `feature.json` records, a station other than `review` or `done`, and a missing validate handoff.
 - **D-04, distillation rides the one PR.** The feature-close distill runs in the feature worktree
   after the operator's ship instruction and before `finalize`.
 - **D-05, the PR window.** A feature at `done` that has not shipped keeps every check a feature at
-  `review` gets; the validate handoff it once owed there is a local working file no gate reads
-  (DEC-263).
-- **The ship sequence.** `backlog` for each accepted residual, distill, commit the feature's record
-  files, `finalize`, push and open the one PR, merge (the user's call, through
-  `merge-gate.py merge-distill` when Expertise changed), then `git pull` fires the sweep, which
-  ships, removes the feature's local working files (DEC-263) and removes the worktree.
+  `review` gets, and INV-17 owes `notes/handoff-validate.md` there.
+- **The ship sequence.** Prune run evidence, `backlog` for each accepted residual, distill, commit
+  the feature directory, `finalize`, push and open the one PR, merge (the user's call, through
+  `merge-gate.py merge-distill` when Expertise changed), then `git pull` fires the sweep, which ships
+  and removes the worktree.
 - **D-06, one terminal outcome besides shipping.** `rejected`, `gh-sync.py reject`, INV-44, the
   `reject` judgement kind and the orchestrator's `rejected` return are deleted; `abandoned` is the one
   terminal outcome besides shipping. Abandon gains `--superseded-by`. Under `--yes` it runs only on
@@ -8931,12 +8929,11 @@ that only CI's run remains. What has already been committed stays in history.
   write. With no Build-entry receipt, before signature, it refuses before any GitHub write when it
   would post no reason comment, when the discard target is not exactly its own checkout on the
   recorded branch, and on uncommitted or untracked work unless `--discard-uncommitted` is given; it
-  then makes its GitHub writes and, only when every reason comment and close landed, removes the
-  feature's local working files (DEC-263) and deletes exactly that worktree and branch through
-  `feature-worktree.py discard`, GitHub being the record. With a receipt it commits `abandoned` on
-  the branch, the pull request is restricted to the feature directory by a procedure step no gate
-  enforces, and the merge and the sweep land it, remove its working files and remove the worktree.
-  A ticket found wrong at intake is an `awaiting_user` question recommending abandon with
+  then makes its GitHub writes and, only when every reason comment and close landed, deletes exactly
+  that worktree and branch through `feature-worktree.py discard`, GitHub being the record. With a
+  receipt it commits `abandoned` and the `runs/` prune on the branch, the pull request is restricted
+  to the feature directory by a procedure step no gate enforces, and the merge and the sweep land and
+  remove it. A ticket found wrong at intake is an `awaiting_user` question recommending abandon with
   `--superseded-by` and `--close-sources`, the main session first recording `feature.json`'s
   `branch` as the intake worktree's branch, then writing a station-only `plan.yaml` naming the
   ticket when none exists.
@@ -8963,15 +8960,14 @@ clone, a second PR and a manual sync on BUG-2565, BUG-2566 and FEAT-2581 (2026-1
 
 **Unchanged:** `done` is the final stored station; the six board columns and every `harness.json`
 `github.board.stations`; ship as the sole writer of the `Done` card station (DEC-203); best-effort
-GitHub writes (DEC-138, DEC-146); the shared Build-entry receipt predicate, so INV-37, merge-gate
-and the sweep refuse a record with no receipt exactly as before (DEC-220); who writes Expertise and
-how (DEC-145, DEC-253); the 45 shipped features need no migration.
+GitHub writes (DEC-138, DEC-146); abandon's prune with its station after signature (DEC-238); the
+shared Build-entry receipt predicate, so INV-37, merge-gate and the sweep refuse a record with no
+receipt exactly as before (DEC-220); who writes Expertise and how (DEC-145, DEC-253); retained run
+evidence (DEC-257); the 45 shipped features need no migration; `abandoned` keeps its check (INV-51).
 
 **Record:** FEAT-2643 (#2643), plan decisions D-01 to D-06, signed by the operator; executed
 main-session-direct under DEC-174. Refs: DEC-138, DEC-145, DEC-153, DEC-174, DEC-188, DEC-200,
-DEC-203, DEC-205, DEC-220, DEC-230, DEC-238, DEC-252, DEC-253, DEC-257. Amended by DEC-263, which
-made notes, runs, observations and scratch local working files: the validate precondition reads
-`feature.json`, nothing prunes or commits `runs/`, and the sweep cleans before it removes.
+DEC-203, DEC-205, DEC-220, DEC-230, DEC-238, DEC-252, DEC-253, DEC-257.
 
 ## DEC-263 — Feature working files are local: notes, runs and observations are never committed
 
@@ -8982,7 +8978,7 @@ A feature's `notes/` (prototypes, mockups and screenshots included), all of `run
 `.harness/notes/`, are local working files. Five directory rules in `.gitignore` and
 `templates/gitignore.snippet` ignore them, the tracked copies were untracked with `git rm --cached`
 and history is never rewritten, and a committed guard test refuses any tracked one. The committed
-feature record is `feature.json`, `plan.yaml`, `BRIEF.md` and `STATE.md`.
+feature record is `feature.json`, `plan.yaml` and `BRIEF.md`.
 
 check-state retires INV-8, INV-12, INV-15, INV-16, INV-17, INV-18, INV-36, INV-43, INV-46, INV-47
 and INV-51, and INV-40 clause (c); the numbers are never reused (DEC-205). INV-7 keeps only the
@@ -9007,18 +9003,35 @@ directory's `notes/`, `runs/`, `observations/` and `scratch/` recursively, unlin
 note listed in `feature.json` `project_notes`, refuses before removing anything when a listed note
 is a directory or the `.harness/notes` parent is a symlink or resolves elsewhere, and never follows
 a symlink.
-Every caller runs it only once the record it closes is durable, so an unlanded or refused write
-leaves every file in place. The post-merge sweep runs it through `feature-worktree.py clean` after
-`gh-sync.py ship` has run for a shipped feature (ship's ship-review note is the last read of a
+Every caller runs it only once the record it closes is committed, so an uncommitted or refused
+write leaves every file in place. The post-merge sweep runs it through `feature-worktree.py clean`
+after `gh-sync.py ship` has run for a shipped feature (ship's ship-review note is the last read of a
 working file) or for a landed `abandoned` record, and before it removes the worktree.
 `gh-sync.py abandon --yes` runs it before signature, once every required GitHub write landed and
-before it discards the worktree; `gh-sync.py skip-distill` after it commits the declined distill;
-and `feature-worktree.py clean` is refused unless the landed (owner checkout's) `plan.yaml` reads
-`done` or `abandoned`. Nothing cleans before the merge: `finalize` and a post-signature abandon
-commit their record on the feature branch and remove nothing, and `merge-gate.py merge-distill`
-removes nothing, because ship reads the ship-review note after it. A cleanup that fails names what
-was removed and the command that finishes the job and never asks for the terminal command again:
-abandon and skip-distill exit 4, and the sweep keeps the worktree.
+before it discards the worktree; `gh-sync.py skip-distill` after it commits the declined distill.
+`feature-worktree.py clean` authorises itself from committed bytes only: `done` or `abandoned` on
+the default branch, read as `bin/shipped.py` derives shipped (every resolving default-branch ref
+must read it), or `abandoned` committed on the feature branch `feat/<id>`, which a post-signature
+abandon writes. It reads the project-note claims from that same committed record, and never reads
+a working tree, HEAD or the index for either. No terminal command deletes before the merge:
+`finalize` and a post-signature abandon commit their record on the feature branch and remove
+nothing, and `merge-gate.py merge-distill` removes nothing, because ship reads the ship-review
+note after it. A cleanup that fails names what was removed and the command that finishes the job
+and never asks for the terminal command again: abandon and skip-distill exit 4, the abandon's
+discard command printed with its authorised force flag and shell-quoted, and the sweep keeps the
+worktree.
+
+DEC-262 holds with these differences. `finalize` refuses a feature whose `feature.json` records no
+validator PASS in place of a missing validate handoff, and nothing owes `notes/handoff-validate.md`
+at `done`: INV-17 is retired and the handoff is a local working file no gate reads. The ship
+sequence prunes no run evidence and commits the feature's record files, not the whole feature
+directory, and the sweep ships, then cleans the feature's working files, then removes the
+worktree. A pre-signature abandon removes the working files once its GitHub writes land and
+before `feature-worktree.py discard`; a post-signature abandon commits `abandoned` with no `runs/`
+prune, and the merge and the sweep land it, clean its working files and remove the worktree. Of
+what DEC-262 leaves unchanged, abandon's prune after signature (DEC-238), retained run evidence
+(DEC-257) and the `abandoned` check (INV-51) no longer hold: nothing prunes or commits `runs/`,
+DEC-257 is struck and INV-51 is retired.
 
 `gh-sync.py skip-distill <feature-dir> --reason-file <path> [--yes]` records a declined distill and
 then cleans. It reads the landed record in the owner checkout, refuses unless the feature has

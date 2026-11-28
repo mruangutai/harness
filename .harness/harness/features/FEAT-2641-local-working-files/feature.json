@@ -409,6 +409,34 @@
       "kind": "amendment",
       "decision": "T-06.intent",
       "reason": "operator ruling 2026-11-28 (notes/answers-integrate-2643.md): 1 citation(s) of FEAT-2641's own decision renumbered DEC-260 -> DEC-263; main's DEC-260 is not cited here"
+    },
+    {
+      "at": "2026-11-28T21:18:22+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "decisions_affected",
+      "reason": "fix-c5 ruling 2026-11-28 (OQ-C5-RECORD): five amend-row reasons (DEC-238 x2, DEC-203, DEC-230 x2) restated for the merged cleanup model; the DEC-230 kinds row now names main's six-kind clause"
+    },
+    {
+      "at": "2026-11-28T21:18:25+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "D-05.choice",
+      "reason": "fix-c5 ruling 2026-11-28 (OQ-C5-RECORD): D-05 callers are the sweep, pre-signature abandon, skip-distill and clean; clean authorises from committed records only (MF-C5-1)"
+    },
+    {
+      "at": "2026-11-28T21:18:27+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "D-05.because",
+      "reason": "fix-c5 ruling 2026-11-28 (OQ-C5-RECORD): D-05 rationale drops the reject and merge-distill cleaning paths that DEC-262 removed"
+    },
+    {
+      "at": "2026-11-28T21:18:29+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "D-01.choice",
+      "reason": "FEAT-2423 ruling Q-02 (#2744 merged): STATE.md is retired, so FEAT-2641's committed feature record is feature.json, plan.yaml and BRIEF.md"
     }
   ],
   "mission": "plan",
