@@ -9,8 +9,8 @@ from integration_support import BIN
 import errno, json, os, shutil, subprocess, sys, tempfile, time
 from check_support import Checks
 from check_domain_support import (FIXTURE_MANIFEST, HOOK, _env, _handoff_done_when_fixture,
-    _handoff_text, _legal_feature_json, drive, fire, fire_post, fire_write_payload, fixture,
-    make_linked_worktree)
+    _handoff_text, _legal_feature_json, _write_manifest, drive, fire, fire_post,
+    fire_write_payload, fixture, make_linked_worktree)
 
 
 def _invoke(root, payload, argv=(HOOK,)):
@@ -154,8 +154,6 @@ def run_post():
          "missing required section"),
         ("state.yaml checkpoint keys (DEC-154)", "runs/r1/state.yaml",
          "schema_version: 1\nrun_id: r1\nfindings: a notebook entry\n", "non-checkpoint top-level key"),
-        ("STATE.md sections (SPEC 2)", "STATE.md", "## Current\n## Not A Section\n",
-         "illegal section"),
     ):
         _p = os.path.join(fdir, relpath)
         with open(_p, "w") as f:
@@ -888,6 +886,57 @@ def run_handoff_done_when():
         _handoff_line_cap_cases(checks, root, target, valid)
         _handoff_cycle_suffix_cases(checks, root, notes, valid)
         _handoff_worktree_cases(checks, root)
+    return len(checks.failed)
+
+
+ROUTING = ("Routing: the station lives in plan.yaml; per-run findings and open questions go in "
+           "that run's digest.md; rationale goes in notes/. State files carry no history.")
+_ORCHESTRATOR_MANIFEST = FIXTURE_MANIFEST.replace(
+    "shared:\n",
+    "  - name: plan\n"
+    "    members:\n"
+    "      - name: harness-orchestrator\n"
+    "        domain:\n"
+    "          - { path: .harness/*/features/**, upsert: true }\n"
+    "shared:\n")
+
+
+def _routing_lines(stderr):
+    return [l.strip() for l in stderr.splitlines() if l.strip().startswith("Routing:")]
+
+
+def run_budget_denials_route_to_live_records():
+    """FEAT-2423 SC-06: the surviving budget rules still deny, each with its own diagnostic,
+    and every routing line they print names the live records (station in plan.yaml, findings
+    and open questions in the run digest)."""
+    checks = Checks()
+    with tempfile.TemporaryDirectory() as root:
+        notes, target = _handoff_done_when_fixture(root)
+        _write_manifest(root, _ORCHESTRATOR_MANIFEST)
+        feature = os.path.join(os.path.dirname(notes), "feature.json")
+        rf = fire(root, os.path.relpath(feature, root), _legal_feature_json(301),
+                  agent="harness-orchestrator")
+        checks.check("(a) an over-budget feature.json is denied on its own budget diagnostic",
+                     rf.returncode == 2 and "It is data a script parses, not a journal." in rf.stderr
+                     and "schema" not in rf.stderr.lower(), rf.stderr.strip()[:300])
+        _write_handoff_plan(os.path.dirname(notes), "T-03")
+        valid = "Scope: build complete\nAuthority: plan-task:T-03.verify"
+        handoff = _handoff_text(valid, trust_lines=60)
+        rh = fire_write_payload(root, target, handoff)
+        checks.check("(b) a 70-line handoff is denied on its line cap alone",
+                     len(handoff.splitlines()) == 70 and rh.returncode == 2
+                     and "handoff note is 70 lines — cap is 60." in rh.stderr
+                     and "missing required section" not in rh.stderr
+                     and "Authority pointer" not in rh.stderr, rh.stderr.strip()[:300])
+        rc = fire_write_payload(root, os.path.join(root, "CLAUDE.md"),
+                                "\n".join(f"line {i}" for i in range(81)))
+        checks.check("(b) an 81-line CLAUDE.md is denied on its budget",
+                     rc.returncode == 2 and "CLAUDE.md is 81 lines — budget is 80 (DEC-181)." in rc.stderr,
+                     rc.stderr.strip()[:300])
+        routes = [_routing_lines(r.stderr) for r in (rf, rh, rc)]
+        checks.check("(c) every routing line names the live records, and (a) prints one",
+                     bool(routes[0]) and all(l == ROUTING for ls in routes for l in ls),
+                     f"{routes}")
     return len(checks.failed)
 
 

@@ -189,11 +189,11 @@ def _t09_edit_denial():
         f"stderr={err[:400]!r}")
 
     # ONE ROUTING SENTENCE PER FINDING. deny() appends the module-level ROUTING constant,
-    # which speaks about STATE.md, digests and notes/ — a different file class entirely.
+    # which speaks about the station, digests and notes/ — a different file class entirely.
     # Emitting it beside a plan.yaml refusal puts two contradictory routing sentences in one
-    # stderr stream. Asserted by a distinctive substring of that constant.
-    t09("T-09 1: the denial does NOT carry the STATE.md ROUTING sentence",
-        "STATE.md" not in err, f"stderr={err[:400]!r}")
+    # stderr stream. Asserted by that constant's opening word.
+    t09("T-09 1: the denial does NOT carry the module ROUTING sentence",
+        "Routing:" not in err, f"stderr={err[:400]!r}")
 
 
 def _t09_binds_every_author():
@@ -462,7 +462,6 @@ _FOLD_ROWS = (
     ("features/FEAT-99-fixture/{}", "Feature.json", "feature.json", 301, "{}\n", "300"),
     ("features/FEAT-99-fixture/notes/{}", "Handoff-Build.md", "handoff-build.md", 61,
      "# h\n", "60"),
-    ("features/FEAT-99-fixture/{}", "State.md", "STATE.md", 121, "# s\n", "120"),
 )
 
 
@@ -508,7 +507,6 @@ def _t09_case_fold():
         "Handoff-Build.md": "\n".join(
             ["## Next", "## Trust"] + ["x"] * 10 + ["## Dead ends", "## Working set",
              "## Done when", "Scope: fixture", "Authority: plan-task:T-02.verify"]) + "\n",
-        "State.md": "## Current\n" + "x" * 3 + "\n",
     }
     for tmpl, folded, _canon, _n, _unit, _b in _FOLD_ROWS:
         rel = ".harness/harness/" + tmpl.format(folded)

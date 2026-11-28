@@ -18,3 +18,17 @@
   - The station-only cases assert the approval check alone.
   - The reparse mutants target `inv_1`.
 - **Verify:** T-01's verify exits 0. Every listed suite is green, the grep finds no STATE.md name, and the INV grammar check counts 2 retired and 0 live.
+
+## T-02: remove the STATE.md shape rule from check-domain
+- **Red first.** I added `run_budget_denials_route_to_live_records` before the production edit and ran it with `check-domain.py` stashed back to base. Check (c) failed there, because the feature.json denial carried the old ROUTING sentence. With the edit applied, all four checks pass. The (b) handoff case needed `_write_handoff_plan` so its authority pointer resolves; otherwise exit 2 could come from that pointer instead of the line cap.
+- **Production:**
+  - `RE_STATE_MD`, `_rule_state_md`, its SHAPE_RULES row and SHAPE_PATTERNS entry, and the sweep glob are deleted.
+  - ROUTING now names plan.yaml, the run digest and notes/.
+  - Comments are rewritten without the file's measurements.
+  - The `check-plan-routes.py` peer list no longer names the file.
+- **Test retargets:**
+  - The approval suite's fold row and its legal-body entry are gone, and its T-09 routing assertion now checks that `Routing:` is absent.
+  - The post suite's sweep row is gone.
+  - The worktree suite's deep-shape and clean-tracked cases now use an over-budget `feature.json`, still asserting DEC-150 and every outcome.
+- **Fixtures:** the retired name is removed from both `prior-*` fixtures. The changes are the ROUTING constant, the shape block, the sweep entry, the orphan tuple and comments; nothing else in either fixture changed.
+- **Verify:** T-02's verify exits 0. The five suites pass, including `test-check-domain-claims.py` and `test-check-plan-routes.py` on the edited fixtures, and the name grep is clean.
