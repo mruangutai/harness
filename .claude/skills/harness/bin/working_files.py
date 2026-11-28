@@ -67,33 +67,20 @@ def feature_directory(root, feature):
     return found[0]
 
 
-def _notes_of(doc):
-    """The validated `project_notes` of a loaded feature.json mapping; [] when it or the key is
-    absent."""
+def project_notes(feature_dir=None, *, text=None, context=None):
+    """The validated `project_notes` list of feature_dir/feature.json, or of feature.json `text`
+    (a committed blob, named by `context`) when given; [] when the file or the key is absent."""
+    path = None if text is not None else os.path.join(feature_dir, "feature.json")
+    try:
+        doc = record_read.load_feature_json(path, text=text, context=context)
+    except record_read.FeatureJsonError as exc:
+        raise WorkingFilesError(str(exc)) from exc
     if doc is None or "project_notes" not in doc:
         return []
     notes = doc["project_notes"]
     if not isinstance(notes, list):
         raise WorkingFilesError(f"project_notes must be a list, got {notes!r}")
     return [validate_project_note(note) for note in notes]
-
-
-def project_notes(feature_dir):
-    """The validated `project_notes` list of feature_dir/feature.json; [] when the file or the
-    key is absent."""
-    try:
-        return _notes_of(record_read.load_feature_json(os.path.join(feature_dir, "feature.json")))
-    except record_read.FeatureJsonError as exc:
-        raise WorkingFilesError(str(exc)) from exc
-
-
-def project_notes_of_text(text, context):
-    """The validated `project_notes` of feature.json text, such as a committed blob named by
-    `context`; [] when the key is absent."""
-    try:
-        return _notes_of(record_read.load_feature_json(text=text, context=context))
-    except record_read.FeatureJsonError as exc:
-        raise WorkingFilesError(str(exc)) from exc
 
 
 def _candidates(feature_dir, owner_root, notes):

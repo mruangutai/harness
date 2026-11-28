@@ -286,11 +286,11 @@ def test_claims(tmp):
     check("clean removes the given claim and keeps the copy's own stale claim",
           not os.path.exists(landed_note) and os.path.exists(stale_note))
     text = json.dumps({"project_notes": claims})
-    check("project_notes_of_text reads a committed feature.json's claims",
-          wf.project_notes_of_text(text, "main:feature.json") == claims)
-    check("project_notes_of_text refuses an invalid claim",
-          raises(wf.project_notes_of_text, json.dumps({"project_notes": ["/abs.md"]}), "x"))
-    check("project_notes_of_text: absent key gives []", wf.project_notes_of_text("{}", "x") == [])
+    check("project_notes(text=) reads a committed feature.json's claims",
+          wf.project_notes(text=text, context="main:feature.json") == claims)
+    check("project_notes(text=) refuses an invalid claim",
+          raises(wf.project_notes, text=json.dumps({"project_notes": ["/abs.md"]}), context="x"))
+    check("project_notes(text=): absent key gives []", wf.project_notes(text="{}", context="x") == [])
 
 
 def _git(cwd, *args):

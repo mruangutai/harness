@@ -622,7 +622,7 @@ def _committed_claims(owner, commits, feature_rel):
         where = f"{commit}:{feature_rel}/feature.json"
         text = shipped.committed_text(owner, commit, f"{feature_rel}/feature.json")
         try:
-            notes = [] if text is None else working_files.project_notes_of_text(text, where)
+            notes = [] if text is None else working_files.project_notes(text=text, context=where)
         except working_files.WorkingFilesError as exc:
             _refuse_clean(exc)
         claims = notes if claims is None else [n for n in claims if n in notes]
