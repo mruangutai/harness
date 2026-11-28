@@ -3130,7 +3130,9 @@ wide: the line is PROVENANCE, not which skill is asking.
 
 The mechanism follows from the rule: any subcommand that posts takes its body from a **file path**,
 never from a string the mirror assembled — `--reason-file <path>` / `--body-file`, pointing at the
-approved artifact. The mirror *cannot* editorialize, because it has no text of its own to post. A
+approved artifact. The one assembled text is the fixed successor line `gh-sync.py abandon
+--superseded-by` puts before the operator's reason, `Superseded by #N: ` or `No successor was
+named: `, with the reason itself posted unchanged after it (DEC-203, DEC-262). The mirror *cannot* editorialize, because it has no text of its own to post. A
 closed ticket with a distinct icon and no explanation is opaque to the only audience the mirror
 exists for, which is why the abandonment reason is posted at all.
 
@@ -6071,56 +6073,14 @@ from a read-only persona because `bash-write-guard.py` is allow-by-omission (#62
 
 **The observations log's own instance (moved from `harness-expertise` under FEAT-60).** Issue #606 was the earlier `harness-expertise` instruction to Read-then-Write the observations log: two contexts of one agent each read, each wrote the whole file, and the second erased the first. `observations-merge.py` holds the mechanism; this is the attribution.
 
-## DEC-200 — The pull request number is derived at ship time from the recorded branch, and write-only survives on the destination AND on the absence of a competing local receipt
+## DEC-200 — Source tickets are mirrored from the signed plan; the pull request number is no longer recorded
 
-**Chose:** at ship, the mirror derives a feature's pull request number from the branch already recorded
-in `feature.json` — one query on that head, merged state only — and writes it to the top-level `pr` key
-**only when exactly one merged pull request is found**. Zero, two-or-more, an unset branch, and a `gh`
-failure are all the same shape: one printed line, no write, exit 0. An already-recorded number is never
-overwritten, which is what makes a backfill re-runnable.
-
-**Over recording the number when the pull request is OPENED.** The opening seat is the user's — DEC-153
-keeps merge, pull request and deploy user-gated — so an open-time write still depends on a human
-remembering to run something at the moment they open it. Ship is a step the harness already takes, and
-the branch it needs is already on disk.
-
-**Exactly one, not first match, and that is measured rather than cautious.** One branch in this
-repository's own history, `feat/harness-native-foundation`, carries TWO merged pull requests. A
-first-match rule would record the wrong one for whichever feature asked second, and nothing downstream
-would contradict it.
-
-**DEC-138's write-only guarantee holds here, and what governs THIS read is the destination.** This IS
-the mirror reading one fact back out of GitHub, and a reader will hit `gh-sync.py`'s own docstring
-first, which says the script never reads GitHub state back into harness state. Both hold, because of
-**where the value lands**: `pr` lives in `feature.json`, which is execution state and carries no
-approval block, and nothing read back reaches `BRIEF.md`, `plan.yaml` or any approval block. DEC-138
-says it in exactly those terms — "issue state is never read back into an approval-gated artifact".
-
-**The destination test is not all of write-only, and DEC-138 itself supplies the case that does not
-fit.** DEC-138 refuses a read whose destination is this very class — the parent issue number, landing
-at the feature's `github.parent`, execution state with no approval block — and refuses it invoking
-write-only. What separates the two is not the destination but whether
-GitHub is being asked for something the harness already holds. That refused read is a
-**discovery** path, and it names that as its own reason: "idempotency comes from local receipts, so a
-discovery path would be a second, contradictory source of truth" — the harness creates or adopts that
-parent and records the number at that moment, so re-deriving it from GitHub competes with a receipt
-already on disk. The merged pull request number is not that: the harness never opens the pull request
-(DEC-153), so it holds no receipt of the number; the recorded branch is the query's input rather than
-the thing re-derived; and the write is once-only, never overwritten. So the claim to carry is the
-narrow one — this destination, **and** no competing local source — not that write-only was only ever
-about destinations.
-
-**SETTLED: this read sits INSIDE the read-back bound, and DEC-203 carries it as the fifth of seven
-named purposes** — "which merged pull request a recorded branch resolves to", bounded to
-`gh-sync.py record-pr` and to `gh-sync.py ship`, which calls it. The bound named only three purposes
-when this entry was written and this read was none of them, so the live question was whether the
-mirror's read fell outside the bound altogether or the bound had to widen. Both readings had textual
-support: the bound was granted to "factory tools" and scoped to factory read-back alone, treating
-the mirror as a different class throughout; against that, re-labelling a further read as
-*already inside* is not the same act as an explicit widening ruling, which is why an earlier feature
-lost that argument at architecture review. The operator ruled to widen on 2026-08-23 on the second
-reading, and DEC-203 carries the widened bound forward. Nothing in this entry turned on the answer —
-the destination argument above holds under either reading, and it is unchanged by the ruling.
+**Strike record under DEC-188.** This entry chose to derive a feature's pull request number at ship
+from its recorded branch and to write it to `feature.json` `pr` when exactly one merged pull request
+matched, and ruled that read inside DEC-138's write-only guarantee and DEC-203's read-back bound.
+DEC-262 removed the record, because nothing in `bin/` read the number except its writer and a
+post-merge write would recreate the second writer DEC-262 removes, so those rulings govern nothing
+and are struck. The removed wording stays recoverable in git history. Successor: DEC-262.
 
 **What else this pins, briefly.** The source tickets are the signed `plan.yaml`'s own `source_issues`;
 `feature.json`'s `github.source_issues` is only ever their mirror, refreshed by re-running `open`, so a
@@ -6133,10 +6093,6 @@ records, each entry of `source_issues` included, to the done station at ship, an
 **All eleven previously null features were backfilled and none grandfathered**, because every one maps
 to a merged pull request, so a cut-off would preserve a gap nobody could later close. Four took a number
 the operator confirmed from the pull request titles, their branch being shared or unresolvable.
-
-**No state check guards the recorded number.** `gh-sync.py ship` records it (via `record-pr`) as
-part of shipping, and a shipped feature is checked for nothing (DEC-252), so the warn-level INV-28
-this entry once added is retired.
 
 ## DEC-201 — Neither an orchestrator nor a lead ever waits: every dispatch ends its turn, and the platform's wake is measured, not documented
 
@@ -6403,7 +6359,7 @@ parent with no open children is finished whoever opened it. A parent with open c
 finished even when the harness created it. Origin also failed in practice: `parent_origin` read null
 on the two most recent features that recorded a parent, because both were recorded by hand.
 
-**5. The read-back bound, carried forward and now EIGHT purposes.** A factory or mirror
+**5. The read-back bound, carried forward: seven live purposes and the retired fifth slot.** A factory or mirror
 tool may read GitHub state back for these and no others:
 
 1. whether an item is claimed;
@@ -6411,8 +6367,8 @@ tool may read GitHub state back for these and no others:
 3. whether a blocker issue is finished;
 4. which of a board's native workflows are enabled — bounded to `/harness-init` and to
    `gh-sync.py ship`, which calls the audit;
-5. which merged pull request a recorded branch resolves to — bounded to `gh-sync.py record-pr` and
-   to `gh-sync.py ship`, which calls it;
+5. retired by DEC-262: no tool reads which pull request a branch resolves to, and the number stays
+   so the later purposes keep theirs (DEC-205);
 6. which children a card's ticket has — bounded to `gh-sync.py ship`;
 7. which closed tickets a repository holds, with their close reasons and labels, and which station
    options its board declares — the detection reads inside `board_lifecycle.py`'s audit — bounded to
@@ -6442,8 +6398,8 @@ rather than passing unnoticed once a `review_sha` has pinned.
 ruling, not a tidy-up.** That bound restricted the workflow read to `/harness-init` in the words
 *no other surface makes this read*. Scheduling the audit inside `ship` falsifies that sentence
 unless this entry widens it, so it is widened here in as many words. The precedent for widening a
-purpose by naming a second caller is the fifth purpose above, which bounds its read to `record-pr`
-and to `ship`, which calls it.
+purpose by naming a second caller was the fifth purpose, which bound its read to `record-pr` and to
+`ship` until DEC-262 retired it.
 
 **A read-back value still never enters `BRIEF.md`, `plan.yaml` or any approval block.** That bound is
 the whole reason DEC-138 made the mirror outbound, and nothing here touches it. The control plane is
@@ -6527,13 +6483,19 @@ closes, labels or board writes. The opted-in list comes from the authoritative `
 to `Backlog` **after** its close, is labelled `abandoned`, and receives exactly the parent's
 original `--reason-file` contents. DEC-138 requires passing that original file path unchanged:
 no prefix, generated explanation or source-specific wording. Parent/task closure and task detach
-remain unchanged; source disposal adds neither source detach nor dependency discovery.
+remain unchanged; source disposal adds neither source detach nor dependency discovery. The one
+exception is `--superseded-by` (DEC-262): with an issue number every comment, parent and sources
+alike, is `Superseded by #N: ` followed by the reason file's bytes, and every ticket labelled
+`abandoned` is also labelled `superseded`; with `none` every comment begins
+`No successor was named: ` and no `superseded` label is added.
 
 Without `--yes`, the dry run shows every intended write and makes none, remotely or locally:
 reason comments, closes, detach where applicable, close-before-Backlog writes, abandoned label
-setup and application, milestone closure, and local station/pruning effects. The same abandonment
-plan drives reporting and execution; a failed source write does not suppress later sources or
-local finalization.
+setup and application, milestone closure, and local station/pruning effects after signature, or
+before signature the worktree and branch discard would delete. The same abandonment plan drives
+reporting and execution; a failed source write does not suppress later sources; after signature
+local finalization still follows, and before signature a reason comment or close that did not land
+keeps the worktree and branch (DEC-262).
 
 **There is no shared-ticket corpus check or active-feature ownership refusal.** Issue #2161's
 Constraint is explicitly overruled by settled operator grilling. The complete dry run and both
@@ -6541,12 +6503,16 @@ flags are the guard, even when another active feature cites the source. The acce
 real: explicit disposal can close and return to Backlog a ticket another active feature still
 needs; confirmation assigns that risk to the operator, not to an ownership-discovery gate.
 
-**An unopened mirror still abandons locally.** Under `--yes`, even with no recorded parent,
-milestone or tasks, record `abandoned` before pruning `runs/` under INV-51 and DEC-238. On
-already-abandoned re-entry the station is not rewritten; absent `runs/` is a local no-op, while
-retained `runs/` is still pruned after confirming the station. Neither local no-op prevents
-explicit source disposal. Other feature artifacts remain. `gh-close-gate.py` and `reject`'s
-source behavior are unchanged.
+**Abandon splits on the Build-entry receipt (DEC-262).** With no receipt, which is every abandon
+before signature, `--yes` refuses before any GitHub write when it would post no reason comment, when
+the worktree discard would delete is not exactly the checkout abandon runs in on the branch
+`feature.json` records, and when the feature's worktrees hold uncommitted or untracked work unless
+`--discard-uncommitted` is given. It then makes its GitHub writes, and only when every reason comment
+and close landed deletes exactly that worktree and branch through `feature-worktree.py discard`, so
+GitHub is the record and nothing is committed. With a receipt it records `abandoned` before pruning
+`runs/` under INV-51 and DEC-238 and commits that record on the feature's own branch, which lands with
+the branch's merge; on already-abandoned re-entry the station is not rewritten and retained `runs/`
+is still pruned. Neither path prevents explicit source disposal. `gh-close-gate.py` is unchanged.
 
 **9. The accepted cost, and it is the largest one here.** The harness now depends on a board
 automation that only a click in the project web interface can enable. Nothing in a checkout can turn
@@ -7733,30 +7699,18 @@ five-key shape on the engineering lead's digest alone.
 
 **Chose:** every autonomous judgement the harness makes on a feature is appended to `feature.json`
 `judgements[]` as `{at, by, kind, decision, reason}` by `feature-record.py judgement`, with a
-one-line reason of at most 240 characters. The seven kinds are exhaustive: `mission`, `finding_kind`,
+one-line reason of at most 240 characters. The six kinds are exhaustive: `mission`, `finding_kind`,
 `regate`, `continue`, `succession`, `amendment` — the engineering lead's in-build change to a
 signed task's `intent`, `files` or `verify`, written by `plan-merge.py record-amendments` with
-`decision: T-NN.<field>` (DEC-229) — and `reject` (FEAT-1714). A `reject` keeps that standard
-ledger entry; its `decision` is the superseding issue number or the literal `none`. The rejected
-terminal return additionally carries the closed inline mapping `{kind: reject, superseded_by:
-<positive issue number|none>, reason: <non-empty one-line reason>}`, has `status: rejected`, and
-has `cycles_used: 0`.
+`decision: T-NN.<field>` (DEC-229).
 
-A rejection is decided only at first-run `plan` or `patch` intake, before any lead dispatch. It
-costs one orchestrator run and zero cycles, and ends at `rejected`, a non-board terminal station.
-The operator retains after-the-fact overrule authority from the return. `gh-sync.py reject`
-reports its disposition without `--yes` and performs no GitHub or feature-record mutation, and
-with `--yes` executes exactly the list it printed, failing closed: the first failed write exits 1
-naming what landed and what did not, and no station is written. On a record with a parent it
-closes only the parent as `not_planned`, comments with the successor link or no-successor
-disposition and the reason, adds `superseded` only for a numeric successor, reseats the parent to
-backlog after close, closes an existing recorded milestone, touches no sub-issues, and records
-`rejected` last on the numeric-successor path. On the first-sync record — no parent, because
-`open` creates it at build entry — the disposition is the reason on each `plan.yaml`
-`source_issues` ticket and that card returned to backlog; a ticket the harness did not create is
-never closed or labelled. INV-44 enforces the rejected record's six dimensions: zero cycles,
-exactly one orchestrator-owned run, a `reject` judgement, unsigned plan, unsigned BRIEF, and no
-panel.
+**Strike record under DEC-188.** This entry also chose a seventh kind, `reject`, and a `rejected`
+terminal return carrying its own judgement mapping, status `rejected` and zero cycles, ending at the
+`rejected` station, with `gh-sync.py reject`'s disposition rules, graded by INV-44. DEC-262 deleted
+all of it, because nothing was ever recorded at `rejected`, and folded its one distinct behaviour,
+the successor link, into `gh-sync.py abandon --superseded-by`. A ticket found wrong at first-run
+intake is now an `awaiting_user` return asking the operator under this entry's asking rule. The
+removed wording stays recoverable in git history. Successor: DEC-262.
 
 INV-40 refuses a `mission` with no `mission` entry, a FAIL run followed by another run with no
 `regate` entry, a handoff with runs after it and no `succession` entry, and a signed task whose
@@ -8140,9 +8094,11 @@ who re-opens the shipped pin. Nothing else reads it, and it is the bulk of what 
 feature was abandoned; the branches around it held 64 trace ZIPs, 616 MB of `.git`). Retention
 is therefore a function of station, applied by the command that moves the station, never by hand:
 
-- **Abandon prunes.** `gh-sync.py abandon` removes `runs/` in the same act as recording the
+- **Abandon prunes after signature.** `gh-sync.py abandon` removes `runs/` in the same act as recording the
   station, after the station is written so a failed prune leaves closed issues with a station and
-  a finding rather than no station. `check-state` **INV-51** (`abandoned-evidence`): a feature
+  a finding rather than no station. Before signature abandon writes no station and prunes nothing:
+  once its reason comments and closes landed on GitHub it deletes the worktree, `runs/` included,
+  through `feature-worktree.py discard` (DEC-262). `check-state` **INV-51** (`abandoned-evidence`): a feature
   at station `abandoned` still holding `runs/` is a VIOLATION naming the run ids.
 - **Ship keeps the record and drops the rest.** `prune-run-evidence.py` keeps every validator-squad
   validate or fix run (`validate-…`, `fix-cN-…`) recorded PASS — the validator-lead hosts the fix
@@ -8311,9 +8267,11 @@ Lineage: DEC-174, DEC-250 and DEC-233.
 
 ## DEC-252 — A shipped feature is checked for nothing
 
-**Chose:** `check-state` performs no check on a feature that has shipped. "Shipped" is the station
-`done`, read from exactly one column-zero `status:` line of the feature's `plan.yaml`, never through
-the strict plan loader. A shipped feature leaves the audit's subject list where the list is built, so
+**Chose:** `check-state` performs no check on a feature that has shipped. A feature has shipped when
+its own `plan.yaml` reads `done` and the default branch's snapshot of the same `plan.yaml` reads
+`done` too: the remote-tracking default branch when it resolves, else the local one, and both when
+both resolve (DEC-262). Each read takes exactly one column-zero `status:` line, never the strict
+plan loader. A shipped feature leaves the audit's subject list where the list is built, so
 none of its files is read up front and no per-feature row runs for it. `--feature X` for a shipped X
 prints one note saying so and exits 0. Operator ruling, 2026-11-08 (#2206, FEAT-2206).
 
@@ -8335,15 +8293,17 @@ one branch) compare live work against history, so shipped records still feed the
 is never graded on its own: INV-24 reads a shipped `factory` block for its usable claims and reports
 nothing about the block itself.
 
-**INV-28 and INV-30 are retired.** Both checked only shipped features — a recorded pull request
-number and a closed milestone — and `gh-sync.py ship` performs both. The numbers stay retired
+**INV-28 and INV-30 are retired.** Both checked only shipped features: a recorded pull request
+number, which nothing records since DEC-262, and a closed milestone, which `gh-sync.py ship` closes. The numbers stay retired
 (DEC-205).
 
-**What this gives up, stated once.** INV-17 demanded `notes/handoff-validate.md` only at `done`, so
-that note is now demanded nowhere; the validate seam is recorded by the validator's digest alone.
+**What this gave up, and what the PR window keeps.** A feature at `done` that has not shipped is in
+the PR window and keeps every check a feature at `review` gets, and INV-17 owes
+`notes/handoff-validate.md` there (DEC-262). Once it ships, the note is demanded nowhere and the
+validate seam is recorded by the validator's digest alone.
 And the strict loader no longer reports a shipped plan that stopped parsing.
 
-**Unchanged:** the terminal stations `abandoned` and `rejected` keep their checks (INV-44, INV-51);
+**Unchanged:** the terminal station `abandoned` keeps its check (INV-51);
 host, repository and layout checks never concerned a feature.
 
 Lineage: DEC-157, DEC-174, DEC-200, DEC-203, DEC-205 and DEC-238.
@@ -8814,3 +8774,69 @@ The rule has three homes:
 **Record:** FEAT-2557 (#2557), plan decision D-01, signed by Mike Ruangutai on 2026-11-27.
 Executed main-session-direct under the operator's INV-32 ruling. Refs: DEC-149, DEC-158, DEC-202,
 DEC-205, DEC-235.
+
+## DEC-262 — Ship writes the feature's final records on its branch before the merge; shipped is derived from the default branch
+
+**Chose:**
+- **D-01, shipped is derived.** A feature has shipped when its own `plan.yaml` reads `done` and the
+  default branch's snapshot of the same `plan.yaml` reads `done` too: the remote-tracking default
+  branch when it resolves, else the local one, and both when both resolve. Each read takes one
+  column-zero `status:` line (`bin/shipped.py`). There is no new station.
+- **D-02, the final records are written on the branch.** `gh-sync.py finalize` records `done` and
+  commits `plan.yaml`, `feature.json` and `backlog-issues.json` on the feature branch before the
+  pull request. It refuses a detached HEAD, the default branch, a branch other than the one
+  `feature.json` records, a station other than `review` or `done`, and a missing validate handoff.
+- **D-03, ship is GitHub-only and post-merge.** The post-merge sweep runs `gh-sync.py ship`, which
+  writes no file and refuses a feature that has not shipped. Nothing records the pull request
+  number; the clean-clone station PR is gone.
+- **D-04, distillation rides the one PR.** The feature-close distill runs in the feature worktree
+  after the operator's ship instruction and before `finalize`.
+- **D-05, the sequence.** Prune run evidence, `backlog` for each accepted residual, distill, commit
+  the feature directory, `finalize`, push and open the one PR, merge (the user's call, through
+  `merge-gate.py merge-distill` when Expertise changed), then `git pull` fires the sweep, which ships
+  and removes the worktree.
+- **D-06, one terminal outcome besides shipping.** `rejected`, `gh-sync.py reject`, INV-44, the
+  `reject` judgement kind and the orchestrator's `rejected` return are deleted; `abandoned` is the one
+  terminal outcome besides shipping. Abandon gains `--superseded-by`. Under `--yes` it runs only on
+  the feature's own branch, the one `feature.json` records, refusing elsewhere before any GitHub
+  write. With no Build-entry receipt, before signature, it refuses before any GitHub write when it
+  would post no reason comment, when the discard target is not exactly its own checkout on the
+  recorded branch, and on uncommitted or untracked work unless `--discard-uncommitted` is given; it
+  then makes its GitHub writes and, only when every reason comment and close landed, deletes exactly
+  that worktree and branch through `feature-worktree.py discard`, GitHub being the record. With a
+  receipt it commits `abandoned` and the `runs/` prune on the branch, the pull request is restricted
+  to the feature directory by a procedure step no gate enforces, and the merge and the sweep land and
+  remove it. A ticket found wrong at intake is an `awaiting_user` question recommending abandon with
+  `--superseded-by` and `--close-sources`, the main session first writing a station-only
+  `plan.yaml` naming the ticket when none exists.
+
+**Over:**
+- A `shipped` station and a seventh board column — the operator rejected vocabulary plus a column
+  on every repository and in every `harness.json`.
+- Making `feature-worktree.py remove` tolerate the divergence (#2627, superseded).
+- Keeping the clean-clone station PR (#1986).
+- Reading directory presence or the tree at HEAD as landed: a PR merge-ref checkout tracks the
+  feature before the merge, and a feature's records can land before its work ships.
+- Recording the pull request number on the branch after the PR opens: it needs a second post-open
+  commit whose silent failure leaves the merged record incomplete, for a field nothing reads.
+- Keeping `rejected` as a second terminal outcome: it was never used, and its only distinct
+  behaviour was the successor link.
+- Committing a pre-signature abandon on its branch: DEC-220's receipt gate keeps such a branch from
+  ever merging.
+- Running abandon from any checkout: its record then never reached the default branch and its
+  worktree was never removed.
+
+**Because:** two writers made the worktree and `main` differ on every ship, which cost a clean
+clone, a second PR and a manual sync on BUG-2565, BUG-2566 and FEAT-2581 (2026-11-27/28; #2643,
+#2627, #2454), and abandon left its record uncommitted wherever it ran.
+
+**Unchanged:** `done` is the final stored station; the six board columns and every `harness.json`
+`github.board.stations`; ship as the sole writer of the `Done` card station (DEC-203); best-effort
+GitHub writes (DEC-138, DEC-146); abandon's prune with its station after signature (DEC-238); the
+shared Build-entry receipt predicate, so INV-37, merge-gate and the sweep refuse a record with no
+receipt exactly as before (DEC-220); who writes Expertise and how (DEC-145, DEC-253); retained run
+evidence (DEC-257); the 45 shipped features need no migration; `abandoned` keeps its check (INV-51).
+
+**Record:** FEAT-2643 (#2643), plan decisions D-01 to D-06, signed by the operator; executed
+main-session-direct under DEC-174. Refs: DEC-138, DEC-145, DEC-153, DEC-174, DEC-188, DEC-200,
+DEC-203, DEC-205, DEC-220, DEC-230, DEC-238, DEC-252, DEC-253, DEC-257.

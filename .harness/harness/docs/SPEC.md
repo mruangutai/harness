@@ -2095,10 +2095,10 @@ history of that feature, in order, with the squad visible in each name. This als
 `feature.json` never restates the declaration; it references `FEAT-01`.
 
 **A feature's station lives ONLY in `plan.yaml`'s top-level `status:`** (FEAT-41). It is one
-lowercase vocabulary — `backlog`, `plan`, `ready`, `building`, `review`, `done`, `abandoned`,
-`rejected` — shared with each task's own `status:`. The first six have board columns whose
-capitalised names are derived from the lowercase values; the two terminal stations do not have
-columns. `feature.json` holds no `status` key at all, and the schema refuses one because
+lowercase vocabulary — `backlog`, `plan`, `ready`, `building`, `review`, `done`, `abandoned` —
+shared with each task's own `status:`. The first six have board columns whose capitalised names
+are derived from the lowercase values; the terminal station `abandoned` has no column.
+`feature.json` holds no `status` key at all, and the schema refuses one because
 `additionalProperties` is `false`.
 
 This inverts what this section said until FEAT-41: that feature status lived only in
@@ -2293,7 +2293,7 @@ reason}`, `kind` one of `mission | finding_kind | regate | continue | succession
 run with no `regate` entry, and a handoff with runs after it and no `succession` entry. You audit
 the ledger after the fact and overrule from the return; the overrule rate is the trust KPI.
 
-**One lifecycle field: `status`, recorded in `plan.yaml` and read from there. Its eight values are
+**One lifecycle field: `status`, recorded in `plan.yaml` and read from there. Its seven values are
 lowercase and case sensitive.**
 
 | `status` | What it means |
@@ -2303,22 +2303,21 @@ lowercase and case sensitive.**
 | `ready` | plan signed, waiting to be dispatched |
 | `building` | a build is running |
 | `review` | validating **or** waiting on the operator |
-| `done` | shipped: merged and closed |
+| `done` | final records written on the feature branch; shipped once the default branch reads `done` too (DEC-262) |
 | `abandoned` | stopped without shipping; nothing executable remains |
-| `rejected` | refused at intake as wrong or superseded; nothing executable remains |
 
-**There is NO `phase` field, and no lifecycle vocabulary other than these eight.** If you remember
+**There is NO `phase` field, and no lifecycle vocabulary other than these seven.** If you remember
 a separate phase field alongside a four-value status, both are gone: they collapsed into this one
 field, and nothing translates between the old values and these.
 
 The first six values have GitHub board columns. `factory_config.station_column` derives their
 capitalised board names, so `plan.yaml` records `building` while the board displays `Building`.
-`abandoned` and `rejected` are terminal stations with no board column. A capitalised board name is
+`abandoned` is the terminal station with no board column. A capitalised board name is
 not a valid on-disk station.
 
 The board retains one real collapse: `Review` cannot distinguish a review panel that is running
-from one waiting on the operator. The two terminal outcomes remain distinguishable in `plan.yaml`
-rather than being folded into `Done`.
+from one waiting on the operator. An abandoned feature stays distinguishable from a shipped one in
+`plan.yaml` rather than being folded into `Done`.
 
 **The cycle budget has teeth (DEC-157), and so does the rework ruling (DEC-226).** `max_total_cycles`
 bounds *retries* and is **hard**: `check-state.py` INV-39 refuses `cycles_used > max_total_cycles`,

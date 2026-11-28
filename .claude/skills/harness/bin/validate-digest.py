@@ -1040,7 +1040,7 @@ def _read_feature_branch(feature_dir):
     SEC-01's SHA binding already rejects an unreadable/unpinned feature.json
     elsewhere, and a legitimate feature.json may genuinely carry no branch
     (`branch: none` — e.g. FEAT-01, FEAT-15, FEAT-19 in this repo). "Cannot
-    tell" here must mean "nothing to corroborate", never "reject".
+    tell" here must mean "nothing to corroborate", never a refusal.
     """
     fj_path = os.path.join(feature_dir, "feature.json")
     try:
@@ -1080,7 +1080,7 @@ def _branch_corroboration_error(feature_dir, current_branch):
     and reuse ITS pin. This corroborates against the one thing no digest
     controls: the checkout the validator is actually running in. ADDITIVE
     ONLY — it may turn an accept into a reject, never the reverse — so either
-    side being unknown means "nothing to corroborate", not "reject":
+    side being unknown means "nothing to corroborate", not a refusal:
       - `current_branch` is None (undeterminable checkout): behave as today.
       - the feature's `branch` is None (absent or `none`, a real recorded
         state — FEAT-01/15/19): behave as today.

@@ -1,9 +1,10 @@
-# Feature-close distillation — runs at MERGE, not at close-out (DEC-145)
+# Feature-close distillation — runs in the feature worktree at ship, before finalize (DEC-145)
 
-Read this only when your dispatch names mission **distill**. You do not reach it on your own: it
-runs once the feature's pull request has MERGED, triggered by the main session in the same act as
-`gh-sync.py ship`. Before the merge nothing is settled enough to distill, and a feature that never
-merges should teach the org nothing.
+Read this only when your dispatch names mission **distill**. You do not reach it on your own: the
+main session dispatches it in the feature worktree after the operator's ship instruction and before
+`gh-sync.py finalize`, and its commits ride the feature's one pull request (DEC-262). Before the
+ship instruction nothing is settled enough to distill, and a feature that never merges teaches the
+org nothing, because its pull request never lands.
 
 Mid-run, nobody writes Expertise; `expertise_update: []` is the normal DIGEST. This is the
 feature-close write seam; `harness-curate` also authorizes out-of-band distillation (DEC-145).

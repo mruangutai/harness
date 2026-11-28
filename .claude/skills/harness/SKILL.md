@@ -25,7 +25,6 @@ never at startup (DEC-150, DEC-158); other personas' references share the direct
 | Read | When |
 |---|---|
 | `plan-phase.md` | mission `plan` or `patch`, before the first dispatch |
-| `reject-path.md` | first cycle of a `plan`/`patch` mission, when the source ticket is wrong |
 | `build-phase.md` | at build entry, after the signature |
 | `ledger.md` | your first cycle; again before any raise, stop or succession |
 | `succession.md` | at a phase boundary, on a context advisory, or as your first read as a successor |
@@ -52,9 +51,14 @@ never at startup (DEC-150, DEC-158); other personas' references share the direct
    `plan.yaml`'s `approval.status` must both read `approved`, else `BLOCKED` at step 0. On **plan**
    or **patch**, producing them IS the mission: return them `pending`; only the main session signs.
    **Inspect the source ticket before any lead is dispatched**, on the first cycle of a `plan` or
-   `patch` mission. If it is wrong — already fixed, superseded, or refused by a later ruling — the
-   honest return is **`rejected`**: one run, zero cycles, no auto-planned successor (FEAT-1714).
-   Procedure and the return shape INV-44 grades: `reject-path.md`.
+   `patch` mission. If it is wrong — already fixed, superseded, or refused by a later ruling — return
+   **`awaiting_user`** with exactly one question recommending `gh-sync.py abandon` with
+   `--superseded-by` naming the successor or `none`, and `--close-sources` (DEC-230's asking rule).
+   On the operator's yes, when no `plan.yaml` exists yet, the main session first writes the
+   station-only `plan.yaml` (`schema: plan/1`, `feature`, `status: plan`, `station_only: true`,
+   `source_issues` holding that ticket, `tasks: []`) through `plan-merge.py apply`, so the abandon
+   posts its reason on that ticket; abandon refuses a run before signature that would post no
+   reason comment.
 2. **Decide next** — next task/team in PLAN order, plus any pending adjustment from the last cycle.
 3. **Delegate to a lead, never a member.** Every governed prompt starts with the literal line
    `HARNESS-FEATURE: <FEAT-NN-slug|BUG-NN-slug>` — first, because the dispatch gate keys its claim
@@ -108,8 +112,8 @@ amendment to a signed task's `intent`, `files`, or `verify` (DEC-32/DEC-229), an
 **Your writes to `plan.yaml` are verbs, never edits:** `plan-merge.py set-task-station --file
 <plan.yaml> --task T-NN --station <name>`, `set-feature-station`, and `record-panel` after a plan
 run (DEC-229). Record your station in `plan.yaml`'s top-level `status:` — lowercase, one of
-`backlog plan ready building review done` or a terminal station outside the board, `abandoned` or
-`rejected` — with `set-feature-station` (on the reject path `gh-sync.py reject` writes it for you); `feature.json`
+`backlog plan ready building review done` or `abandoned`, the one terminal station outside the
+board — with `set-feature-station`; `feature.json`
 holds no `status:` or `phase:` key and the schema refuses both (FEAT-41, DEC-191).
 You never `Edit` `plan.yaml`, never `Write` it whole, never redirect a shell into
 it; the shape gate denies all three. `approval:` is the main session's `sign-approval` alone

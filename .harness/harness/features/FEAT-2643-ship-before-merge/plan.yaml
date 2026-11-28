@@ -746,7 +746,7 @@ tasks:
     execution_reason: The doctrine and decision-record changes describe the DEC-174 enforcement change and land with it in the main session, as FEAT-2581's did.
     depends_on:
     - T-04
-    status: ready
+    status: done
     files:
     - path: .omp/commands/harness.md
       quote: the main checkout is busy at ship
