@@ -120,11 +120,15 @@ default branch or any other branch before any GitHub write.
 - **No Build-entry receipt (before signature).** It also refuses before any GitHub write when it
   would post no reason comment, when the worktree it would delete is not the checkout it runs in on
   the recorded branch, and when that worktree holds uncommitted or untracked work unless
-  `--discard-uncommitted` is given. Once every reason comment and close landed it deletes that
-  worktree and its branch through `feature-worktree.py discard`; GitHub is the record. A failed
-  comment or close keeps both, and abandon is re-run once the cause is fixed.
-- **With a Build-entry receipt (after signature).** It records `abandoned`, prunes `runs/` and
-  commits that record on the feature branch. Restore every path outside the feature directory to
-  the default branch, commit, and before the pull request check that
+  `--discard-uncommitted` is given. Once every reason comment and close landed it removes the
+  feature's local working files and listed project notes, then deletes that worktree and its
+  branch through `feature-worktree.py discard`; GitHub is the record. A failed comment or close
+  keeps everything, and abandon is re-run once the cause is fixed. A failed cleanup exits 4,
+  keeps the worktree and branch, and names the discard to run once the rest is removed by hand
+  (DEC-263).
+- **With a Build-entry receipt (after signature).** It records `abandoned` and commits that record
+  on the feature branch; it removes no working file. Restore every path outside the feature
+  directory to the default branch, commit, and before the pull request check that
   `git diff --name-only <default>...HEAD` lists only the feature directory — a procedure step no
-  gate enforces. Once the PR merges, the sweep runs no ship for it and removes the worktree.
+  gate enforces. Once the PR merges, the sweep runs no ship for it, removes the working files with
+  `feature-worktree.py clean` and then removes the worktree.

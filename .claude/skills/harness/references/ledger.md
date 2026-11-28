@@ -1,7 +1,7 @@
 # The ledger — feature.json is the record of judgement, not a summary of it
 
 Read this on your first cycle, and again before any raise, stop or succession. The playbook
-carries the verbs; this is what each means, the six judgement kinds, and why. Evidence and history:
+carries the verbs; this is what each means, the seven judgement kinds, and why. Evidence and history:
 DEC-227, DEC-229, DEC-230, DEC-157.
 
 Every write goes through `feature-record.py`; you never edit `feature.json` by hand.
@@ -100,6 +100,7 @@ Every autonomous judgement is one line in `judgements[]`:
 | `continue` | you decide to keep going or to stop — `--decision continue` or `--decision stop` — at a budget line, a new finding class, or exhaustion |
 | `succession` | your first act on waking as a successor — `continue`, `downgrade` or `stop` — and **no later than your first run** |
 | `amendment` | the engineering lead changed a signed task's `intent`, `files` or `verify` inside the same build run (DEC-32/DEC-229) — written FOR you by `plan-merge.py record-amendments`, one entry per changed field, never by hand |
+| `distill` | the operator declined the feature-close distill — `--decision declined`, recorded by the main session through `feature-record.py judgement` before `finalize`, or by `gh-sync.py skip-distill` for a feature that already shipped (DEC-263) |
 
 **An amendment's identity is its `decision`: `T-NN.intent`, `T-NN.files` or `T-NN.verify`.**
 `record-amendments` writes each entry from the lead's digest (`by: harness-orchestrator`, the

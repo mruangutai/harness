@@ -3,11 +3,11 @@ path contract (FEAT-2641 D-05, DEC-263).
 
 A feature's notes/, runs/, observations/ and scratch/ directories (scratch/ holds raw
 verification output, DEC-261), and the .harness/notes/ files its feature.json `project_notes`
-list claims, are local working files: ignored, never committed, and removed once the feature
-reaches a terminal station. Every cleaning caller - feature-worktree.py
-clean and GATE 2b, gh-sync.py abandon, reject and skip-distill, plan-merge.py
-set-feature-station and merge-gate.py merge-distill - goes through this module, so each deletes
-the same bounded set and tells the operator the same retry command.
+list claims, are local working files: ignored, never committed, and removed only once the record
+that closes the feature is durable. Every caller - feature-worktree.py clean (which the post-merge
+sweep and gh-sync.py skip-distill run) and remove's GATE 2b, gh-sync.py's pre-signature abandon,
+and bash-write-guard.py's native-remove refusal - goes through this module, so each counts or
+deletes the same bounded set and tells the operator the same retry command.
 
 Cleanup never follows a symlink and stays physically inside the feature (DEC-263): a symlinked
 working directory or project note is unlinked; a feature directory that is a symlink or sits

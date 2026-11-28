@@ -21,11 +21,9 @@ import sys
 import tempfile
 
 from gh_sync_support import (
-    FAKE_GH_SHIP, FAKE_GH_STATIONS, HERE, SYNC, calls, check, edits_to, head, install_gh,
+    FAKE_GH_SHIP, FAKE_GH_STATIONS, SYNC, calls, check, edits_to, head, install_gh,
     land_on_main, moved_to_done, on_feature_branch, read_feature_json, read_plan_station, report,
     run, ship_env, stage_ship, stage_station, write_validate_handoff)
-from git_support import commit_all, git, git_out, init_repo
-from offline_gh_support import assert_sentinel_unused, offline_gh_env
 
 
 def _snapshot(feat):

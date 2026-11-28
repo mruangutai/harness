@@ -614,10 +614,11 @@ def case_unvalidated_feature_is_not_shipped():
     return results
 
 
-def case_working_files_keep_worktree():
-    """SC-09 (DEC-263 D-08): a terminal feature whose worktree holds an ignored notes/x.md is
-    shipped, but feature-worktree.py remove refuses while the working file exists, so the
-    worktree survives until distill or clean has run."""
+def case_working_files_cleaned_before_removal():
+    """SC-09 (DEC-263): a terminal feature whose worktree holds an ignored notes/x.md is shipped,
+    then the sweep removes the working file through feature-worktree.py clean and only then
+    removes the worktree. A clean that refuses (a listed project note that is a directory) keeps
+    the worktree and its working files and names the clean command."""
     results = []
     with tempfile.TemporaryDirectory() as tmp:
         repo, sweep, _, log, env = _fixture(tmp)
@@ -635,11 +636,44 @@ def case_working_files_keep_worktree():
         log_text = _read_or(log)
         results.append(("SC-09: the feature is shipped (its milestone is closed)",
                         "milestones/7" in log_text, f"log={log_text!r} out={out[-600:]!r}"))
-        results.append(("SC-09: its worktree survives while it holds an ignored working file",
-                        os.path.isdir(dest) and os.path.isfile(note),
-                        f"dest={dest} out={out[-600:]!r}"))
-        results.append(("SC-09: the output carries WOULD DISCARD WORKING FILES",
-                        "WOULD DISCARD WORKING FILES" in out, f"out={out[-800:]!r}"))
+        results.append(("SC-09: ship runs before the cleanup removes the working file",
+                        out.find("milestone #7 closed") != -1
+                        and out.find("milestone #7 closed") < out.find("REMOVED "),
+                        f"out={out[-800:]!r}"))
+        results.append(("SC-09: the working file and then the worktree are removed",
+                        not os.path.exists(note) and not os.path.isdir(dest)
+                        and "WOULD DISCARD WORKING FILES" not in out,
+                        f"dest={dest} out={out[-800:]!r}"))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, sweep, _, log, env = _fixture(tmp)
+        feature = "FEAT-945-clean-refused"
+        commit_feature(repo, feature,
+                       {"feature_id": feature, "runs": _VALIDATED,
+                        "project_notes": [".harness/notes/dir-note.md"],
+                        "github": {"repo": "acme/repo-x", "milestone": 7,
+                                   "build_entry": "opened"}},
+                       "harness", f"add {feature}", plan_station="done")
+        held = os.path.join(repo, ".harness", "notes", "dir-note.md", "kept.md")
+        os.makedirs(os.path.dirname(held))
+        open(held, "w").write("held\n")
+        dest = _add_wt(repo, feature)
+        with open(os.path.join(repo, ".git", "info", "exclude"), "a") as f:
+            f.write(".harness/*/features/*/notes/\n.harness/notes/\n")
+        note = os.path.join(dest, feature_rel("harness", feature, "notes", "x.md"))
+        os.makedirs(os.path.dirname(note))
+        open(note, "w").write("observation\n")
+
+        r = subprocess.run([sweep], cwd=repo, capture_output=True, text=True, env=env)
+        out = r.stdout + r.stderr
+        results.append(("SC-09: a refused cleanup keeps the worktree, its working file and the "
+                        "listed note",
+                        os.path.isdir(dest) and os.path.isfile(note) and os.path.isfile(held),
+                        f"dest={dest} out={out[-800:]!r}"))
+        results.append(("SC-09: the refused cleanup is named with the clean command",
+                        "working-file cleanup exited 7" in out
+                        and f"feature-worktree.py clean --repo harness --id {feature} --yes" in out,
+                        f"out={out[-800:]!r}"))
     return results
 
 
@@ -1231,27 +1265,31 @@ def case_shape_stamps():
 # shipped (SC-18, SC-22), and a pre-signature abandon discards its worktree (SC-25, SC-29).
 # ---------------------------------------------------------------------------------------------
 
-_NOTE = "## next\n## trust\n## dead ends\n## working set\n## done when\n"
+_VALIDATED = [{"id": "validate-c0-validator", "squad": "validator", "verdict": "PASS"}]
 _GH_MUTATIONS = ("issue comment", "issue edit", "issue close", "label create", "-X PATCH",
                  "-X POST", "-X DELETE", "item-edit")
 
 
-def _commit_branch_feature(repo, feature, station, build_entry, sources, extra):
-    """Commit the feature on main: feature.json recording feat/<feature>, a station-only plan,
-    the validate note, and a .gitignore matching the real checkout's merge-lock rule."""
+def _commit_branch_feature(repo, feature, station, build_entry, sources, extra, project_notes=()):
+    """Commit the feature on main: feature.json recording feat/<feature> and a validator PASS
+    (finalize reads it, DEC-263), a station-only plan, and a .gitignore matching the real
+    checkout's merge-lock and working-file rules, so notes/ stays local."""
     github = {"repo": "acme/repo-x", "milestone": 9}
     if build_entry:
         github["build_entry"] = build_entry
     plan = (f"schema: plan/1\nfeature: {feature}\nstatus: {station}\n"
             f"source_issues: [{', '.join(str(n) for n in sources)}]\n"
             "station_only: true\ntasks: []\n")
-    files = {".gitignore": ".harness/**/*.lock\n",
-             feature_rel("harness", feature, "plan.yaml"): plan,
-             feature_rel("harness", feature, "notes", "handoff-validate.md"): _NOTE}
+    files = {".gitignore": ".harness/**/*.lock\n.harness/notes/\n" + "".join(
+                 f".harness/*/features/*/{d}/\n" for d in ("notes", "runs", "observations",
+                                                          "scratch")),
+             feature_rel("harness", feature, "plan.yaml"): plan}
     files.update(extra or {})
-    commit_feature(repo, feature,
-                   {"feature_id": feature, "branch": f"feat/{feature}", "github": github},
-                   "harness", f"add {feature}", extra_files=files)
+    doc = {"feature_id": feature, "branch": f"feat/{feature}", "github": github,
+           "runs": _VALIDATED}
+    if project_notes:
+        doc["project_notes"] = list(project_notes)
+    commit_feature(repo, feature, doc, "harness", f"add {feature}", extra_files=files)
 
 
 def _publish_origin(tmp, repo):
@@ -1262,13 +1300,13 @@ def _publish_origin(tmp, repo):
 
 
 def _branch_feature(tmp, feature, station, build_entry="opened", sources=(), extra=None,
-                    fail_patterns=()):
+                    fail_patterns=(), project_notes=()):
     """A repository with an origin, the feature committed on main with feature.json recording
     feat/<feature>, and its linked worktree on that branch. Returns a dict of the paths, the gh
     stub log and the environment every gh-sync and sweep call uses."""
     repo = _bootstrap_repo(os.path.join(tmp, "R"))
     sweep = _install_fixture_bin(repo)
-    _commit_branch_feature(repo, feature, station, build_entry, sources, extra)
+    _commit_branch_feature(repo, feature, station, build_entry, sources, extra, project_notes)
     _publish_origin(tmp, repo)
     dest = _add_wt(repo, feature, new_branch=f"feat/{feature}")
     log, gh_env = _stub_gh(tmp, fail_patterns=fail_patterns)
@@ -1347,6 +1385,7 @@ def _note_fixture(tmp, feature):
     """A review-station branch feature with a regular ship-review note dated 2026-11-28."""
     fx = _branch_feature(tmp, feature, "review")
     notes = os.path.join(fx["dest"], feature_rel("harness", feature, "notes"))
+    os.makedirs(notes)
     with open(os.path.join(notes, "ship-review-2026-11-28.md"), "w") as f:
         f.write("ship review\n")
     return fx, notes
@@ -1374,7 +1413,6 @@ def case_sc04_directory_note_skipped():
         os.makedirs(os.path.join(notes, "ship-review-2026-11-30.md"))
         with open(os.path.join(notes, "ship-review-2026-11-30.md", "x"), "w") as f:
             f.write("x\n")
-        _commit_all(fx["dest"], "notes")
         later = []
         r, log = _sweep_posts(fx, tmp, before_sweep=lambda: later.append(_land_later(fx)))
         return [("SC-04: a ship-review directory is skipped; the regular note is posted and the "
@@ -1390,14 +1428,12 @@ def case_sc04_unreadable_note_keeps_worktree():
         fx, notes = _note_fixture(tmp, "FEAT-950-unreadable-note")
         with open(os.path.join(notes, "ship-review-2026-11-29.md"), "w") as f:
             f.write("newest\n")
-        _commit_all(fx["dest"], "notes")
-        landed = os.path.join(fx["repo"], feature_rel("harness", "FEAT-950-unreadable-note",
-                                                      "notes", "ship-review-2026-11-29.md"))
+        newest = os.path.join(notes, "ship-review-2026-11-29.md")
         later = []
 
         def before():
             later.append(_land_later(fx))
-            os.chmod(landed, 0)
+            os.chmod(newest, 0)
 
         r, log = _sweep_posts(fx, tmp, before_sweep=before)
         out = r.stdout + r.stderr
@@ -1436,10 +1472,9 @@ def case_sc04_finalize_then_merge():
         feature = "FEAT-940-finalized"
         note = feature_rel("harness", feature, "notes", "ship-review-2026-11-28.md")
         fx = _branch_feature(tmp, feature, "review")
+        os.makedirs(os.path.dirname(os.path.join(fx["dest"], note)))
         with open(os.path.join(fx["dest"], note), "w") as f:
             f.write("ship review\n")
-        subprocess.run(["git", "add", "-A"], cwd=fx["dest"], capture_output=True)
-        subprocess.run(["git", "commit", "-qm", "ship review"], cwd=fx["dest"], capture_output=True)
         fin = _ghsync(fx, ["finalize"])
         _squash_land(fx)
         argv_log = os.path.join(tmp, "ghsync-argv.log")
@@ -1468,10 +1503,10 @@ def case_sc04_symlinked_note_never_posted():
         secret = os.path.join(tmp, "secret.txt")
         with open(secret, "w") as f:
             f.write("not for GitHub\n")
+        os.makedirs(os.path.join(fx["dest"], notes))
         with open(os.path.join(fx["dest"], notes, "ship-review-2026-11-28.md"), "w") as f:
             f.write("ship review\n")
         os.symlink(secret, os.path.join(fx["dest"], notes, "ship-review-2026-11-29.md"))
-        _commit_all(fx["dest"], "notes")
         _, log = _sweep_posts(fx, tmp)
         return [("SC-04: a symlinked ship-review note is never posted; the newest regular note is",
                  "BODY<<ship review\n>>" in log and "not for GitHub" not in log, f"log={log!r}")]
@@ -1485,11 +1520,10 @@ def case_sc04_linked_notes_dir_never_posted():
         notes = feature_rel("harness", feature, "notes")
         fx = _branch_feature(tmp, feature, "review")
         outside = os.path.join(tmp, "outside")
-        shutil.move(os.path.join(fx["dest"], notes), outside)
+        os.makedirs(outside)
         with open(os.path.join(outside, "ship-review-2026-11-30.md"), "w") as f:
             f.write("not for GitHub\n")
         os.symlink(outside, os.path.join(fx["dest"], notes))
-        _commit_all(fx["dest"], "linked notes")
         _, log = _sweep_posts(fx, tmp)
         return [("SC-04: a symlinked notes/ directory is never read; ship gets no body",
                  "ship " in log and "--body-file" not in log and "not for GitHub" not in log,
@@ -1549,13 +1583,28 @@ def _discarded(fx):
 
 def _sc25_discards():
     with tempfile.TemporaryDirectory() as tmp:
-        fx = _unsigned(tmp, "FEAT-943-unsigned")
+        fx = _unsigned(tmp, "FEAT-943-unsigned", project_notes=[".harness/notes/grill-943.md"])
+        working = os.path.join(fx["feat"], "notes", "x.md")
+        os.makedirs(os.path.dirname(working))
+        open(working, "w").write("observation\n")
+        listed, unlisted = (os.path.join(fx["repo"], ".harness", "notes", n)
+                            for n in ("grill-943.md", "spike-943.md"))
+        os.makedirs(os.path.dirname(listed))
+        open(listed, "w").write("grilling\n")
+        open(unlisted, "w").write("spike\n")
         r = _abandon_sources(fx)
+        out = r.stdout + r.stderr
         closed = "issues/51 -f state=closed" in open(fx["log"]).read()
         return [("SC-25: unsigned abandon --yes closes the source, then the worktree and branch "
                  "are deleted",
                  r.returncode == 0 and closed and _discarded(fx) and not _worktree_listed(fx),
-                 r.stdout + r.stderr)]
+                 out),
+                ("SC-25: once the GitHub writes land it removes the listed project note before "
+                 "the discard and leaves the unlisted one (DEC-263)",
+                 not os.path.exists(listed) and os.path.isfile(unlisted)
+                 and 0 <= out.find("source #51 closed") < out.find(
+                     f"gh-sync: removed {os.path.realpath(listed)}"),
+                 out)]
 
 
 def _sc25_untracked():
@@ -1752,7 +1801,7 @@ JOBS = (
      case_unresolved_left_standing,
      case_skip_is_not_success,
      case_unvalidated_feature_is_not_shipped,
-     case_working_files_keep_worktree,
+     case_working_files_cleaned_before_removal,
      case_failed_keeps,
      case_held_removes,
      case_failed_guard_red_proof,

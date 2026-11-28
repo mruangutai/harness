@@ -57,18 +57,18 @@ feature-close write seam; `harness-curate` also authorizes out-of-band distillat
    current main by replay, stage and continue — **never** take ours/theirs. Ordinary
    non-Expertise conflicts stay the operator's.
    When no member applied an op, so the branch changes no Expertise file, `merge-distill`
-   refuses it as not a distill candidate: commit `feature.json`, merge that pull request through
-   the ordinary route, then run `feature-worktree.py clean --repo <repo> --id <FEAT> --yes`,
-   which accepts the landed `done` station.
+   refuses it as not a distill candidate: commit `feature.json` and merge that pull request
+   through the ordinary route; the post-merge sweep cleans up as in step 5.
    `feature-worktree.py remove` refuses while working files remain, which keeps the worktree
-   alive for distill or for `gh-sync.py skip-distill` when the distill is declined.
+   alive until the sweep's `feature-worktree.py clean` has run.
 4. **Observation logs are local working files** — read here and never injected; nothing archives
    them. Each digest counts
    accepted entries by source; a skim count stuck at ~0 across features gets the skim cut.
-5. **After it merges,** `merge-gate.py merge-distill` deletes the feature's `notes/`, `runs/`,
-   `observations/` and the project notes its `feature.json` `project_notes` lists, and prints
-   them; exit 4 means merged but cleanup failed — run
-   `feature-worktree.py clean --repo <repo> --id <FEAT> --yes`. Exit 7 means submitted but not
-   merged (a merge queue or auto-merge enqueued it) and nothing was removed: run that clean once
-   it merges, or re-run `merge-distill` if it is dropped. Never delete them before the merge,
-   because replay reads the receipts.
+5. **After it merges,** `merge-gate.py merge-distill` removes nothing: `git pull` in the main
+   checkout fires the post-merge sweep, which runs `gh-sync.py ship` (it reads the ship-review
+   note, the last read of a working file), then `feature-worktree.py clean` deletes the
+   feature's `notes/`, `runs/`, `observations/`, `scratch/` and the project notes its
+   `feature.json` `project_notes` lists, and only then removes the worktree (DEC-263). A sweep
+   whose cleanup fails keeps the worktree and names the command to finish:
+   `feature-worktree.py clean --repo <repo> --id <FEAT> --yes`, then `remove`. Never delete them
+   before the merge, because replay reads the receipts and ship reads the ship-review note.

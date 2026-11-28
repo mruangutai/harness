@@ -286,8 +286,8 @@ def _convert_then_reset(out_text, base_doc, prop_doc, verb, changed_tasks):
 # required on an empty plan. Seeding `approval: {status: pending}` and stamping `drafted_at` where
 # either is absent makes the result the same record `_seed_new_plan` would have created, so INV-3
 # sees a pending plan and DEC-254's era check applies to it. A record at a finished station is
-# never converted, because INV-44 and the reject path own that shape; the schema check then
-# refuses the merge exactly as before.
+# never converted: nothing executable remains there, so the schema check refuses the merge
+# exactly as before.
 def _convert_station_only(text, base_doc, prop_doc, added_task_ids):
     """(text, converted): `text` with the station-only marker dropped and a pending approval and
     creation stamp seeded where absent, when this merge turns a station-only record into a plan."""

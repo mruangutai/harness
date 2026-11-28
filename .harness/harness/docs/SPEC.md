@@ -149,7 +149,7 @@ and crash recovery share one code path.
 
 **Answers are written to a named file.** The main session writes user answers to
 `.harness/features/<FEAT>/notes/answers-<runid>.md`, never only into a run dir — the answers file is a
-local working file removed after the feature's terminal write (DEC-263), and
+local working file removed once the feature's terminal record is durable (DEC-263), and
 durable artifacts may be written from these answers. A LATERAL lead→lead resolution is recorded in
 the consolidated DIGEST's `escalations` trace instead, never a second write to this file (DEC-78
 supersedes DEC-44's file-based lateral mechanism).
@@ -253,8 +253,8 @@ leaves its run dir behind; the state check surfaces it and offers resume or disc
 so reviewers auditing the PR diff see plan and state changes.
 `features/*/feature.json` is **committed** — it is the record of what shipped. A feature's
 `notes/`, `runs/` and `observations/`, and project notes under `.harness/notes/`, are local working
-files: git-ignored, never committed, removed by one routine after the feature's terminal write
-(DEC-263).
+files: git-ignored, never committed, removed by one routine once the feature's terminal record is
+durable (DEC-263, §11.5 Retention).
 
 ---
 
@@ -2385,10 +2385,13 @@ open_questions:
   `features/*/runs/*-<its-squad>/**`.
 
 **Retention:** a run's records under `features/*/runs/<id>/` are local working files, git-ignored
-and never committed (DEC-263). One routine removes them, with the feature's `notes/` and
-`observations/`, after its terminal write: abandon, the rejected write, merge-distill, skip-distill
-or clean; ship removes nothing, so distill can still read them. `feature.json` is **committed**, so
-the durable record of what shipped (branch, PR, runs, verdicts) survives either way.
+and never committed (DEC-263). One routine removes them, with the feature's `notes/`,
+`observations/` and `scratch/`, only once the record that closes the feature is durable: the
+post-merge sweep after `ship` (which reads the ship-review note) and before it removes the
+worktree, a pre-signature abandon once its GitHub writes land, skip-distill, or
+`feature-worktree.py clean` on a landed terminal station. `finalize`, a post-signature abandon and
+merge-distill remove nothing. `feature.json` is **committed**, so the durable record of what
+shipped (branch, PR, runs, verdicts) survives either way.
 
 **Runner invocation contract:** the host is invoked with `(team, goal)` and optionally
 `resume_from: <step-id>` + `answers: <path>`. The latter pair is how the orchestrator re-delegates

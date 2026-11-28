@@ -426,8 +426,7 @@ if args[:2] == ["pr", "view"]:
     if state["views"] == 2:
         second_view()
     save()
-    meta = {"headRefOid": state["head"], "headRefName": state["branch"], "baseRefName": "main",
-            "state": state.get("pr_state", "OPEN")}
+    meta = {"headRefOid": state["head"], "headRefName": state["branch"], "baseRefName": "main"}
     print(meta["headRefName"] if "-q" in args else json.dumps(meta))
 elif args[:2] == ["pr", "diff"]:
     if state.get("diff_fails"):
@@ -435,8 +434,6 @@ elif args[:2] == ["pr", "diff"]:
     print("\n".join(state["files"]))
 elif args[:2] == ["pr", "merge"]:
     state.setdefault("merges", []).append({"args": args, "lock_held": lock_held()})
-    if not state.get("queued"):
-        state["pr_state"] = "MERGED"
     save()
 else:
     sys.exit(2)
@@ -706,7 +703,8 @@ def _ledger_fixture():
 
 def case_distill_ledger_commits_working_files_stay_local():
     """FEAT-2641 (DEC-263): a distill commits feature.json and the Expertise file only; its
-    receipts, run records and observation logs stay local, and the merge removes them."""
+    receipts, run records and observation logs stay local, and merge-distill removes none of
+    them, because ship reads the ship-review note after the merge and the sweep cleans."""
     fx, feature_rel, working, claimed, unclaimed = _ledger_fixture()
     refused_before_merge("FEAT-2641 merge-distill refuses while the feature.json change is uncommitted",
                          fx, distill(fx), "uncommitted .harness changes")
@@ -728,34 +726,9 @@ def case_distill_ledger_commits_working_files_stay_local():
     tree = git_out(fx["wt"], "ls-tree", "-r", "--name-only", gh_state(fx)["head"]).splitlines()
     check("FEAT-2641 the merged head tracks no notes/, runs/ or observations/ path",
           not any(f"/{d}/" in p for p in tree for d in ("notes", "runs", "observations")), tree)
-    cleaned = json_or_empty(r.stdout).get("cleaned")
-    check("FEAT-2641 the evidence's cleaned list names notes/, runs/ and observations/, now gone",
-          cleaned is not None and all(p in cleaned and not os.path.exists(p) for p in working), cleaned)
-    check("FEAT-2641 the evidence lists the claimed project note, now gone; an unclaimed note survives",
-          cleaned is not None and claimed in cleaned and not os.path.exists(claimed)
-          and os.path.exists(unclaimed), cleaned)
-
-
-def case_distill_queued_merge_keeps_working_files():
-    """FEAT-2641 must_fix 3: a merge queue or auto-merge makes `gh pr merge` succeed while the PR
-    stays open; merge-distill confirms the PR state before deleting anything, so a PR later
-    dropped from the queue still has its receipts."""
-    fx, _feature_rel, working, claimed, _unclaimed = _ledger_fixture()
-    git(fx["wt"], "add", "-A", "--", ".harness")
-    git(fx["wt"], "commit", "-qm", "distill ledger")
-    git(fx["wt"], "push", "-q", "origin", DBRANCH)
-    set_state(fx, head=git_out(fx["wt"], "rev-parse", "HEAD"), merges=[], queued=True)
-    r = distill(fx)
-    merges = gh_state(fx).get("merges", [])
-    evidence = json_or_empty(r.stdout)
-    check("FEAT-2641 a submitted but unlanded distill merge exits 7, reporting the PR state",
-          r.returncode == 7 and len(merges) == 1 and evidence.get("merged") is False
-          and evidence.get("pr_state") == "OPEN" and "has not merged" in r.stderr
-          and "REFUSED" not in r.stderr, f"rc={r.returncode} evidence={evidence} stderr={r.stderr!r}")
-    check("FEAT-2641 an unlanded merge removes no working file and names the clean command",
-          evidence.get("cleaned") == [] and all(os.path.exists(p) for p in working + [claimed])
-          and "feature-worktree.py clean" in r.stderr and "re-run merge-distill" in r.stderr,
-          f"evidence={evidence} stderr={r.stderr!r}")
+    check("FEAT-2641 merge-distill removes no working file and no project note",
+          all(os.path.exists(p) for p in working + [claimed, unclaimed])
+          and "cleaned" not in json_or_empty(r.stdout), r.stdout)
 
 
 VALID_DISTILL = case_distill_valid()
@@ -769,7 +742,6 @@ case_distill_build_entry()
 case_distill_identity()
 case_shipped_not_exempt()
 case_distill_ledger_commits_working_files_stay_local()
-case_distill_queued_merge_keeps_working_files()
 
 # FEAT-2337: the corpus against merge-gate.py itself, on a HEALTHY root (it refuses every command
 # on a broken one) whose checked-out branch owes its Build-entry receipt, with gh unreachable so a

@@ -587,8 +587,8 @@ def _authorising_copy(fid, owner_copy):
     authorises: under FEAT-2643 a branch writes `done` or `abandoned` before its merge, and the
     working files stay until that record is durable on the default branch (DEC-263)."""
     import factory_config
-    from check_state import ctx as check_ctx
-    station = check_ctx.lenient_station(owner_copy) if os.path.isdir(owner_copy) else None
+    import shipped
+    station = shipped.lenient_station(owner_copy) if os.path.isdir(owner_copy) else None
     if station in factory_config.FINISHED_STATIONS:
         return owner_copy
     _refuse_clean(f"{fid}'s landed record is at {station or 'no station (absent)'}, not a terminal "

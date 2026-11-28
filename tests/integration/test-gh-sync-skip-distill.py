@@ -184,7 +184,7 @@ def case_refusals():
     with tempfile.TemporaryDirectory() as tmp:
         owner, feat, _notes, reason = owner_fixture(tmp, station="review")
         refused_untouched("a feature at review exits 1 with nothing written or removed",
-                          owner, feat, reason, tmp, "not done")
+                          owner, feat, reason, tmp, "has not shipped")
 
 
 def case_refusals_worktree_and_reason():
@@ -263,7 +263,7 @@ def case_commit_failure_then_retry():
               "uncommitted, and every working file and both notes remain",
               r.returncode == 1 and len(judgements(feat)) == 1 and status.strip() != ""
               and all_kept(feat, notes)
-              and "decline recorded in feature.json but not committed" in r.stderr,
+              and "gh-sync: FAILED — feature.json recorded but not committed" in r.stdout,
               r.stdout + r.stderr)
         os.remove(hook)
         r = sync(owner, feat, reason, "--yes", tmp=tmp)

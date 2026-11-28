@@ -31,8 +31,9 @@ below). A fleet member gets no such directory — only its own `harness.json`, l
 | `.omp/agents/*.md` | Canonical role definitions. **Deliberately unowned by every agent** — editing the organization is self-modification, so agents raise `open_questions` instead. | **you** (main session) |
 
 **Committed**, except each feature's `notes/`, `runs/`, `observations/` and `scratch/` and the
-project `.harness/notes/`, which are git-ignored local working files removed at distill or by
-abandon, reject or clean (DEC-263). A feature's `scratch/` is where raw verification output
+project `.harness/notes/`, which are git-ignored local working files removed once the record that
+closes the feature is durable: by the post-merge sweep, a pre-signature abandon, skip-distill or
+`feature-worktree.py clean` (DEC-263). A feature's `scratch/` is where raw verification output
 lives (runner logs, captured output, measurements); notes and receipts carry only its summary
 (DEC-261).
 

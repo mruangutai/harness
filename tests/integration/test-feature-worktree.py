@@ -1137,10 +1137,15 @@ def case_gate_2b_ignores_committed_notes(fx):
 
 
 def case_clean_refuses_without_terminal_station(fx):
-    """clean runs only when the landed or the worktree record reads done, abandoned or rejected."""
+    """clean runs only when the landed (owner) record reads done or abandoned; a worktree's own
+    terminal record never authorises it, because a branch writes its terminal station before the
+    merge (DEC-263)."""
     for wt_id, owner_station, wt_station, label in (
             ("FEAT-62", "building", "building", "both copies read building"),
-            ("FEAT-63", None, "plan", "the owner copy is absent and the worktree copy reads plan")):
+            ("FEAT-63", None, "plan", "the owner copy is absent and the worktree copy reads plan"),
+            ("FEAT-65", "building", "abandoned",
+             "the owner copy reads building and the worktree copy reads abandoned"),
+            ("FEAT-66", None, "done", "the owner copy is absent and the worktree copy reads done")):
         info, rel_dir = _working_fixture(fx, wt_id, wt_id, owner_station, wt_station)
         c = run_cli(["clean", "--repo", "harness", "--id", wt_id, "--yes"], fx)
         check(f"clean: exits 7 and removes nothing when {label}",
@@ -1150,8 +1155,8 @@ def case_clean_refuses_without_terminal_station(fx):
 
 
 def case_clean_at_terminal_stations(fx):
-    """clean --yes proceeds on a terminal landed or worktree record, and deletes only listed
-    project notes under the owner's .harness/notes/."""
+    """clean --yes proceeds on a terminal landed record whatever the worktree copy reads, and
+    deletes only listed project notes under the owner's .harness/notes/."""
     owner = fx["repoA"]
     listed = ".harness/notes/grilling-feat-84.md"
     unlisted = os.path.join(owner, ".harness", "notes", "spike-unlisted.md")
@@ -1174,8 +1179,8 @@ def case_clean_at_terminal_stations(fx):
           not os.path.exists(os.path.join(owner, listed)) and os.path.exists(unlisted),
           c.stdout)
     for wt_id, owner_station, wt_station, label in (
-            ("FEAT-65", "building", "abandoned", "owner copy at building, worktree copy at abandoned"),
-            ("FEAT-66", None, "rejected", "worktree copy at rejected")):
+            ("FEAT-78", "abandoned", "building", "owner copy at abandoned, worktree copy at building"),
+            ("FEAT-79", "done", "done", "both copies at done")):
         info, rel_dir = _working_fixture(fx, wt_id, wt_id, owner_station, wt_station)
         c = run_cli(["clean", "--repo", "harness", "--id", wt_id, "--yes"], fx)
         check(f"clean --yes: {label} succeeds",

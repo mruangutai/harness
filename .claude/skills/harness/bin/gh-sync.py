@@ -1825,8 +1825,8 @@ def cmd_abandon(feat_dir, repo, board, reason_file, yes=False, close_sources=Fal
 
 
 def _abandon_after_signature(run, plan, rec, held):
-    """Post-signature abandon: GitHub writes best-effort, then the station, the prune and the
-    commit on the feature branch."""
+    """Post-signature abandon: GitHub writes best-effort, then the station and its commit on the
+    feature branch. Nothing is cleaned: the post-merge sweep does that once the record lands."""
     already_abandoned = _feature_station(run.feat_dir) == "abandoned"
     if not run.yes:
         _report_abandon_dry_run(run, plan, already_abandoned)
