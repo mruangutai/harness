@@ -7,7 +7,8 @@ against a fake `gh` answering the same `issueTypes` capability query, `--jq .nod
     ./test-gh-backlog-issue-types.py    -> exit 0 all pass, 1 otherwise
 
 Command under test:
-    gh-sync.py backlog <featdir> "bug:a defect" "chore:a chore" "enhancement:a wish"
+    gh-sync.py backlog <featdir> "bug:plausible/regression/chance:a defect" \
+        "chore:unrated=post-ship measurement:a chore" "enhancement:routine/no_worse/user:a wish"
 
 Cases (each is CASE <letter> in a `check()` message, grepped by this task's verify):
   A/B  available types: per-issue type ids (bug->Bug, chore->Task, enhancement->Feature)
@@ -29,6 +30,15 @@ Cases (each is CASE <letter> in a `check()` message, grepped by this task's veri
   H    the discriminating case: nobug types — both items this run would CREATE have a
        declared type, so only the pre-seeded remnant's backfill need for Bug can refuse.
   I    #1542: a create URL with no positive /issues/<n> tail is a mirror SKIP.
+  J    FEAT-2682: an item with no exposure exits 2 with no gh call and no receipt.
+  K1-K6  a malformed exposure (off-enum, two or four parts, bare unrated, blank unrated
+       reason, a bad item after a valid one) is refused the same way.
+  L1-L3  a discounted item (contrived, no_worse, control harness/chance/user) is refused
+       the same way and names DEC-260.
+  M1-M4  the issue body states the rating or the unrated reason on both paths, and the
+       receipt stays keyed nature:title with only number and typed.
+  N1-N2  positive controls: an adversary-controlled contrived item is filed; an earlier
+       nature:title receipt entry still suppresses its re-create.
 
 A/B shares its run with D's first run, and C shares its run with F's first run: each pair
 is the identical command on an identical fresh fixture.
@@ -47,7 +57,9 @@ from harness_config_support import write_config
 C = Checks()
 check = C.check
 
-ITEMS = ["bug:a defect", "chore:a chore", "enhancement:a wish"]
+ITEMS = ["bug:plausible/regression/chance:a defect", "chore:unrated=post-ship measurement:a chore",
+         "enhancement:routine/no_worse/user:a wish"]
+KEYS = ["bug:a defect", "chore:a chore", "enhancement:a wish"]
 
 # Same fake-gh fixture shape as tests/integration/test-gh-issue-types.py: logs every argv,
 # answers the issueTypes capability query by FAKE_TYPES, "--jq .node_id" with a node id
@@ -103,8 +115,8 @@ def stage(tmp):
     return feat_dir
 
 
-def run(feat_dir, tmp, env_extra=None, log="calls.log"):
-    return _run(["backlog", feat_dir, *ITEMS], tmp, env_extra, log)
+def run(feat_dir, tmp, env_extra=None, log="calls.log", items=None):
+    return _run(["backlog", feat_dir, *(ITEMS if items is None else items)], tmp, env_extra, log)
 
 
 def calls(tmp, log="calls.log"):
@@ -186,11 +198,11 @@ def check_d_receipt(feat_dir):
     check("CASE D: backlog-issues.json exists after a successful run",
           rec is not None, feat_dir)
     rec = rec or {}
-    for item, number in zip(ITEMS, (41, 42, 43)):
-        entry = rec.get(item, {})
-        check(f"CASE D: {item!r} recorded with number {number} and typed true",
+    for key, number in zip(KEYS, (41, 42, 43)):
+        entry = rec.get(key, {})
+        check(f"CASE D: {key!r} recorded with number {number} and typed true",
               entry.get("number") == number and entry.get("typed") is True,
-              f"{item!r} -> {entry}")
+              f"{key!r} -> {entry}")
 
 
 def check_d_rerun(r2, log2):
@@ -265,12 +277,12 @@ def case_c_f():
 
 def check_e_failed_apply(rec1):
     """CASE E: a failed apply records typed exactly false per item (never absent)."""
-    for item in ITEMS:
-        entry = rec1.get(item)
-        check(f"CASE E: {item!r} has a receipt entry after a failed type-apply",
+    for key in KEYS:
+        entry = rec1.get(key)
+        check(f"CASE E: {key!r} has a receipt entry after a failed type-apply",
               entry is not None, f"{rec1}")
-        check(f"CASE E: {item!r}'s typed value is exactly false (not absent)",
-              entry is not None and entry.get("typed") is False, f"{item!r} -> {entry}")
+        check(f"CASE E: {key!r}'s typed value is exactly false (not absent)",
+              entry is not None and entry.get("typed") is False, f"{key!r} -> {entry}")
 
 
 def check_e_backfill(rec1, log2, rec2):
@@ -278,13 +290,13 @@ def check_e_backfill(rec1, log2, rec2):
     for verb in ("create", "close", "delete"):
         check(f"CASE E: the rerun makes no issue {verb} argv",
               not any(f"issue {verb}" in l for l in log2), f"{log2}")
-    for item in ITEMS:
-        number = rec1.get(item, {}).get("number")
+    for key in KEYS:
+        number = rec1.get(key, {}).get("number")
         check(f"CASE E: the rerun updateIssue's the recorded node id for number {number}",
               any("updateIssue" in l and f"I_node{number}" in l for l in log2), f"{log2}")
-    for item in ITEMS:
-        check(f"CASE E: {item!r}'s typed value is promoted to True after the backfill",
-              rec2.get(item, {}).get("typed") is True, f"{rec2}")
+    for key in KEYS:
+        check(f"CASE E: {key!r}'s typed value is promoted to True after the backfill",
+              rec2.get(key, {}).get("typed") is True, f"{rec2}")
 
 
 def case_e():
@@ -335,6 +347,78 @@ def refusal_case(case, fake_types, remnant, missing, refuse_note=""):
         check_refusal_untouched(case, calls(tmp), remnant, read_receipt(feat_dir) or {})
 
 
+def refused_case(case, label, items, discounted=False):
+    """CASES J-L (FEAT-2682): an item with a missing, malformed or discounted exposure is
+    refused at exit 2 before any gh call (not even the capability query) and before any
+    receipt write; a discounted refusal names DEC-260."""
+    with tempfile.TemporaryDirectory() as tmp:
+        install_gh(tmp, FAKE_GH_TYPES)
+        feat_dir = stage(tmp)
+        r = run(feat_dir, tmp, {"FAKE_TYPES": "available"}, items=items)
+        check(f"CASE {case}: {label} exits 2", r.returncode == 2,
+              f"exit={r.returncode} out={r.stdout + r.stderr}")
+        check(f"CASE {case}: {label} makes no gh call", calls(tmp) == [], f"{calls(tmp)}")
+        check(f"CASE {case}: {label} writes no receipt", read_receipt(feat_dir) is None,
+              f"{read_receipt(feat_dir)}")
+        if discounted:
+            check(f"CASE {case}: {label} names DEC-260", "DEC-260" in r.stdout, repr(r.stdout))
+
+
+def _create_with(log, needle):
+    return next((l for l in log if "issue create" in l and needle in l), "")
+
+
+def case_m():
+    """CASES M1-M4: the body states each item's rating or unrated reason, on the native-type
+    path and the labels-only path; the receipt keeps its nature:title keys and shape."""
+    with tempfile.TemporaryDirectory() as tmp:
+        install_gh(tmp, FAKE_GH_TYPES)
+        feat_dir = stage(tmp)
+        run(feat_dir, tmp, {"FAKE_TYPES": "available"})
+        log = calls(tmp)
+        rec = read_receipt(feat_dir) or {}
+    with tempfile.TemporaryDirectory() as tmp:
+        install_gh(tmp, FAKE_GH_TYPES)
+        run(stage(tmp), tmp, {"FAKE_TYPES": "absent"})
+        absent_log = calls(tmp)
+    defect = _create_with(log, "a defect")
+    check("CASE M1: a rated item's body states trigger plausible, vs_today regression, "
+          "control chance",
+          "Exposure (DEC-260): trigger plausible, vs_today regression, control chance" in defect,
+          defect)
+    chore = _create_with(log, "a chore")
+    check("CASE M2: an unrated item's body states its reason",
+          "Exposure (DEC-260): unrated - post-ship measurement" in chore, chore)
+    wish = _create_with(absent_log, "a wish")
+    check("CASE M3: the labels-only path states the rating",
+          "Exposure (DEC-260): trigger routine, vs_today no_worse, control user" in wish, wish)
+    check("CASE M4: the receipt is keyed nature:title with only number and typed",
+          set(rec) == set(KEYS)
+          and all(isinstance(v, dict) and set(v) == {"number", "typed"} for v in rec.values()),
+          f"{rec}")
+
+
+def case_n():
+    """CASES N1-N2: positive controls with no red-first requirement."""
+    with tempfile.TemporaryDirectory() as tmp:
+        install_gh(tmp, FAKE_GH_TYPES)
+        feat_dir = stage(tmp)
+        r = run(feat_dir, tmp, {"FAKE_TYPES": "available"},
+                items=["bug:contrived/no_worse/adversary:a defect"])
+        creates = [l for l in calls(tmp) if "issue create" in l]
+        check("CASE N1: a contrived, no_worse, adversary-controlled item is filed",
+              r.returncode == 0 and len(creates) == 1, f"exit={r.returncode} {creates}")
+    with tempfile.TemporaryDirectory() as tmp:
+        install_gh(tmp, FAKE_GH_TYPES)
+        feat_dir = stage(tmp)
+        seed_receipt(feat_dir, {"bug:a defect": {"number": 77, "typed": True}})
+        r = run(feat_dir, tmp, {"FAKE_TYPES": "available"})
+        creates = [l for l in calls(tmp) if "issue create" in l]
+        check("CASE N2: an earlier run's nature:title receipt entry suppresses its re-create",
+              r.returncode == 0 and not any("a defect" in l for l in creates),
+              f"exit={r.returncode} {creates}")
+
+
 case_a_b_d()
 case_c_f()
 case_e()
@@ -346,5 +430,18 @@ refusal_case("G", "partial", 601, "Task")
 # undeclared Bug can refuse.
 refusal_case("H", "nobug", 602, "Bug", " though nothing to be CREATED needs Bug")
 case_i()
+refused_case("J", "an item without exposure", ["bug:a defect"])
+refused_case("K1", "an off-enum trigger", ["bug:rare/regression/chance:a defect"])
+refused_case("K2", "a two-part exposure", ["bug:plausible/regression:a defect"])
+refused_case("K3", "a four-part exposure", ["bug:plausible/regression/chance/user:a defect"])
+refused_case("K4", "a bare unrated", ["bug:unrated:a defect"])
+refused_case("K5", "an unrated with a blank reason", ["bug:unrated=   :a defect"])
+refused_case("K6", "a malformed item after a valid one",
+             ["chore:plausible/regression/chance:a chore", "bug:a defect"])
+for _case, _control in (("L1", "harness"), ("L2", "chance"), ("L3", "user")):
+    refused_case(_case, f"a discounted {_control}-controlled item",
+                 [f"bug:contrived/no_worse/{_control}:a defect"], discounted=True)
+case_m()
+case_n()
 
 sys.exit(C.report())
