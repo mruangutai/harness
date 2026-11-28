@@ -1,0 +1,806 @@
+schema: plan/1
+feature: FEAT-2643-ship-before-merge
+approval:
+  date: '2026-11-28'
+  approved_by: operator
+  status: approved
+  rulings:
+    - finding: PF-c412e2142a3cb2ab067a5b4ef85cb696
+      who: operator
+      date: '2026-11-28'
+      reason: fix applied in T-01/T-02; operator re-read verified (OQ-4)
+    - finding: PF-6877ed2f0269d75f68b835fc21b09c90
+      who: operator
+      date: '2026-11-28'
+      reason: fix applied in T-01/T-02; operator re-read verified (OQ-4)
+    - finding: PF-7a2376af9478ac686a83cf9bb51165fb
+      who: operator
+      date: '2026-11-28'
+      reason: fix applied in T-01/T-02; operator re-read verified (OQ-4)
+    - finding: PF-2fd18f672fc207abc5dc3061cfedd1d5
+      who: operator
+      date: '2026-11-28'
+      reason: 'moot: PR-number recording dropped (OQ-3)'
+    - finding: PF-145cbed80824dee70f7981d6f238072a
+      who: operator
+      date: '2026-11-28'
+      reason: fix applied in T-01/T-02; operator re-read verified (OQ-4)
+    - finding: PF-6f1847156f7c435aaad9408afd57a412
+      who: operator
+      date: '2026-11-28'
+      reason: 'moot: rejected deleted, receipt gate unchanged (OQ-10)'
+drafted_at: '2026-11-28T03:38:54Z'
+status: ready
+source_issues: [2643]
+panel:
+  last_run: 2026-11-28-03-plan-product
+  cycle: 3
+  readers:
+  - reader: scope
+    status: ran
+    persona: harness-code-reviewer
+    reason: none
+  - reader: should-not-exist
+    status: ran
+    persona: fable-advisor
+    reason: none
+  - reader: design
+    status: ran
+    persona: harness-ui-reviewer
+    reason: none
+  - reader: goalcheck
+    status: ran
+    persona: harness-pm
+    reason: none
+  findings:
+  - id: PF-c412e2142a3cb2ab067a5b4ef85cb696
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-01 / D-01 changes the operator's definition of shipped and can trust
+      a stale ref.
+    disposition: open
+  - id: PF-6877ed2f0269d75f68b835fc21b09c90
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-01 leaves the INV-26 PR-window check unreachable and does not preserve
+      all applicable review checks.
+    disposition: open
+  - id: PF-7a2376af9478ac686a83cf9bb51165fb
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-02 puts the unshipped refusal too late and leaves the sweep's wider
+      terminal set unhandled.
+    disposition: open
+  - id: PF-2fd18f672fc207abc5dc3061cfedd1d5
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-02/T-03 do not ensure the PR number lands in the one PR.
+    disposition: open
+  - id: PF-145cbed80824dee70f7981d6f238072a
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-01 and T-02 leave existing, incompatible gate consumers outside the
+      task files.
+    disposition: open
+  - id: PF-60488e01b63cb39c63f08b9f987d08a0
+    severity: med
+    reader: code-reviewer
+    kind: substance
+    summary: SC-17 is orphaned.
+    disposition: open
+  - id: PF-fcf4e92e18a65b30f79507324d8cf62d
+    severity: med
+    reader: code-reviewer
+    kind: form
+    summary: T-03 omits DEC-200's live read-back clause and misclassifies the displaced
+      open-time choice.
+    disposition: open
+  - id: PF-707500ee5fcfedb6b65285808b4b72aa
+    severity: med
+    reader: should-not-exist
+    kind: substance
+    summary: D-02/SC-11 pre-merge record-pr should not be built; deleting ship's _record_pr
+      call satisfies every stated goal
+    disposition: open
+  - id: PF-74e3b87340ee562811888cd09d34ce24
+    severity: low
+    reader: should-not-exist
+    kind: proportionality
+    summary: T-01's SHIPPED_PREDICATE_BASE env toggle ships a permanently dead branch
+      in test-shipped.py
+    disposition: open
+    scope: task
+  - id: PF-8b55dd4b0617b73ad310011ca18a3e10
+    severity: low
+    reader: should-not-exist
+    kind: proportionality
+    summary: SC-08's live-repo no-migration assertion is a one-time proof frozen as
+      a permanent, ref-coupled integration test
+    disposition: open
+    scope: task
+  - id: PF-2234024b533cd3f8ea0f979bc7244cb3
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-02 checks for a non-default branch, not the branch that owns the feature.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-fd02d7c77aed8d0c680e17998dc4bdf5
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-03's none-path procedure can commit rejected after a mirror SKIP.
+    disposition: resolved
+    resolved_by: T-03
+  - id: PF-4a58cd4b59585f416afa9aa26e869879
+    severity: med
+    reader: code-reviewer
+    kind: substance
+    summary: Both rewritten canonical-reader audit gates lose their assertion under PYTHONOPTIMIZE.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-2b3f43c400745c5efb0ad90019df24f7
+    severity: med
+    reader: code-reviewer
+    kind: substance
+    summary: T-02 omits the detached-HEAD dry-run tests promised by SC-21.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-784935ef02947591c985fd534dc908c1
+    severity: low
+    reader: code-reviewer
+    kind: form
+    summary: Record D-06's reject commit order as an amendment to DEC-230, not an unchanged clause.
+    disposition: resolved
+    resolved_by: T-03
+  - id: PF-6f1847156f7c435aaad9408afd57a412
+    severity: high
+    reader: should-not-exist
+    kind: substance
+    summary: D-06's reject-landing promise is categorically voided by the DEC-220 receipt gate the plan leaves unchanged; sign nothing until OQ-10 is ruled into the plan text, because the no-change ruling makes SC-20's commit work deliver a stranded record
+    disposition: open
+  - id: PF-2778d35e8c70be2ceed4725f9d4b020b
+    severity: med
+    reader: should-not-exist
+    kind: substance
+    summary: Keep the OQ-11 restore step (striking it lands half-built code on main), but D-06 states 'the pull request carries only the feature directory' as a guaranteed property when it is an untested manual doc step enforced nowhere
+    disposition: resolved
+    resolved_by: T-03
+  - id: PF-26518870418eaf6a65f53e367ab92183
+    severity: low
+    reader: should-not-exist
+    kind: substance
+    summary: The abandon/reject default-branch refusal remedy ('run the verb in the feature's worktree on its feature branch') is a dead end for a feature already landed on the default branch with no live worktree — the exact kaya shape the BRIEF itself cites
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-9d9daa78b1d74e54f8ede8ef7b071da3
+    severity: low
+    reader: should-not-exist
+    kind: substance
+    summary: OQ-12 (who commits on reject's none path) is moot until OQ-10 rules and should not be settled, or built against, first
+    disposition: resolved
+  - id: PF-528949b6fffb997c1957a4762711147c
+    severity: critical
+    reader: code-reviewer
+    kind: substance
+    summary: T-02 discard can delete a different checkout and branch from the one abandon validated.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-ef85d4beb558d3fa4e0528a1792e2b59
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-02 treats an incomplete GitHub disposition as sufficient to discard.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-7c720c883c616ea297b0370cbf084b85
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-02/T-03 wrong-ticket intake can delete the worktree without recording anything on GitHub.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-c31d11502e4ce87c8ca73cdb682175be
+    severity: high
+    reader: code-reviewer
+    kind: substance
+    summary: T-02 discard preflight can miss untracked work and mutate GitHub before refusing removal.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-09fa4d27a5c8da2b52127e9733c4730a
+    severity: med
+    reader: code-reviewer
+    kind: substance
+    summary: T-02 successor comment can rewrite the reason bytes.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-aa544947fed0b4265fecd39269c218b9
+    severity: med
+    reader: code-reviewer
+    kind: substance
+    summary: T-03 misses a glossary reader and misstates the surviving DEC-238/203 clauses.
+    disposition: resolved
+    resolved_by: T-03
+  - id: PF-8460ce7e34cd5edfe2e58b0c796792bf
+    severity: low
+    reader: code-reviewer
+    kind: form
+    summary: The serialized task order and census pointer do not match the draft's dependencies and verify block.
+    disposition: resolved
+    resolved_by: T-01
+  - id: PF-3ef81d769fbeeb25171efb427eaae7b5
+    severity: high
+    reader: ui-reviewer
+    kind: substance
+    summary: The pre-signature delete condition does not establish that the required reason/successor record landed.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-6014b719357ddf9895c19ecdb1bb05b0
+    severity: med
+    reader: ui-reviewer
+    kind: substance
+    summary: Every discard preflight failure recommends --discard-uncommitted, including target eligibility failures.
+    disposition: resolved
+    resolved_by: T-02
+  - id: PF-84440b4c19d3a8ddf67d376a1c8b36da
+    severity: info
+    reader: should-not-exist
+    kind: substance
+    summary: Abandon's pre/post split keyed on receipt presence (build_entry is not None) sends a recovery-required record down the commit-on-branch path whose merge DEC-220 refuses, preserving the stranded-worktree disease in that one corner
+    disposition: open
+lanes:
+  resolved_at: 0b5aa6e40d4bcf541addf40a4fdb7863303e3362
+  rows:
+  - surface: .claude/skills/harness/bin/**
+    lane: main-session-direct
+    reason: DEC-174 assigns check-state, check-plan-routes, gh-sync and post-merge-sweep, enforcement-layer scripts, directly to the main session.
+  - surface: .github/workflows/tests.yml
+    lane: main-session-direct
+    reason: check-domain.py --resolve grants harness-dev-ops, but the fetch step is the CI half of the shipped predicate and lands with it under DEC-174.
+  - surface: tests/**
+    lane: main-session-direct
+    reason: DEC-174 keeps each gate's owning tests with the direct change they grade.
+  - surface: .omp/commands/**
+    lane: main-session-direct
+    reason: check-domain.py --resolve answers NOBODY; an ungranted surface is a declared main-session step (DEC-179).
+  - surface: .claude/skills/harness/references/**
+    lane: main-session-direct
+    reason: check-domain.py --resolve answers NOBODY for github-mirror.md, distillation.md, ledger.md and reject-path.md, which T-03 deletes (DEC-179).
+  - surface: .claude/skills/harness/schemas/**
+    lane: main-session-direct
+    reason: check-domain.py --resolve answers NOBODY for feature.json, digest/common.json and digest/harness-orchestrator.json (DEC-179); validate-digest.py reads the digest schemas, so they land with the enforcement change under DEC-174.
+  - surface: .harness/harness/docs/**
+    lane: main-session-direct
+    reason: granted to harness-documentor, but the amendments, DEC-260 and SPEC.md's station section describe the enforcement change itself and land with it under DEC-174, as in FEAT-2581.
+  - surface: README.md
+    lane: main-session-direct
+    reason: granted to harness-documentor; its one owner sentence naming the main-session mirror commands changes with the new verb under DEC-174.
+  - surface: docs/invalid-states-audit.html
+    lane: main-session-direct
+    reason: check-domain.py --resolve answers NOBODY (DEC-179); the operator ruled its deletion into T-03 (OQ-9).
+  - surface: .claude/skills/harness/SKILL.md
+    lane: main-session-direct
+    reason: check-domain.py --resolve answers NOBODY (DEC-179).
+  - surface: .claude/skills/harness/templates/**
+    lane: main-session-direct
+    reason: check-domain.py --resolve answers NOBODY for templates/plan.yaml (DEC-179).
+  - surface: .omp/agents/**
+    lane: main-session-direct
+    reason: check-domain.py --resolve answers NOBODY for harness-orchestrator.md (DEC-179); its output frontmatter is regenerated by gen-agent-output.py from the digest schema T-04 changes.
+  - surface: .harness/glossary.md
+    lane: main-session-direct
+    reason: granted to harness-pm, but the station vocabulary it glosses changes with factory_config.py under DEC-174.
+decisions:
+  - id: D-01
+    choice: "Shipped is derived, never stored. A feature is shipped only when its own plan.yaml one-line station is done AND the default branch's snapshot of the same repo-relative plan.yaml reads done by the same one-line rule. The snapshot is refs/remotes/origin/DEFAULT when it resolves, else refs/heads/DEFAULT; when both resolve both must read done, so a disagreeing or unresolvable ref means not shipped. One predicate, shipped.is_shipped in a new bin/shipped.py, serves every reader, and any git failure means not shipped. This departs from the grilling's settled Q1 (done plus the directory in the default branch's tree) and is an operator ruling item at signature."
+    because: "Writing done on the branch before the merge would otherwise make the PR's own CI skip the feature under DEC-252; reading the landed plan rather than directory presence keeps a feature whose records landed early (kaya FEAT-01 is on main at ready) from counting as shipped the moment its branch writes done; one authoritative snapshot with a disagreement veto means a stale ref can only cause more checking, never less."
+    dec: DEC-260
+  - id: D-02
+    choice: "The pull request number is no longer recorded. gh-sync.py record-pr, its --pr flag, _record_pr, _merged_pr_number and _merged_pull_requests are deleted, post-merge ship writes no pr, and feature.json keeps the nullable pr key only as history of the features already shipped. The operator may instead ask for pre-merge recording at signature."
+    because: "feature.json pr has no reader in bin/ except its own writer and no state check guards it; recording it after the merge recreates the second writer this feature removes, and recording it before the merge needs a post-open commit whose silent failure would leave the merged records incomplete."
+    dec: DEC-260
+  - id: D-03
+    choice: A new gh-sync.py finalize verb is the one pre-merge writer of the final records. It refuses a detached HEAD, the default branch, a station other than review or done, and a missing validate handoff (BUG-1129, through one helper shared with ship); it sets done and commits plan.yaml, feature.json and backlog-issues.json on the branch. Post-merge ship writes no file. Its 1986 worktree refusal is replaced by a refusal of any feature that is not shipped, made in main() before load_config so it fires before the gh auth probe, and the post-merge sweep sends a landed abandoned worktree straight to its existing receipt gate instead of to ship.
+    because: "The validate refusal must fire before the irreversible record lands on the branch, and the worktree refusal protected post-merge writes that no longer exist; refusing an unshipped feature is what keeps a branch at done that never merged from changing GitHub state, and the sweep must not feed ship the terminal candidates that refusal would now strand."
+    dec: DEC-260
+  - id: D-04
+    choice: "Feature-close distillation runs in the feature worktree after the operator's ship instruction and before finalize, so the one pull request carries the Expertise changes and merges through merge-gate.py merge-distill; DEC-260 records it with the ship sequence."
+    because: Under the new flow the merge itself lands done, so the first pull's post-merge sweep ships and removes the worktree before a post-merge distill could run in it; the alternative is a second post-merge pull request, which the operator's one-PR goal excludes.
+    dec: DEC-260
+  - id: D-05
+    choice: A feature at done that is not shipped is in the PR window and keeps every check a review-station feature gets. Each check_state exemption keyed on the stored finished station (INV-26's candidate filter and comparison, INV-33's terminal silence, INV-32's panel-shape exemption) exempts only abandoned and shipped features, and INV-17 owes the plan, build and validate handoffs at done.
+    because: "Under the new flow done is written before the merge, so a station-keyed exemption would silence exactly the window CI must check; owing the validate seam at done restores what DEC-252 gave up, now that a done feature can still be in flight, and agrees with finalize's own refusal."
+    dec: DEC-260
+  - id: D-06
+    choice: 'One terminal outcome besides shipping: abandoned. The rejected station, gh-sync.py reject, INV-44, the reject judgement kind and the orchestrator''s rejected return and judgement field are deleted; nothing was ever recorded at rejected, so nothing migrates. gh-sync.py abandon gains --superseded-by followed by an issue number or none, carrying reject''s successor comment, Superseded by #N: or No successor was named: before the reason file''s unchanged bytes on every comment it posts, and for a number the superseded label on every ticket it labels abandoned. Under --yes abandon runs on the feature''s own branch, the one feature.json records, and refuses a directory outside a git checkout, a detached HEAD, the default branch and any other branch before any GitHub write, through the one helper finalize uses; the dry run is never refused. Abandon then splits on the Build-entry receipt. With no receipt, which is every abandon before signature, it refuses before any GitHub write in three distinct cases: its disposition would post no reason comment, so nothing on GitHub would record the abandon; the worktree a new feature-worktree.py discard would delete is not exactly the checkout abandon runs in, or is not on the branch feature.json records; or the feature''s worktrees hold uncommitted or untracked work, enumerated explicitly whatever status.showUntrackedFiles says, unless --discard-uncommitted is given, which only this last refusal names. It then makes its GitHub writes and only when every reason comment and every close landed deletes exactly that worktree and that branch through discard; GitHub is the record and nothing is committed. Labels, detaches and board reseats stay best-effort, and feature-worktree.py remove and its gates are unchanged. With a receipt it records abandoned, prunes runs/ and commits plan.yaml with that prune on the branch; the procedure restores every path outside the feature directory and checks that the branch diff against the default branch touches only the feature directory, a procedure step no gate enforces, then the pull request merges and the post-merge sweep removes the worktree through DEC-220''s unchanged receipt gate. A ticket found wrong at first-run intake is returned as awaiting_user with one question recommending abandon with --superseded-by and --close-sources, never as a terminal verdict of its own; on the operator''s yes, when no plan.yaml exists, the main session first writes the station-only plan.yaml naming that ticket in source_issues, so the abandon posts its reason there.'
+    because: rejected was never used (no plan.yaml at rejected, no reject judgement in any feature.json and no issue labelled superseded on the default branch, operator ruling OQ-10) and its one distinct behaviour was the successor link; a record with no Build-entry receipt can never merge under DEC-220, so committing it before signature would strand it, while deleting the worktree leaves GitHub as the record and keeps the receipt gate whole; after signature the receipt exists, so the record lands with the branch's merge and the sweep removes the worktree like a shipped one; refusing before the first GitHub write keeps a wrong-checkout, unrecordable or dirty-worktree run from closing tickets whose local consequence could not follow, and deleting only after every reason comment and close landed keeps the deletion from destroying the only record; and stopping a wrong ticket at intake as one question keeps BUG-285's lesson, seven cycles spent on a superseded ticket, without a second terminal outcome.
+    dec: DEC-260
+decisions_affected:
+- dec: DEC-252
+  disposition: amend
+  clause: '"Shipped" is the station'
+  successor: D-01
+  reason: Shipped becomes done on the branch AND done on the default branch's one authoritative snapshot, each read from one status line; the rule that a shipped feature is checked for nothing stands.
+- dec: DEC-252
+  disposition: amend
+  clause: Both checked only shipped features — a recorded pull request
+  successor: D-02
+  reason: Ship no longer records the PR number and nothing else does; the sentence must stop saying ship performs that check's subject.
+- dec: DEC-252
+  disposition: amend
+  clause: What this gives up, stated once.
+  successor: D-05
+  reason: A done feature that has not shipped is in the PR window and owes the validate handoff again, so the note is no longer demanded nowhere.
+- dec: DEC-252
+  disposition: keep
+  clause: Why one line of text, not a parse.
+  successor: none
+  reason: Both reads of D-01 use the same lenient one-line rule, never the strict loader.
+- dec: DEC-200
+  disposition: strike
+  clause: at ship, the mirror derives a feature's pull request number
+  successor: D-02
+  reason: Nothing records the number any more, so the entry's choice is flatly contradicted; its title changes and a strike record naming DEC-260 replaces the paragraph.
+- dec: DEC-200
+  disposition: strike
+  clause: Over recording the number when the pull request is OPENED.
+  successor: D-02
+  reason: The ship-time versus open-time comparison is moot once neither records the number.
+- dec: DEC-200
+  disposition: strike
+  clause: Exactly one, not first match, and that is measured rather than cautious.
+  successor: D-02
+  reason: The exactly-one rule bounded a read that no longer exists.
+- dec: DEC-200
+  disposition: strike
+  clause: DEC-138's write-only guarantee holds here, and what governs THIS read is the destination.
+  successor: D-02
+  reason: The write-only argument justified a read that no longer exists.
+- dec: DEC-200
+  disposition: strike
+  clause: The destination test is not all of write-only
+  successor: D-02
+  reason: The no-competing-receipt bound qualified a read that no longer exists.
+- dec: DEC-200
+  disposition: strike
+  clause: 'SETTLED: this read sits INSIDE the read-back bound'
+  successor: D-02
+  reason: The paragraph still says merged-only and names ship and record-pr as callers of a read that no longer exists.
+- dec: DEC-200
+  disposition: strike
+  clause: No state check guards the recorded number.
+  successor: D-02
+  reason: The paragraph says ship records the number via record-pr; neither exists after DEC-260.
+- dec: DEC-200
+  disposition: keep
+  clause: What else this pins, briefly.
+  successor: none
+  reason: Source tickets mirrored from the signed plan and closing keywords rendered, never posted, are unaffected.
+- dec: DEC-200
+  disposition: keep
+  clause: All eleven previously null features were backfilled and none grandfathered
+  successor: none
+  reason: History of values recorded before DEC-260; those values stay untouched.
+- dec: DEC-203
+  disposition: amend
+  clause: 5. which merged pull request a recorded branch resolves to
+  successor: D-02
+  reason: The fifth read-back purpose is retired with its number kept, so the later purposes keep theirs (DEC-205).
+- dec: DEC-203
+  disposition: amend
+  clause: is the fifth purpose above, which bounds its read to
+  successor: D-02
+  reason: The widening precedent cites a purpose that no longer bounds a live read; it is restated in the past tense.
+- dec: DEC-203
+  disposition: keep
+  clause: The harness does, at
+  successor: none
+  reason: Post-merge ship stays the sole writer of the Done card station, under the open-child rule.
+- dec: DEC-203
+  disposition: amend
+  clause: The read-back bound, carried forward and now EIGHT purposes.
+  successor: D-02
+  reason: With the fifth purpose retired and its number kept, seven purposes are live and one slot is retired; the heading's count must say so.
+- dec: DEC-203
+  disposition: amend
+  clause: a failed source write does not suppress later sources or
+  successor: D-06
+  reason: Local finalization after a failed write now holds only after signature; before signature a reason comment or close that did not land keeps the worktree and branch, and the dry run names the discard instead of a station and prune.
+- dec: DEC-203
+  disposition: amend
+  clause: An unopened mirror still abandons locally.
+  successor: D-06
+  reason: 'Before signature abandon no longer records abandoned and prunes locally: it refuses a run that would post no reason comment, a discard target that is not its own checkout on the recorded branch and uncommitted work unless --discard-uncommitted is given, and only when every reason comment and close landed deletes that worktree and branch through feature-worktree.py discard, so GitHub is the record; after signature it records, prunes and commits on the feature branch; the closing sentence about reject''s source behaviour goes with reject.'
+- dec: DEC-203
+  disposition: amend
+  clause: DEC-138 requires passing that original file path unchanged
+  successor: D-06
+  reason: With --superseded-by every abandon comment, parent and sources alike, carries the fixed successor line before the unchanged reason, so the no-prefix rule gains that one exception.
+- dec: DEC-220
+  disposition: keep
+  clause: Ship is post-merge terminal finalization only
+  successor: none
+  reason: Post-merge ship keeps the GitHub finalization and the sweep's receipt gate; only file writes move before the merge.
+- dec: DEC-220
+  disposition: keep
+  clause: No feature is exempt from the receipt by its age
+  successor: none
+  reason: 'D-06 leaves the shared receipt predicate unchanged: an abandon before signature has no receipt and deletes its worktree instead of merging, and an abandon after signature carries the receipt its merge needs.'
+- dec: DEC-238
+  disposition: amend
+  clause: Abandon prunes.
+  successor: D-06
+  reason: 'Before signature abandon writes no station and prunes nothing: it deletes the worktree, runs/ included, through feature-worktree.py discard once its reason comments and closes landed; the prune-after-station order and INV-51 stand for abandon after signature.'
+- dec: DEC-146
+  disposition: keep
+  clause: Flip stays best-effort by design
+  successor: none
+  reason: Post-merge ship's GitHub writes stay best-effort; finalize makes no GitHub call.
+- dec: DEC-153
+  disposition: keep
+  clause: merge/PR/deploy stay user-gated
+  successor: none
+  reason: Nothing in the ship sequence opens or merges a pull request; both remain the user's call.
+- dec: DEC-174
+  disposition: keep
+  clause: Planning such a change through the harness remains fine and useful;
+  successor: none
+  reason: Every task is main-session-direct; the harness plans this enforcement-layer change but does not execute it.
+- dec: DEC-145
+  disposition: keep
+  clause: Expertise is written only under a distillation dispatch
+  successor: none
+  reason: D-04 moves when the feature-close distill runs; who writes Expertise and how is unchanged, and DEC-260 records the timing.
+- dec: DEC-253
+  disposition: keep
+  clause: Reconcile while the worktree is live.
+  successor: none
+  reason: D-04 runs distill while the worktree is live, before the merge, which is what this entry already requires.
+- dec: DEC-257
+  disposition: keep
+  clause: every file a run writes under
+  successor: none
+  reason: Retained run evidence still rides the feature's one pull request after the prune step; T-03 leaves DEC-257 byte-identical, as tests/unit/test-prune-run-evidence.py requires.
+- dec: DEC-230
+  disposition: strike
+  clause: A rejection is decided only at first-run
+  successor: D-06
+  reason: The rejected outcome, its intake rule, gh-sync.py reject's disposition rules and INV-44 are deleted, so the paragraph is flatly contradicted; a DEC-188 strike record naming DEC-260 replaces it and the rest of DEC-230 stands.
+- dec: DEC-230
+  disposition: strike
+  clause: terminal return additionally carries the closed inline mapping
+  successor: D-06
+  reason: The reject ledger entry and the rejected return's inline judgement mapping, status and zero cycles are deleted with the orchestrator's judgement field; the same strike record covers them.
+- dec: DEC-230
+  disposition: amend
+  clause: The seven kinds are exhaustive
+  successor: D-06
+  reason: Six kinds remain once reject is deleted; the sentence keeps its exhaustive rule over the six.
+- dec: DEC-230
+  disposition: keep
+  clause: question and its own recommendation, and it never resolves the doubt
+  successor: none
+  reason: 'The asking rule stands and now carries the wrong-ticket case: the orchestrator returns awaiting_user with one question recommending abandon with --superseded-by.'
+- dec: DEC-138
+  disposition: amend
+  clause: never from a string the mirror assembled
+  successor: D-06
+  reason: abandon --superseded-by puts one fixed successor line before the operator's unchanged reason, inherited from the struck reject path; the rule gains that one named exception.
+- dec: DEC-252
+  disposition: amend
+  clause: keep their checks (INV-44, INV-51)
+  successor: D-06
+  reason: rejected and INV-44 are deleted; the Unchanged sentence names abandoned and INV-51 alone.
+tasks:
+  - id: T-01
+    title: Derive shipped from the default branch in one predicate, move every reader onto it, check the PR window, and retire INV-44
+    traces:
+    - SC-05
+    - SC-06
+    - SC-07
+    - SC-08
+    - SC-09
+    - SC-10
+    - SC-14
+    - SC-15
+    - SC-16
+    - SC-28
+    change_type: cross_module
+    execution_mode: main-session-direct
+    execution_reason: DEC-174 assigns check-state, check-plan-routes and the CI gates, with their owning tests, directly to the main session.
+    depends_on: []
+    status: ready
+    files:
+    - path: .claude/skills/harness/bin/shipped.py
+      create: true
+    - .claude/skills/harness/bin/check_state/ctx.py#is_shipped
+    - .claude/skills/harness/bin/check_state/corpus.py#_branch_entry
+    - .claude/skills/harness/bin/check_state/runner.py#_shipped_selection
+    - .claude/skills/harness/bin/check_state/board.py#_inv26_feature
+    - .claude/skills/harness/bin/check_state/feature_record.py#inv_33
+    - .claude/skills/harness/bin/check_state/plan.py#_inv32_shape
+    - path: .claude/skills/harness/bin/check_state/table.py
+      quote: Group("rejected-shape"
+    - path: .claude/skills/harness/bin/structure_audit.py
+      quote: '"INV-32", "INV-44", "INV-51"'
+    - .claude/skills/harness/bin/check-plan-routes.py#_is_shipped
+    - path: .github/workflows/tests.yml
+      quote: 'name: Plan-route gate'
+    - path: tests/unit/test-shipped.py
+      create: true
+    - tests/unit/test-check-state-shipped-ctx.py
+    - tests/integration/test-check-state-shipped.py
+    - tests/integration/test-check-state-inv26.py
+    - tests/integration/test-check-state-handoff.py
+    - tests/integration/test-check-state-plans.py
+    - tests/integration/test-check-state-feat59.py
+    - tests/integration/test-check-state-records.py
+    - tests/integration/test-check-plan-routes.py
+    - path: tests/integration/test-check-state-table.py
+      quote: rows[-6] == "INV-44"
+    verify: |
+      python3 -c 'import sys,yaml;w=yaml.safe_load(open(".github/workflows/tests.yml"))["jobs"];bad=[j for j in ("checks","integration-shards") if not (str(w[j]["steps"][0].get("uses","")).startswith("actions/checkout") and "git fetch" in str(w[j]["steps"][1].get("run","")) and "refs/remotes/origin/" in str(w[j]["steps"][1].get("run","")))];sys.exit("FAIL fetch step missing in "+repr(bad)) if bad else print("default-branch fetch directly after checkout in both jobs")'
+      python3 -c 'import os,subprocess as s,sys;e=dict(os.environ);e.pop("HARNESS_AGENT_TYPE",None);[sys.exit("FAIL "+t) for t in ("tests/unit/test-shipped.py","tests/unit/test-check-state-shipped-ctx.py","tests/integration/test-check-state-shipped.py","tests/integration/test-check-state-inv26.py","tests/integration/test-check-state-handoff.py","tests/integration/test-check-state-plans.py","tests/integration/test-check-state-feat59.py","tests/integration/test-check-state-records.py","tests/integration/test-check-plan-routes.py","tests/integration/test-check-state-table.py") if s.run([sys.executable,t],env=e).returncode];print("all T-01 test files passed")'
+      test "$(git grep -l "_STATUS_LINE = re.compile" -- .claude/skills/harness/bin)" = ".claude/skills/harness/bin/shipped.py"
+      ! git grep -n FINISHED_STATIONS -- .claude/skills/harness/bin/check_state/board.py .claude/skills/harness/bin/check_state/feature_record.py .claude/skills/harness/bin/check_state/plan.py
+      python3 -c 'import os,re,subprocess as s,sys;e=dict(os.environ);e.pop("HARNESS_AGENT_TYPE",None);e["HARNESS_PROJECT_DIR"]=os.getcwd();r=s.run([sys.executable,".claude/skills/harness/bin/check-plan-routes.py","--canonical-reader-audit"],env=e,stdout=s.PIPE,stderr=s.STDOUT,text=True);t=r.stdout.strip().splitlines()[-1:];ok=bool(t) and re.fullmatch(r"0 unresolved reader site\(s\) across [0-9]* Python file\(s\)",t[0]) is not None;sys.exit("FAIL audit: "+repr(t)) if not ok else print(t[0])'
+      python3 -c 'import os,subprocess as s,sys;os.environ.pop("HARNESS_AGENT_TYPE",None);sys.path.insert(0,".claude/skills/harness/bin");import shipped;D=shipped.default_branch();sys.exit("CENSUS FAIL: no default branch") if not D else None;g=lambda *a:s.run(["git",*a],capture_output=True).stdout;refs=[r for r in ("refs/remotes/origin/"+D,"refs/heads/"+D) if s.run(["git","rev-parse","--verify","-q",r],capture_output=True).returncode==0];sys.exit("CENSUS FAIL: no default-branch ref resolves") if not refs else None;paths=[p for p in g("ls-tree","-r","--name-only",refs[0],".harness").decode().splitlines() if p.endswith("/plan.yaml") and p.count("/")==4 and "/features/" in p];same=[p for p in paths if os.path.isfile(p) and all(open(p,"rb").read()==g("show",r+":"+p) for r in refs)];st={p:shipped.station_of_text(g("show",refs[0]+":"+p).decode()) for p in same};bad=[p for p in same if shipped.is_shipped(os.path.dirname(os.path.abspath(p)))!=(st[p]=="done")];n=sum(v=="done" for v in st.values());sys.exit("CENSUS FAIL "+repr((bad,n))) if bad or n<45 else None;print("CENSUS OK",len(same),"compared",n,"done")'
+      python3 -c 'import os,re,subprocess as s,sys;e=dict(os.environ);e.pop("HARNESS_AGENT_TYPE",None);r=s.run([sys.executable,".claude/skills/harness/bin/check-state.py","--list"],env=e,capture_output=True,text=True);ok=r.returncode==0 and re.search(r"^INV-44 +retired",r.stdout,re.M) is not None and re.search(r"^INV-44 +feature",r.stdout,re.M) is None;sys.exit("FAIL INV-44 not retired: "+r.stdout[-400:]) if not ok else print("INV-44 retired")'
+      ! git grep -n -e inv_44 -e _inv44 -e rejected-shape -- .claude/skills/harness/bin tests
+      ! git grep -n -F '"INV-44"' -- .claude/skills/harness/bin/structure_audit.py
+    intent: |
+      Product checkout: the FEAT-2643 worktree /Users/molchairuangutai/GitHub/harness/.claude/worktrees/harness/FEAT-2643-ship-before-merge of the Harness repository itself, baseline 0b5aa6e40d4bcf541addf40a4fdb7863303e3362. Edit only inside that worktree, through its .claude paths (.agents is a symlink to .claude). The Harness repository has no docs/spec.md, docs/decisions.md or docs/architecture.md; the governing record is .harness/harness/docs/DECISIONS.md (DEC-252, DEC-174, DEC-259, DEC-230, DEC-205) plus this feature's BRIEF.md, plan.yaml decisions D-01, D-05 and D-06, notes/research-ship-before-merge.md and notes/research-revise-c3-reject-census.md. Read them before editing.
+
+      1. Create .claude/skills/harness/bin/shipped.py, whose module docstring states D-01. Move from check_state/ctx.py, byte for byte with the FEAT-2206 comment block above them: _STATUS_KEY, _STATUS_LINE and lenient_station. Split lenient_station so the one-line rule is a text function, station_of_text(text) returning the single top-level status token or the empty string, and lenient_station(feature_dir) reads plan.yaml and calls it; the rule itself (count keys first, exactly one plain-token status line, empty string on any doubt) is unchanged.
+      Add default_branch(), returning the Harness repository's default branch name or None: load feature-worktree.py through harness_boundary.load_repo_module exactly as worktree_terminal._import_feature_worktree loads it, call its resolve_repo("harness") and return the third element, returning None on SystemExit or artifact_accessors.FleetError. Do not import or call any underscore-prefixed worktree_terminal helper, and never spell the branch name.
+      Add is_shipped(feature_dir), returning a bool. It is False unless lenient_station(feature_dir) is "done". Otherwise resolve the git top level of feature_dir (git rev-parse --show-toplevel with cwd set to feature_dir), the repo-relative path of its plan.yaml, and D = default_branch(). Resolve refs/remotes/origin/D and refs/heads/D with git rev-parse --verify -q. With neither resolving, return False. The authoritative snapshot is refs/remotes/origin/D when it resolves, else refs/heads/D: the plan.yaml blob at that ref must exist and station_of_text of its UTF-8 text must be "done". When both refs resolve, the blob at refs/heads/D must also exist and read "done"; any disagreement returns False, so a stale or diverged ref only ever causes more checking. Every failure (not a git repository, unresolvable default branch, missing ref, missing blob, git error or timeout, undecodable bytes) returns False and nothing raises. Catch only OSError, subprocess.SubprocessError, UnicodeDecodeError and ValueError, never a bare except or an Exception catch, because tests/unit/test-broad-catch-census.py counts broad catches. Never read HEAD or the index.
+      Cache per process, keyed by (top level, ref), the resolved commit and the station of every .harness/SEGMENT/features/ID/plan.yaml at that commit, filled by one git ls-tree -r --name-only of the ref under .harness plus one git cat-file --batch read, so the whole corpus costs a bounded number of git calls whatever the feature count. Expose cache_clear() for tests that move refs inside one process. shipped.py makes no json, yaml or harness_yaml load, so the canonical-reader audit in this task's verify stays at 0 unresolved sites.
+
+      2. check_state/ctx.py: delete _STATUS_KEY, _STATUS_LINE, lenient_station and is_shipped; _landed_entry and _split_shipped call shipped.is_shipped. check_state/corpus.py _branch_entry and check_state/runner.py _shipped_selection import is_shipped from shipped instead of check_state.ctx. No alias, wrapper or re-export anywhere. Rewrite the comments that say shipped is one line of text so they name the derived rule and DEC-260.
+
+      3. The PR window (D-05). Add to the Ctx class in check_state/ctx.py a method is_finished(feat), True when self.station(feat) is in TERMINAL_STATIONS, or is done and shipped.is_shipped of that feature's directory is True. Replace each station-keyed finished exemption with it: check_state/board.py _inv26_feature_numbers and _inv26_feature, check_state/feature_record.py inv_33 (its terminal silence; rewrite that comment's terminal-scope paragraph to say shipped rather than terminal) and check_state/plan.py _inv32_shape (rewrite its docstring the same way). Remove each FINISHED_STATIONS import that becomes unused. In ctx.py SEAM_NOTES set "done" to ["plan", "build", "validate"], replacing its comment with one saying a done feature that reaches INV-17 is in the PR window, because a shipped feature is never a subject (DEC-252, DEC-260), and that the validate seam is owed there again.
+
+      4. INV-26, check_state/board.py. With _inv26_feature_numbers no longer dropping a not-shipped done feature, that feature reaches the board read. In _inv26_feature, a done feature that is not finished is in the PR window: compute its projection and accepted sets exactly as for station review, including _inv26_accepted's review widening for done tasks, and additionally accept done for every card, since ship may already have run elsewhere while the local default branch is stale. A card at any other station is a finding naming the feature, worded as the review-station findings are. Replace the THE TERMINAL EXEMPTION comment with one describing the PR window and DEC-260.
+
+      5. check-plan-routes.py _is_shipped: keep its never-raise contract and its lazy imports (cases 19b, 19b2 and 21 copy this file alone). A plan at a factory_config.TERMINAL_STATIONS station is skipped exactly as today. A plan at done is skipped only when shipped.is_shipped(feature_dir) is True, imported inside the function. Update its docstring and the comment block above finished_stations to say so.
+
+      6. .github/workflows/tests.yml: in both the checks job and the integration-shards job, insert one step directly after the actions/checkout step, named Fetch the default branch, whose run is git fetch --no-tags --depth=1 origin +refs/heads/${{ github.event.repository.default_branch }}:refs/remotes/origin/${{ github.event.repository.default_branch }}. Give it a comment saying the shipped predicate (DEC-260) reads the default branch, and that without this ref every shipped feature reads as not shipped and is checked. Change no other step.
+
+      7. Tests. Add tests/unit/test-shipped.py with one named assertion per SC-05 case, calling shipped.is_shipped directly, each in a fixture git repository built in a temp dir with git init -b main, a local user config and real commits; build refs/remotes/origin/main with git update-ref where a case needs it. The merge-ref case commits the feature at done on a branch checked out at HEAD while no default-branch ref holds it. No environment toggle selects another predicate.
+      Migrate, in tests/unit/test-check-state-shipped-ctx.py, tests/integration/test-check-state-shipped.py, test-check-state-handoff.py, test-check-state-plans.py, test-check-plan-routes.py, test-check-state-feat59.py (case 43.j2) and test-check-state-records.py (the INV-32 done case and the INV-33 terminal cases): every fixture feature a case expects to be skipped as shipped lives in a fixture git repository with that feature committed at done on main.
+      Add the SC-07 cases. In test-check-state-shipped.py: done but absent from main, check-state.py --feature prints no shipped note and runs its rows; with a plan that is not all main-session-direct and only notes/handoff-validate.md missing, exactly one INV-17 finding naming handoff-validate.md; landed done gives the note and exit 0. In test-check-state-records.py, PR-window twins of the migrated cases: the INV-32 off-template fixture at done and absent from main reports the shape violation, and the INV-33 stale-pin fixture at done and absent from main reports INV-33. In test-check-state-feat59.py add 43.j3: the 43.j fixture at done and absent from main gives the one INV-43 violation the review case gives.
+      Add the SC-10 cases to test-check-state-inv26.py, run through check-state.py with that file's existing stub gh, each asserting from the stub's call log that the board was read for the PR-window feature: cards at review, task cards at building, and cards at done give no INV-26 finding; one card at backlog gives a finding naming the feature; a landed done feature gives no INV-26 line and no board read is made for it.
+      Add to test-check-plan-routes.py a case where a done plan absent from main is counted as a live plan.
+      Change no other expected value. If these files, or the full unit or integration suite, redden a test file this task does not list, stop and report it rather than editing it.
+
+      8. Retire INV-44 (D-06), because T-04 deletes the rejected station it grades. In check_state/plan.py delete the INV-44 comment block, _inv44_cycles, _inv44_runs, _inv44_judgement, _inv44_plan_approval, _inv44_brief_approval, _inv44_panel, _inv44_dimensions and inv_44, and rewrite the era-exemption docstring's (done, abandoned, rejected) as (done or abandoned). In check_state/table.py remove inv_44 from the check_state.plan import, delete the whole Group("rejected-shape", ...) entry, and append to RETIRED the entry "INV-44": "DEC-260 — rejected is deleted; abandoned is the one terminal outcome besides shipping". In structure_audit.py remove "INV-44" from the plan row tuple. In check_state/ctx.py rewrite the SEAM_NOTES comment on the terminal stations so it names only abandoned, a feature planned and never built that crossed no seam, and drop INV-44 from the docstring listing the rows that render their own finding, leaving INV-17 and INV-21. In tests/integration/test-check-state-feat59.py delete the INV-44 section: _REJECTED_PLAN, _rejected_doc, _inv44, every case_inv44 function and their call in the case list, and _BRIEF_DRAFT only if nothing else uses it. In tests/integration/test-check-state-table.py the --list assertion becomes INV-35 first and INV-51 the last active row, rows[0] == "INV-35" and rows[-7] == "INV-51", its message saying so, because INV-44 now lists after INV-30 among the retired rows. Write INV-44 nowhere else.
+
+      9. Do not touch factory_config.py or any harness.json; T-04 deletes the rejected station row (SC-14). Before committing, with HARNESS_AGENT_TYPE unset, run the verify block; its sixth line is the one-time SC-08 census, so keep its CENSUS OK output with the receipt. Then run .agents/skills/harness/bin/run-unit-tests.py --kind unit and --kind integration from the worktree root; both exit 0 with no FAIL line except the four deliberate-mutant lines tests/unit/test-factory-claim-mutation.py prints at base. Commit as [harness:t-01] FEAT-2643: shipped is derived from the default branch; INV-44 is retired.
+  - id: T-02
+    title: Add the pre-merge finalize verb, make post-merge ship write nothing, delete the PR-number record and gh-sync.py reject, and split abandon on the Build-entry receipt
+    traces:
+    - SC-01
+    - SC-02
+    - SC-03
+    - SC-04
+    - SC-11
+    - SC-15
+    - SC-16
+    - SC-18
+    - SC-19
+    - SC-20
+    - SC-21
+    - SC-22
+    - SC-25
+    - SC-28
+    - SC-29
+    change_type: cross_module
+    execution_mode: main-session-direct
+    execution_reason: DEC-174 assigns gh-sync and post-merge-sweep, which gate worktree removal and terminal GitHub state, with their owning tests directly to the main session.
+    depends_on: [T-01]
+    status: ready
+    files:
+    - .claude/skills/harness/bin/gh-sync.py#cmd_ship
+    - .claude/skills/harness/bin/feature-worktree.py#cmd_remove
+    - .claude/skills/harness/bin/post-merge-sweep.py#_ship_allows_removal
+    - path: .claude/skills/harness/bin/factory_decompose.py
+      quote: _record_status, _record_pr all refuse
+    - path: .claude/skills/harness/bin/feature_record/write.py
+      quote: save_recorded, _record_status, _record_pr)
+    - tests/integration/gh_sync_support.py#stage_ship
+    - tests/integration/test-gh-sync-ship.py
+    - tests/integration/test-gh-sync-record.py
+    - tests/integration/test-gh-sync-open.py
+    - tests/integration/test-gh-sync-abandon.py
+    - tests/unit/test-gh-sync-abandon-sources.py
+    - tests/integration/test-post-merge-sweep.py
+    - tests/integration/canonical-reader-classification.json
+    - tests/integration/test-feature-worktree.py
+    verify: |
+      python3 -c 'import subprocess,sys;r=subprocess.run([sys.executable,".claude/skills/harness/bin/gh-sync.py"],capture_output=True,text=True);o=r.stdout+r.stderr;ok="finalize" in o and "record-pr" not in o and "--pr" not in o and "reject" not in o and "--superseded-by" in o and "--discard-uncommitted" in o;sys.exit("FAIL usage: "+o) if not ok else print("usage names finalize, --superseded-by and --discard-uncommitted, not reject, record-pr or --pr")'
+      python3 -c 'import os,subprocess as s,sys;e=dict(os.environ);e.pop("HARNESS_AGENT_TYPE",None);[sys.exit("FAIL "+t) for t in ("tests/integration/test-gh-sync-ship.py","tests/integration/test-gh-sync-record.py","tests/integration/test-gh-sync-open.py","tests/integration/test-gh-sync-abandon.py","tests/unit/test-gh-sync-abandon-sources.py","tests/integration/test-post-merge-sweep.py","tests/integration/test-feature-worktree.py") if s.run([sys.executable,t],env=e).returncode];print("all T-02 test files passed")'
+      ! git grep -n -e 1986 -e _commit_terminal_station -e "plain .git clone" -- .claude/skills/harness/bin/gh-sync.py .claude/skills/harness/bin/post-merge-sweep.py
+      ! git grep -n -e record-pr -e _record_pr -e _merged_pull_requests -e _merged_pr_number -- .claude/skills/harness/bin tests
+      python3 -c 'import os,re,subprocess as s,sys;e=dict(os.environ);e.pop("HARNESS_AGENT_TYPE",None);e["HARNESS_PROJECT_DIR"]=os.getcwd();r=s.run([sys.executable,".claude/skills/harness/bin/check-plan-routes.py","--canonical-reader-audit"],env=e,stdout=s.PIPE,stderr=s.STDOUT,text=True);t=r.stdout.strip().splitlines()[-1:];ok=bool(t) and re.fullmatch(r"0 unresolved reader site\(s\) across [0-9]* Python file\(s\)",t[0]) is not None;sys.exit("FAIL audit: "+repr(t)) if not ok else print(t[0])'
+      ! git grep -n -e cmd_reject -e _RejectHalt -e _RejectWrites -e _reject_steps -e _reject_successor -e _reject_reason_file -- .claude/skills/harness/bin tests
+      python3 -c 'import subprocess,sys;r=subprocess.run([sys.executable,".claude/skills/harness/bin/feature-worktree.py","discard","--help"],capture_output=True,text=True);o=r.stdout+r.stderr;ok=r.returncode==0 and all(w in o for w in ("--expect-worktree","--expect-branch","--discard-uncommitted","--dry-run"));sys.exit("FAIL discard usage: "+o) if not ok else print("discard takes --expect-worktree, --expect-branch, --discard-uncommitted and --dry-run")'
+    intent: |
+      Product checkout: the FEAT-2643 worktree /Users/molchairuangutai/GitHub/harness/.claude/worktrees/harness/FEAT-2643-ship-before-merge of the Harness repository itself, after T-01's commit. Edit only inside that worktree. The Harness repository has no docs/spec.md, docs/decisions.md or docs/architecture.md; the governing record is .harness/harness/docs/DECISIONS.md (DEC-138, DEC-146, DEC-200, DEC-203, DEC-220, DEC-230, DEC-238, DEC-153) plus this feature's BRIEF.md, plan.yaml decisions D-02, D-03, D-04, D-05 and D-06, notes/research-ship-before-merge.md and notes/research-revise-c3-reject-census.md. Read them, and cmd_ship's BUG-1129 comment, before editing.
+
+      1. gh-sync.py finalize FEATURE_DIR. Dispatch it in main() before load_config, because the final records are written whatever github.sync says, and add it to the usage line and the module docstring's command list. It makes no gh call. Run these checks in order, each a die() at exit 1 before any write, the cause first and then the remedy: (a) _require_feature_branch(feat_dir, "finalize") from item 5, which refuses a detached HEAD, the default branch, and a branch other than the one feature.json records; for the default branch its message says finalize writes the final records on the feature branch so they land with its merge, and running it on the default branch would make that branch a second writer; (b) shipped.lenient_station(feat_dir) is neither review nor done, naming the station; (c) the validate handoff is absent and handoff_policy.exempt_reason gives no exemption. Extract (c) from cmd_ship into one helper, _require_validate_handoff(feat_dir, verb), that both finalize and cmd_ship call, keeping the message and its No GitHub state was changed sentence. Then, at review, call _record_station(feat_dir, "done"); a False return exits 1, because finalize is a gate where ship was not. Then commit through _commit_feature_records (item 5) with plan.yaml, feature.json and backlog-issues.json and the message FEAT: final records at ship, FEAT being the feature directory's name. When nothing is staged it prints gh-sync: final records already committed — FEAT and exits 0, which makes a second run, or a run at done, a no-op. On success it prints gh-sync: finalized FEAT as SHORT-SHA (the committed file names) — push the branch and open the pull request next. It never pushes.
+
+      2. Ship refuses an unshipped feature before anything else. In main(), after the isdir check and before load_config, when the command is ship, exit 1 unless shipped.is_shipped(feat_dir), so the refusal fires before the gh auth status probe and before the provenance preflight. Its message: this feature is not shipped, because its plan.yaml must read done here and on the default branch (named); a branch that never merged changes no GitHub state; run finalize on the branch, merge the pull request, pull, then ship. In cmd_ship delete the 1986 worktree refusal block and its comment, and call _require_validate_handoff(feat_dir, "ship") first. Rewrite the BUG-1129 comment: finalize checks the validate handoff before the merge, ship checks it again before its irreversible GitHub writes, and check-state owes the note at done during the PR window (D-05). Remove the _record_pr call, the _record_station call and the commit from _ship_close_milestone, whose last statement becomes the milestone close and its printed line. Delete _commit_terminal_station. Rewrite the cmd_ship docstring ORDER paragraph: ship writes no file, and post-merge-sweep's SKIP and FAILED contract is unchanged. _record_station stays for finalize, abandon and reject; update its docstring's mentions of cmd_ship.
+
+      3. Delete the pull-request-number record (D-02): _merged_pull_requests, _merged_pr_number, _record_pr, the --pr flag parsing and its usage text, the record-pr dispatch and its usage and docstring entries, and the pr_arg parameter of cmd_ship and _ship_close_milestone and of every caller. Rewrite the module docstring's TRUTH DIRECTION paragraph so it no longer names record-pr, a pull request read or feature.json pr: the mirror reads GitHub state back only for DEC-203's named read-back purposes, and no read-back reaches an approval-gated artifact. Rewrite the comments naming _record_pr in factory_decompose.py and feature_record/write.py so they name only the writers that remain. In tests/integration/canonical-reader-classification.json delete the rows whose symbol is _record_pr, _merged_pull_requests or _record_pr.transform, and any other row the audit reports stale after this task. finalize makes no reader call of its own (its branch read goes through _feature_doc, item 5), so it gets no row.
+
+      4. post-merge-sweep.py. _ship_allows_removal passes --body-file with the newest notes/ship-review-*.md in the landed feature directory, by name sort, to gh-sync.py ship when one exists. In _handle_record, read the landed station with shipped.lenient_station(feat_dir). When it is a factory_config.TERMINAL_STATIONS station, abandoned, print one line saying the landed station is abandoned, so there is no GitHub-side ship step and ship is not run, then continue to _receipt_allows_removal and _remove_worktree unchanged; every other candidate goes through _ship_allows_removal as today. Reword its SKIP line from not proof the terminal status was recorded to not proof the GitHub-side ship steps ran, and update the module docstring to say ship writes no file. No other behaviour changes.
+
+      5. Abandon runs on the feature's own branch and splits on the Build-entry receipt (D-06).
+      Add one helper, _require_feature_branch(feat_dir, verb), that finalize and cmd_abandon both call. It runs git symbolic-ref --short -q HEAD with cwd set to the feature directory and refuses, each a die() at exit 1 naming the verb, the cause first and then the remedy, in this order: (a) the directory is not inside a git checkout at all (git rev-parse --show-toplevel fails), saying so rather than detached HEAD; (b) a detached HEAD; (c) the branch equals shipped.default_branch(), or shipped.default_branch() is None; (d) the branch differs from feature.json's top-level branch, read through the existing _feature_doc(feat_dir) accessor so no new reader site appears in the canonical-reader audit; a branch value that is absent, not a string, empty or the literal none refuses with the cause that feature.json records no branch, so this checkout cannot be shown to own the feature. (d) is the ownership merge-gate.py feature_for already reads from feature.json branch. For abandon the remedy says: run abandon in the feature's worktree on the branch feature.json records, so the record lands with that branch's merge; if the feature has no live worktree because it already landed on the default branch, first create that recorded branch from the default branch in a checkout and run abandon there. For finalize the remedy says to run it in the feature's worktree on its recorded branch.
+      Add _commit_feature_records(feat_dir, names, message), where names are file or directory names relative to the feature directory. It keeps each name that exists on disk or still has tracked files under it (git ls-files of its absolute path is non-empty, so a pruned runs/ directory's deletions are committed), stages exactly those absolute paths with git add -A --, and commits only them with git commit -q -m MESSAGE -- PATHS. When nothing is staged it prints its already-committed line and returns; on a git failure it prints gh-sync: FAILED — followed by what was recorded, that it is not committed on the branch, and git's last output line, then exits 1; on success it prints the short sha and the committed names. It replaces _commit_terminal_station; finalize calls it as item 1 says.
+      Add _discard_target(feat_dir), returning (target, None) or (None, cause). target is the tuple (REPO, ID, TOP, BRANCH): TOP is the realpath of feat_dir's git top level (git rev-parse --show-toplevel), ID its basename, BRANCH feature.json's top-level branch read through _feature_doc(feat_dir), the branch _require_feature_branch has already shown HEAD to be on, and REPO is worktree_terminal.repo_arg_for_segment of SEGMENT in the feature directory's .harness/SEGMENT/features/ID path; a None repo or a git failure returns a cause naming the feature directory. Add _discard_worktree(target, discard_uncommitted, dry_run), which runs the feature-worktree.py beside this gh-sync.py as python3 feature-worktree.py discard --repo REPO --id ID --expect-worktree TOP --expect-branch BRANCH, adding --discard-uncommitted and --dry-run when asked, with cwd set to the directory holding this gh-sync.py. It echoes the child's stdout and stderr and returns its exit code. cmd_abandon resolves the target once, before any GitHub write, and passes that same tuple to the preflight and to the real call, so the deletion can only name the checkout and branch abandon validated.
+      In cmd_abandon read the receipt as load_recorded(feat_dir)["build_entry"]: None is the pre-signature path, any value the post-signature path. On both, under --yes only, call _require_feature_branch(feat_dir, "abandon") after the dry-run return and before ensure_labels, so a refusal records no GitHub mutation; the dry run is never refused on any checkout.
+      Pre-signature path, under --yes and before ensure_labels, in this order, each refusal a die() at exit 1 whose message says no GitHub write was made, the cause first and then the remedy: (i) when this gh-sync.py's own file lies inside feat_dir's git top level, the worktree being deleted holds this script, so run the main checkout's gh-sync.py by its absolute path; (ii) when no entry of the abandon plan has a kind in _ABANDON_COMMENT_TARGET, an empty plan included, nothing would record this abandon on GitHub, so deleting the worktree would leave no record; the remedy is to name the feature's ticket in plan.yaml source_issues and re-run with --close-sources; (iii) when _discard_target returns a cause, that cause, with the remedy to run abandon in the feature's own linked worktree; (iv) code = _discard_worktree(target, discard_uncommitted, dry_run=True): code 4 means discarding would destroy the uncommitted or untracked work listed above, and the remedy is to commit or move what must be kept, or re-run with --discard-uncommitted; any other non-zero code means the discard target is not eligible, as the lines above name (not a linked worktree, not the checkout abandon runs in, a detached HEAD, the default branch, or a branch other than the one feature.json records), and the remedy is to run abandon in the feature's own linked worktree on that branch; this eligibility refusal never names --discard-uncommitted. Then make the GitHub writes exactly as today, except that the run collects every required write that did not land in one unlanded list of (kind, number): _post_abandon_reason and _close_milestone return their ok boolean, _apply_abandon_plan appends a failed reason comment or milestone close to unlanded, and every close in close_and_reseat's existing failed list (issue, parent and source) is in it too; a detach, a backlog reseat and the abandoned and superseded labels stay best-effort, reported as today and not counted. When unlanded is empty, call _discard_worktree(target, discard_uncommitted, dry_run=False), print gh-sync: abandoned FEAT before signature — GitHub is the record; worktree and branch deleted when it returns 0, and exit with its code. When unlanded is not empty, print gh-sync: FAILED — N required GitHub write(s) did not land, naming each kind and number, so the worktree and branch are kept; fix the cause and re-run abandon, and exit 1. This path records no station, prunes nothing and commits nothing. Its dry run is never refused: instead of the station, prune and commit lines it prints gh-sync: would refuse followed by the cause of (ii) or (iii) when one applies, and otherwise the result of _discard_worktree with dry_run true, which names the worktree and branch it would delete, and it still exits 0. The post-signature path keeps today's best-effort reporting; unlanded changes nothing there.
+      Post-signature path: after the station is recorded, or already read abandoned, and _prune_abandoned_runs returns, call _commit_feature_records(feat_dir, ["plan.yaml", "runs"], "FEAT: station abandoned"), FEAT being the feature directory's name. The F1 else branch, where the station was not recorded, commits nothing. Add one line to this path's dry-run report naming the commit it would make on the feature branch.
+      Parse a new --discard-uncommitted flag in main() the way --close-sources is parsed, accepted by abandon only, pass it to cmd_abandon and add it to the usage line. Update the cmd_abandon docstring, whose AN UNOPENED OR ALREADY-ABANDONED RECORD STILL FINALIZES LOCALLY paragraph becomes the two paths above, and the module docstring's abandon entry. Nothing else is reordered: load_config's provenance refusal at exit 2 and its gh auth SKIP still come first for abandon.
+
+      6. Delete gh-sync.py reject (D-06): cmd_reject, _RejectHalt, _RejectWrites, _parent_reject_steps, _source_reject_steps, _reject_steps, _report_reject_halt, _run_reject_steps, and _must unless a remaining caller uses it; the reject dispatch in main(), reject in the usage line, in the --yes acceptance list and its message, and in the module docstring; and the sentence about reject in the SPELLED, NOT DERIVED comment in cmd_abandon. Rename _reject_successor to _successor_arg, unchanged, and _reject_reason_file to _successor_comment_file(reason_file, successor), which keeps post_body_path, its two prefixes and its temp-file handling but drops the one-line restriction, reads the reason file in binary mode and writes the UTF-8 encoded prefix followed by the reason file's bytes unchanged to a temp file opened in binary mode, so no newline is translated and a CRLF reason stays CRLF.
+
+      7. abandon --superseded-by N|none (D-06). main() keeps parsing --superseded-by, now accepted by abandon only (a die() naming the command otherwise), and passes it to cmd_abandon. When it is given, _successor_arg validates it before any other work, so a value that is neither a positive integer nor none exits 1 before any gh call, and cmd_abandon builds one comment file with _successor_comment_file and passes that path, instead of the operator's reason file, to every _post_abandon_reason call, parent and opted-in sources alike, unlinking it in a finally block. For a numeric successor, when the plan is non-empty, call ensure_labels(repo, {"superseded"}) once as its own call beside the abandoned one, and attach superseded to every ticket _label_abandoned labels, through a sibling of _label_abandoned that reports a failed create or attach as one gh-sync: ERROR - line naming superseded and continues, abandon's gap policy rather than reject's halt. With none there is no superseded label. Without the flag the reason file is posted by its original path exactly as today. The dry run lists the prefixed comment and, for a number, the superseded label for each ticket. Update the cmd_abandon docstring and the usage line.
+
+      8. feature-worktree.py discard --repo R --id ID --expect-worktree PATH --expect-branch B [--discard-uncommitted] [--dry-run], added to _build_parser and main beside remove; --expect-worktree and --expect-branch are required. remove, _gate_removal and its status call are unchanged. For every target of targets(R), before removing anything, each refusal printed on stderr as feature-worktree: discard: followed by its cause: (a) the destination exists and is a linked worktree of its owner root, checked as _gate_removal's gate 1 checks it, else exit 3; (b) for the target whose artifact segment is not None, the realpath of its destination equals the realpath of --expect-worktree, else exit 3 naming both paths; (c) the branch checked out at the destination by git symbolic-ref --short -q HEAD equals --expect-branch, so a detached HEAD, the target's default branch or any other branch exits 3 naming both; (d) the uncommitted-work gate runs git status --porcelain=v1 -z --no-renames --untracked-files=all in the destination, so every untracked file is enumerated whatever status.showUntrackedFiles says, prints WOULD DISCARD P per path and a count line, and exits 4, unless --discard-uncommitted is given, in which case each path is printed as DISCARDING P and the gate passes. In these gates a git command that fails exits 3 with git's stderr, never 4, so exit 4 means uncommitted work and nothing else. Every target passes every gate before any is touched. There is no landed-artifact gate: discard is for a feature whose records will never land. With --dry-run print WOULD DISCARD WORKTREE DEST and WOULD DELETE BRANCH B per target and exit 0 after the gates. Otherwise, for each target with cwd its owner root: git worktree remove DEST, with --force only under --discard-uncommitted, then git worktree prune, then git branch -D B, printing DISCARDED DEST and DELETED BRANCH B. Add discard to the module docstring's subcommand list.
+
+      9. Tests. In tests/integration/gh_sync_support.py add one helper that makes a staged temp root a git repository on main (git init -b main, a local user config) with the feature committed at done, and use it in stage_ship and in every case below that needs a shipped feature; existing ship cases keep their assertions apart from those on the deleted station write, commit and pr. Add a second helper, on_feature_branch(tmp, feat_dir, build_entry="opened"), that makes the staged temp root a git repository (git init -b main, a local user config), sets the staged feature.json's top-level branch to feat/ followed by the feature directory's name and, when build_entry is not None, sets github.build_entry to that value inside feature.json's github mapping, creating the mapping when absent (reading and rewriting it with the json module, changing no other key), commits everything on main, then checks out a new branch of that name. Reword the comment that calls a station-only plan the shape a first-run reject leaves behind so it names a station-only record without reject.
+      In test-gh-sync-ship.py replace those assertions with SC-03: plan.yaml, feature.json and backlog-issues.json byte-identical and HEAD unchanged; a worktree copy of a shipped feature proceeds; a done feature absent from main exits 1 with no gh call recorded; the same unshipped feature with a stub gh whose auth status fails exits 1 with the not-shipped cause and no SKIP line. Add finalize cases, staged through the second helper, for SC-01 (done written; one commit holding plan.yaml and backlog-issues.json; no gh call; a second run prints already committed and leaves HEAD unchanged) and for each SC-02 refusal separately: validate handoff absent on a plan that is not all main-session-direct, on main, on a detached HEAD, at a station other than review or done, and on a named branch other than the one feature.json records (git checkout -b feat/other-feature after the helper), each asserting exit 1, the cause named before the remedy, byte-identical files and an unchanged HEAD.
+      In test-gh-sync-record.py delete the record-pr cases and every assertion on ship threading pr, and reword its docstring.
+      In test-gh-sync-open.py delete the record-pr and reject entries from fleet_unproven_command_cases and _BOUND_COMMANDS; their ship entries stage the feature shipped through the first helper, and their abandon entries in _BOUND_COMMANDS stage it on its feature branch through the second, so each keeps its current expected result. fleet_unproven_command_cases' abandon entries are otherwise unchanged, because the provenance refusal at exit 2 still comes first.
+      In test-gh-sync-abandon.py delete every reject case, reject_label_create_failure_case included, and every helper only they use. Replace the ship records plan.yaml station done case with: ship on a feature at review that is not shipped exits 1, plan.yaml is byte-identical, and no gh mutation is recorded. Call the second helper in every remaining abandon --yes case before the command runs, with its default receipt, except the unopened-record cases (no parent, milestone or tasks), which pass build_entry="recovery-required", a signed record whose open failed, so each keeps its current expected result and now also commits. Add SC-19: abandon --yes on the feature branch with tracked runs/ files leaves exactly one new commit whose changed paths are plan.yaml and those runs/ files, plan.yaml reads abandoned at HEAD, and git status of the feature directory is clean; a second abandon --yes exits 0 and leaves HEAD unchanged; the F1 case, where the station write is refused, leaves HEAD unchanged. Add SC-20 as separate cases on a signed record with a parent and one plan.yaml source under --close-sources, using a copy of the stations stub that reads every --body-file it receives in binary mode and appends those bytes to a body log the case reads back as bytes: --superseded-by 77 --yes posts on the parent and on the source a body that is Superseded by #77: followed by the reason file's exact bytes, and creates and attaches the superseded label on both; a reason file whose lines end in CRLF, under --superseded-by 77 --yes, is logged as the prefix bytes followed by the reason file's bytes, CRLF kept, compared as bytes; --superseded-by none --yes posts No successor was named: followed by the reason and attaches no superseded label; without the flag each body is the reason file's bytes alone; --superseded-by 0 and --superseded-by x each exit 1 with no gh call recorded; with a stub whose superseded label create fails, abandon still closes, reseats and records abandoned, printing one gh-sync: ERROR - line naming superseded; the dry run with --superseded-by 77 lists the prefixed comment and the superseded label and writes nothing. Add SC-21 as three refusal cases, abandon --yes on a detached HEAD, on main, and on a named branch other than the one feature.json records (git checkout -b feat/other-feature after the second helper), each asserting exit 1, the cause named before the remedy, no mutation in the stub gh call log, byte-identical feature files and an unchanged HEAD; plus two dry-run cases, abandon without --yes on main and on a detached HEAD, each exiting 0 with its would lines.
+      In tests/unit/test-gh-sync-abandon-sources.py add _require_feature_branch, _commit_feature_records and _discard_worktree to the stubbed NAMES so each appends an event, and assert: a successful signed --yes run's events end with the station, then the prune, then the commit; the refused-station case records no commit event; add _discard_target to NAMES too, stubbed to return a fixed target; an unsigned --yes run with --close-sources and one source records, after the branch check, the discard dry run, then the GitHub writes, then one discard, with no station, prune or commit event; an unsigned --yes run whose plan holds no reason comment (no parent and no --close-sources) records no discard and no gh event and exits 1; an unsigned --yes run whose comment write fails (fail containing issue comment) and one whose source close fails each record the dry-run discard and no second discard and exit 1. Change no other expected value.
+      In tests/integration/test-feature-worktree.py add discard cases on that file's fixture: a clean linked worktree is removed and its branch deleted, printing DISCARDED and DELETED BRANCH, with git worktree list and git branch no longer showing them; a worktree with an untracked file exits 4 with a WOULD DISCARD line and leaves worktree and branch; the same with --discard-uncommitted removes both; --dry-run on a clean worktree prints both WOULD lines and removes nothing; a path that is not a linked worktree exits 3; --expect-worktree naming a different directory with the same basename exits 3 naming both paths and removes nothing; --expect-branch naming another branch exits 3 and removes nothing; with git config status.showUntrackedFiles no set in the fixture repository and an untracked file in the worktree, discard without --discard-uncommitted exits 4 with a WOULD DISCARD line naming that file and removes nothing; for the fleet pair both worktrees and the branch in both repositories are removed. Every discard invocation passes --expect-worktree and --expect-branch. remove's cases are unchanged.
+      In test-post-merge-sweep.py add the SC-04 case: a fixture repository with origin and a feature worktree on its branch, feature.json recording that branch, a notes/ship-review note committed on the branch, finalize run there against the stub gh, a squash merge of the branch into main committed in the main checkout, then the sweep driven the way this file's existing cases drive it, asserting ship received that note as --body-file, feature-worktree.py remove exited 0 and the worktree path is gone, with the test writing nothing into the worktree after finalize. Add the SC-18 case: a landed worktree whose landed plan.yaml reads abandoned is not passed to gh-sync.py ship (the sweep prints its no-ship line and no ship output appears), and still reaches the receipt gate and removal. Add the SC-22 case: the same fixture shape, feature.json recording the worktree's branch, with a feature record that passes the sweep's receipt gate as the SC-18 case stages it, abandon --yes run on the branch against the stub gh, a squash merge of the branch into main, then the sweep, asserting no ship output, feature-worktree.py remove exited 0 and the worktree path is gone, with the test writing nothing into the worktree after abandon. Add the SC-25 cases on the same fixture shape, feature.json recording the worktree's branch and no Build-entry receipt, running this file's installed fixture gh-sync.py against the stub gh: abandon --yes with one plan.yaml source under --close-sources closes the source, and then the worktree path is gone, git worktree list no longer lists it and the feature branch no longer exists; with an untracked file in the worktree and no --discard-uncommitted it exits 1 before any gh mutation, naming the file, with worktree and branch intact; with --discard-uncommitted the same fixture is discarded; with a stub whose source close fails it exits 1 with the FAILED kept line and worktree and branch intact; the dry run names the worktree and branch and deletes nothing; abandon --yes run through a gh-sync.py copy that sits inside the worktree exits 1 before any gh mutation. Add the SC-29 cases on the same fixture shape, each a separate case asserting exit 1, worktree and branch intact and, except the last, no gh mutation in the stub's call log: (a) a second checkout made with git clone of the fixture repository into another directory whose basename equals the linked worktree's, checked out on the branch feature.json records, with abandon --yes --close-sources run on that clone's feature directory by the installed gh-sync.py's absolute path: the output names the ineligible target and does not contain --discard-uncommitted, and both checkouts and the branch survive; (b) abandon --yes with no recorded parent and no --close-sources: the output names --close-sources and no deletion happens; (c) git config status.showUntrackedFiles no set in the fixture repository, an untracked file in the worktree and no --discard-uncommitted: the output names that file and contains --discard-uncommitted; (d) a stub whose issue comment fails while the source close succeeds: the close is in the call log, the FAILED kept line names the comment, and worktree and branch survive.
+      Change no other expected value; if another test file reddens, stop and report it.
+
+      10. Before committing, with HARNESS_AGENT_TYPE unset, run the verify block and both suites as T-01 states. Commit as [harness:t-02] FEAT-2643: finalize writes the final records before the merge; ship writes none; reject is deleted; abandon discards before signature and commits on the feature branch after.
+  - id: T-04
+    title: Delete the rejected station, the reject judgement kind and the orchestrator's rejected return
+    traces: [SC-12, SC-14, SC-15, SC-16, SC-26, SC-27, SC-28]
+    change_type: cross_module
+    execution_mode: main-session-direct
+    execution_reason: DEC-174 assigns the station table, validate-digest.py and the digest schemas it reads, enforcement surfaces, with their owning tests directly to the main session.
+    depends_on:
+    - T-02
+    status: ready
+    files:
+    - path: .claude/skills/harness/bin/factory_config.py
+      quote: first-run intake as wrong or superseded
+    - .claude/skills/harness/bin/plan_merge/stations.py#_review_complete
+    - path: .claude/skills/harness/bin/worktree_terminal.py
+      quote: a rejected or abandoned feature whose record has landed
+    - path: .claude/skills/harness/bin/feature_record/judgements.py
+      quote: JUDGEMENT_KINDS = (
+    - .claude/skills/harness/bin/validate-digest.py#_rejection_message
+    - path: .claude/skills/harness/schemas/digest/common.json
+      quote: '"const": "reject"'
+    - path: .claude/skills/harness/schemas/digest/harness-orchestrator.json
+      quote: '"const": "rejected"'
+    - path: .claude/skills/harness/schemas/feature.json
+      quote: ship threads it before the terminal status write
+    - path: .claude/skills/harness/templates/plan.yaml
+      quote: 'abandoned: planned, never built; rejected: wrong/superseded at first intake.'
+    - path: .omp/agents/harness-orchestrator.md
+      quote: when you reject the feature.
+    - tests/unit/test-factory-config.py
+    - tests/unit/test-digest-schemas.py
+    - tests/unit/test-feature-record.py
+    - tests/unit/test-gh-board.py
+    - tests/unit/test-handoff-done-when.py
+    - tests/integration/test-plan-merge.py
+    - tests/integration/test-worktree-terminal.py
+    - tests/integration/test-board-lifecycle.py
+    - tests/integration/test-validate-digest.py
+    - path: tests/integration/test-check-plan-routes.py
+      quote: def case_41_t04_task_station_vocabulary
+    verify: |
+      python3 -c 'import os,subprocess as s,sys;e=dict(os.environ);e.pop("HARNESS_AGENT_TYPE",None);[sys.exit("FAIL "+t) for t in ("tests/unit/test-factory-config.py","tests/unit/test-digest-schemas.py","tests/unit/test-feature-record.py","tests/unit/test-gh-board.py","tests/unit/test-handoff-done-when.py","tests/integration/test-plan-merge.py","tests/integration/test-worktree-terminal.py","tests/integration/test-board-lifecycle.py","tests/integration/test-validate-digest.py","tests/integration/test-check-plan-routes.py","tests/integration/test-validate-feature-json.py","tests/integration/test-check-omp-port.py") if s.run([sys.executable,t],env=e).returncode];print("all T-04 test files passed")'
+      python3 .claude/skills/harness/bin/gen-agent-output.py --check
+      python3 -c 'import sys;sys.path.insert(0,".claude/skills/harness/bin");import factory_config as f;n=tuple(r[0] for r in f.STATION_ROWS);ok=n==("backlog","plan","ready","building","review","done","abandoned") and f.TERMINAL_STATIONS==("abandoned",);sys.exit("FAIL stations "+repr(n)) if not ok else print("seven stations; abandoned is the one terminal station")'
+      python3 -c 'import json,os,re,subprocess as s,sys;os.environ.pop("HARNESS_AGENT_TYPE",None);sys.path.insert(0,".claude/skills/harness/bin");import shipped;D=shipped.default_branch();sys.exit("CENSUS FAIL: no default branch") if not D else None;refs=[r for r in ("refs/remotes/origin/"+D,"refs/heads/"+D) if s.run(["git","rev-parse","--verify","-q",r],capture_output=True).returncode==0];sys.exit("CENSUS FAIL: no default-branch ref resolves") if not refs else None;g=lambda *a:s.run(["git",*a],capture_output=True,check=True).stdout;ls={r:[x for x in g("ls-tree","-r","--name-only",r,".harness").decode().splitlines() if "/features/" in x and x.count("/")==4] for r in refs};plans=[(r,x) for r in refs for x in ls[r] if x.endswith("/plan.yaml")];recs=[(r,x) for r in refs for x in ls[r] if x.endswith("/feature.json")];bad=[r+":"+x for r,x in plans if re.search(r"^[ \t-]*status:[ \t]*rejected[ \t]*$",g("show",r+":"+x).decode("utf-8","replace"),re.M)]+[r+":"+x for r,x in recs if any(isinstance(j,dict) and j.get("kind")=="reject" for j in (json.loads(g("show",r+":"+x)).get("judgements") or []))];sys.exit("CENSUS FAIL "+repr(bad)) if bad or not plans else print("NO-REJECTED OK",len(plans),"plans",len(recs),"records on",",".join(refs))'
+      ! grep -qF -e "ship threads it before the terminal status write" -e record-pr -e '"reject"' .claude/skills/harness/schemas/feature.json
+    intent: |
+      Product checkout: the FEAT-2643 worktree /Users/molchairuangutai/GitHub/harness/.claude/worktrees/harness/FEAT-2643-ship-before-merge of the Harness repository itself, after T-02's commit. Edit only inside that worktree, through its .claude paths (.agents is a symlink to .claude). The Harness repository has no docs/spec.md, docs/decisions.md or docs/architecture.md; the governing record is .harness/harness/docs/DECISIONS.md (DEC-230, DEC-203, DEC-205, DEC-174) plus this feature's plan.yaml decision D-06 and notes/research-revise-c3-reject-census.md, whose census names every reader this task owns. Read them before editing. T-01 retired INV-44 and T-02 deleted gh-sync.py reject, so no remaining code writes or grades rejected.
+
+      1. factory_config.py: delete the ("rejected", False, "finished") row from STATION_ROWS and rewrite the comments above it so the board-column axis names abandoned (planned, never built — DEC-203) as the one station with no column, and the lifecycle axis says finished is done plus the one terminal name, abandoned, which can happen before execution. TERMINAL_STATIONS becomes ("abandoned",) by derivation; spell it nowhere.
+
+      2. Comments only. plan_merge/stations.py: _review_complete's docstring says done or abandoned; the _WORK_STARTED comment says abandoned can happen before execution, so a plan whose only non-ready tasks are abandoned resumes at ready; the _approval_reset_context comment says done or abandoned. worktree_terminal.py: the comment above the is_finished call names done and abandoned and cites DEC-260 instead of FEAT-1714. templates/plan.yaml: the station vocabulary comment lists the seven names and its gloss names only abandoned; the disposition comment says not yet done or abandoned.
+
+      3. feature_record/judgements.py: remove "reject" from JUDGEMENT_KINDS, leaving the six kinds in their order; feature-record.py's --kind choices follow by derivation. schemas/feature.json: remove "reject" from the judgements kind enum and its description, and rewrite the pr description: the feature's pull request number as recorded before DEC-260, or null; history only, written and read by no code since DEC-260, and recorded values on shipped features stay as they are.
+
+      4. The orchestrator's rejected return. schemas/digest/harness-orchestrator.json: remove "rejected" from the status enum, delete the judgement property, remove judgement from required, and delete the allOf block whose if names status rejected. schemas/digest/common.json: delete $defs/judgement. validate-digest.py: delete _rejection_message and the harness-orchestrator branch of _field_message that calls it, nothing else. Run python3 .claude/skills/harness/bin/gen-agent-output.py to regenerate .omp/agents/harness-orchestrator.md's output frontmatter; then, in its body, delete "judgement": "none" from the example and the judgement bullet, and make the status bullet: load the legal values from the canonical orchestrator schema; a ticket found wrong at first-run intake is awaiting_user with one question recommending gh-sync.py abandon with --superseded-by (D-06), never a terminal verdict of its own.
+
+      5. Tests. tests/unit/test-factory-config.py: TERMINAL_STATIONS is ("abandoned",), the station names are the seven in order, and the bucket rows lose rejected; every other assertion stays; the FEAT-1714 comments name DEC-260. tests/integration/test-plan-merge.py: the exit-4 legal-station line lists the seven names; the terminal-station loop accepts abandoned only; add separate cases that set-feature-station and set-task-station each refuse rejected with exit 4 and write nothing; the resume cases drop rejected, so ["done", "ready", "abandoned"] still resumes review and ["abandoned", "ready", "abandoned"] still resumes ready, with comments reworded. tests/integration/test-worktree-terminal.py: delete the FEAT-07-rejected-thing fixture and its check and the FEAT-72-plan-rejected case, keeping the abandoned and done cases. tests/integration/test-board-lifecycle.py: delete the FEAT-REJECTED audit case. tests/unit/test-handoff-done-when.py: delete the rejected satisfaction case, keeping the abandoned one. tests/unit/test-gh-board.py: reword the comment so only abandoned projects nothing. tests/unit/test-digest-schemas.py: replace test_reject_judgement_binds_to_status with a test that the orchestrator schema refuses status rejected and refuses any judgement key, and drop judgement from the orchestrator fixture. tests/unit/test-feature-record.py: replace the two reject-kind tests with one that feature-record.py judgement --kind reject exits 2 naming the six kinds and one that the strict schema refuses a judgements entry of kind reject. tests/integration/test-validate-digest.py: delete the FEAT-1714 reject block (_reject_digest and its cases), drop judgement from the harness-orchestrator fixture mapping, and add two cases that an orchestrator digest at status rejected and one carrying judgement: none are each refused. tests/integration/test-check-plan-routes.py, case_41a only: the legal tuple is the seven names ending at abandoned and its check name says the terminal station; T-01 owns every other line of that file. Change no other expected value; if another test file reddens, stop and report it.
+
+      6. Before committing, with HARNESS_AGENT_TYPE unset, run the verify block, whose fourth line is the one-time census that nothing on the default branch is at rejected or carries a reject judgement (keep its NO-REJECTED OK output with the receipt), then .agents/skills/harness/bin/run-unit-tests.py --kind unit and --kind integration from the worktree root; both exit 0 with no FAIL line except the four deliberate-mutant lines tests/unit/test-factory-claim-mutation.py prints at base. Commit as [harness:t-04] FEAT-2643: rejected is deleted; abandoned is the one terminal outcome.
+  - id: T-03
+    title: Rewrite the ship and abandon procedures, delete reject-path.md and the stale audit report, and record the change in DEC-252, DEC-200, DEC-203, DEC-230, DEC-138, DEC-238 and a new DEC-260
+    traces:
+    - SC-12
+    - SC-13
+    - SC-15
+    - SC-16
+    - SC-17
+    - SC-23
+    - SC-24
+    - SC-28
+    change_type: docs
+    execution_mode: main-session-direct
+    execution_reason: The doctrine and decision-record changes describe the DEC-174 enforcement change and land with it in the main session, as FEAT-2581's did.
+    depends_on:
+    - T-04
+    status: ready
+    files:
+    - path: .omp/commands/harness.md
+      quote: the main checkout is busy at ship
+    - path: .omp/commands/harness-ship.md
+      quote: before the PR — prune run evidence
+    - path: .claude/skills/harness/references/github-mirror.md
+      quote: are the main session's.
+    - path: .claude/skills/harness/references/distillation.md
+      quote: runs at MERGE, not at close-out
+    - path: .claude/skills/harness/references/reject-path.md
+      quote: it leaves the station
+    - path: README.md
+      quote: 'ship acceptance, '
+    - docs/invalid-states-audit.html
+    - path: .claude/skills/harness/SKILL.md
+      quote: Procedure and the return shape INV-44 grades
+    - path: .claude/skills/harness/references/ledger.md
+      quote: the source ticket was wrong at first-run intake
+    - path: .harness/glossary.md
+      quote: One of the eight names
+    - path: .harness/harness/docs/SPEC.md
+      quote: refused at intake as wrong or superseded
+    - .harness/harness/docs/DECISIONS.md
+    - .harness/harness/docs/DECISIONS-INDEX.md
+    verify: |
+      python3 .claude/skills/harness/bin/gen-decisions-index.py --stdout | diff - .harness/harness/docs/DECISIONS-INDEX.md
+      python3 -c 'import os,subprocess as s,sys;e=dict(os.environ);e.pop("HARNESS_AGENT_TYPE",None);[sys.exit("FAIL "+t) for t in ("tests/integration/test-gen-decisions-index.py","tests/integration/test-validate-feature-json.py","tests/unit/test-prune-run-evidence.py","tests/integration/test-check-instruction-paths.py") if s.run([sys.executable,t],env=e).returncode];print("all T-03 test files passed")'
+      grep -q "^## DEC-260 " .harness/harness/docs/DECISIONS.md && grep -q "^- DEC-260 @[0-9]* .* :: Ship writes done" .harness/harness/docs/DECISIONS-INDEX.md && grep -q "^## DEC-200 .*no longer recorded" .harness/harness/docs/DECISIONS.md && grep -q "Strike record under DEC-188" .harness/harness/docs/DECISIONS.md
+      for c in '"Shipped" is the station' 'Both checked only shipped features — a recorded pull request' "at ship, the mirror derives a feature's pull request number" 'Over recording the number when the pull request is OPENED.' 'Exactly one, not first match, and that is measured rather than cautious.' "DEC-138's write-only guarantee holds here, and what governs THIS read is the destination." 'The destination test is not all of write-only' 'SETTLED: this read sits INSIDE the read-back bound' 'No state check guards the recorded number.' '5. which merged pull request a recorded branch resolves to' 'is the fifth purpose above, which bounds its read to' 'What this gives up, stated once.' 'A rejection is decided only at first-run' 'terminal return additionally carries the closed inline mapping' 'The seven kinds are exhaustive' 'keep their checks (INV-44, INV-51)' 'An unopened mirror still abandons locally.' 'now EIGHT purposes' 'a failed source write does not suppress later sources or' 'Abandon prunes.'; do if grep -qF -- "$c" .harness/harness/docs/DECISIONS.md; then echo "clause still present: $c"; exit 1; fi; done
+      grep -q finalize .omp/commands/harness-ship.md && grep -q finalize .omp/commands/harness.md && grep -q finalize .claude/skills/harness/references/github-mirror.md && grep -q finalize .claude/skills/harness/references/distillation.md && grep -q finalize README.md
+      ! git grep -n -i -e 1986 -e "station PR" -e "chore/ship-" -e "plain .git clone" -e record-pr -- .omp/commands .claude/skills/harness/references .claude/skills/harness/SKILL.md README.md
+      python3 -c 'import re,sys;h=[l for l in open(".omp/commands/harness.md",encoding="utf-8") if "gh-sync.py abandon" in l];m=open(".claude/skills/harness/references/github-mirror.md",encoding="utf-8").read();k=open(".claude/skills/harness/SKILL.md",encoding="utf-8").read();d=open(".harness/harness/docs/DECISIONS.md",encoding="utf-8").read();sec=lambda n:(re.search(r"^## "+n+r" .*?(?=^## DEC-)",d,re.S|re.M) or re.search(r"^## "+n+r" .*",d,re.S|re.M)).group(0);bad=[n for n,ok in (("harness.md abandon row",len(h)==1 and all(w in h[0] for w in ("feature branch","commit","sweep","git diff --name-only","--superseded-by","--discard-uncommitted","feature-worktree.py discard","Build-entry receipt"))),("github-mirror.md abandon",all(w in m for w in ("feature branch","git diff --name-only","--superseded-by","--discard-uncommitted")) and "reject-path" not in m),("SKILL.md intake",all(w in k for w in ("awaiting_user","--superseded-by")) and "reject-path" not in k),("DEC-230 strike",all(w in sec("DEC-230") for w in ("Strike record under DEC-188","DEC-260","six kinds"))),("DEC-203 amendment",all(w in sec("DEC-203") for w in ("--superseded-by","feature-worktree.py discard","DEC-260","reason comment","seven live purposes"))),("DEC-238 amendment",all(w in sec("DEC-238") for w in ("Abandon prunes after signature.","feature-worktree.py discard","DEC-260","INV-51"))),("SKILL.md close-sources","--close-sources" in k and "station_only" in k),("DEC-138 amendment","--superseded-by" in sec("DEC-138")),("DEC-252 unchanged","INV-44" not in sec("DEC-252"))) if not ok];sys.exit("FAIL procedure text: "+repr(bad)) if bad else print("abandon procedure, intake text and decision amendments present")'
+      test ! -e docs/invalid-states-audit.html && ! git grep -n invalid-states-audit -- . ':(exclude).harness/*/features/*'
+      test ! -e .claude/skills/harness/references/reject-path.md
+      python3 -c 'import subprocess as s,sys;q=chr(39);b=chr(96);P="|".join(["\"rejected\"",q+"rejected"+q,b+"rejected"+b,"\"reject\"",q+"reject"+q,b+"reject"+b,"inv_44","_inv44","cmd_reject","reject-path","gh-sync[.]py reject","kind:? reject","status: rejected","rejected-shape","- rejected$","abandoned(, | and | or |/)rejected","abandoned [|] rejected"]);x=[":(exclude)"+e for e in (".harness/*/features/**",".harness/expertise/**",".harness/*/expertise/**",".harness/harness/docs/DECISIONS.md",".harness/harness/docs/DECISIONS-INDEX.md","tests/integration/fixtures/**","tests/unit/test-code-grade.py","tests/unit/test-digest-schemas.py","tests/unit/test-feature-record.py","tests/integration/test-plan-merge.py","tests/integration/test-validate-digest.py")];r=s.run(["git","grep","--untracked","-n","-I","-E",P,"--","."]+x,capture_output=True,text=True);sys.exit("FAIL census rc="+str(r.returncode)+" "+r.stdout[:2000]+r.stderr[:400]) if r.returncode!=1 or r.stdout else print("census: no reader of rejected or reject remains")'
+      ! grep -n -i "eight names" .harness/glossary.md
+    intent: |
+      Product checkout: the FEAT-2643 worktree /Users/molchairuangutai/GitHub/harness/.claude/worktrees/harness/FEAT-2643-ship-before-merge of the Harness repository itself, after T-04's commit. Edit only inside that worktree. The Harness repository has no docs/spec.md, docs/decisions.md or docs/architecture.md; the governing record is .harness/harness/docs/DECISIONS.md, whose DEC-188 and DEC-205 rules (strike a flat contradiction with a strike record, amend in place, state current truth) bind every edit here, plus this feature's plan.yaml decisions D-01 to D-06 and decisions_affected rows, notes/research-ship-before-merge.md and notes/research-revise-c3-reject-census.md. Write current truth in the house style of each file, putting code names in code formatting as the surrounding text does.
+
+      1. The ship sequence, stated once in .omp/commands/harness-ship.md and pointed to from elsewhere. tests/unit/test-prune-run-evidence.py pins that file: keep the On ship, before the PR — prune run evidence bullet, its paragraph beginning It keeps every validator-squad validate or fix run, both prune-run-evidence.py invocations and the prune commit name byte-identical and in their order, place the new steps after them, and never write the words git add anywhere in the file. The sequence, in the feature worktree: (1) prune run evidence as above; (2) gh-sync.py backlog WORKTREE-FEATURE-DIR for each accepted residual; (3) the feature-close distill per distillation.md (D-04); (4) commit everything in the feature directory, the newest notes/ship-review note included, so the worktree holds no uncommitted change; (5) gh-sync.py finalize WORKTREE-FEATURE-DIR, naming its refusals (a detached HEAD, the default branch, a branch other than the one feature.json records, a station other than review or done, a missing validate handoff); (6) push and open the one pull request; (7) merge, which stays the user's call, through merge-gate.py merge-distill when the PR carries Expertise changes (DEC-253); (8) git pull in the main checkout fires the post-merge sweep, which runs gh-sync.py ship (the ship-review comment from the newest notes/ship-review note, cards to Done, the milestone closed, GitHub closing the issues) and removes the worktree in one feature-worktree.py remove call.
+      In .omp/commands/harness.md: rewrite the shipped / PASS relay row to point at that sequence instead of running ship and backlog at the briefing; delete the pull request has merged row and the main checkout is busy at ship row entirely. In github-mirror.md replace record-pr with finalize in the list of the main session's subcommands, and say ship runs post-merge from the sweep, writes no file, and that nothing records the pull request number (DEC-260). In distillation.md retitle and reword the opening so distillation runs in the feature worktree after the operator's ship instruction and before finalize, its commits riding the feature's one pull request; the rest of the file is unchanged. In README.md, in the sentence beginning The main session owns, replace record-pr with finalize.
+      These instruction files keep no history of the old route: do not write the words station PR, chore/ship-, record-pr or 1986 in them, because DEC-260 carries that history.
+
+      2. The abandon procedure and the wrong-ticket intake (D-06). In .omp/commands/harness.md rewrite the user abandons the feature row as one row that keeps its existing description of the GitHub writes and says: run the main checkout's gh-sync.py by its absolute path as gh-sync.py abandon WORKTREE-FEATURE-DIR --reason-file PATH, with --superseded-by N or none and --close-sources as wanted, first without --yes and then with it; --superseded-by N puts Superseded by #N: before the reason on every comment and labels each abandoned ticket superseded, and none puts No successor was named: ; with --yes it refuses a detached HEAD, the default branch or any branch other than the one feature.json records before any GitHub write. Then the two paths, named by the Build-entry receipt. With no Build-entry receipt, before signature, it also refuses before any GitHub write, each with its own cause: when it would post no reason comment, so name the feature's ticket in plan.yaml source_issues and pass --close-sources; when the worktree it would delete is not the checkout it runs in on the branch feature.json records; and when the worktree holds uncommitted or untracked work, the planning artifacts included, unless --discard-uncommitted is given, the one refusal that names that flag. It then makes its GitHub writes and, only when every reason comment and close landed, deletes exactly that worktree and its branch through feature-worktree.py discard; GitHub is the record and there is no pull request. A failed reason comment or close keeps the worktree and branch, and abandon is re-run once the cause is fixed. With a Build-entry receipt, after signature, it records abandoned, prunes runs/ and commits that record on the feature branch; a feature with no live worktree because it already landed on the default branch first gets its recorded branch created from the default branch; then restore every path outside the feature directory to the default branch's content, commit that, and before opening the pull request check that git diff --name-only DEFAULT...HEAD lists only paths under the feature directory, a procedure step no gate enforces; push, open the pull request, and once it merges (the user's call) the post-merge sweep runs no ship for it and removes the worktree in one feature-worktree.py remove call. Keep gh-sync.py abandon on that row only, so no other line of the file contains that string. In github-mirror.md delete reject and reject-path.md from the opening list of callers and the two reject sentences from the checked label create row, keeping abandon's; where it describes abandon, say the same as the harness.md row in its own style, using the words feature branch, --superseded-by, --discard-uncommitted and the git diff --name-only check. Delete .claude/skills/harness/references/reject-path.md with git rm. In .claude/skills/harness/SKILL.md delete the reject-path.md row of the references table; rewrite the intake sentences so a source ticket found wrong on the first cycle of a plan or patch mission, already fixed, superseded, or refused by a later ruling, is returned before any lead is dispatched as awaiting_user with exactly one question recommending gh-sync.py abandon with --superseded-by naming the successor or none and --close-sources (DEC-230's asking rule), and saying that on the operator's yes, when no plan.yaml exists yet, the main session first writes the station-only plan.yaml (schema plan/1, feature, status plan, station_only true, source_issues holding that ticket, tasks empty) through plan-merge.py apply, so the abandon posts its reason on that ticket; abandon refuses a run before signature that would post no reason comment; drop the FEAT-1714 and INV-44 sentence; and in the station sentence make abandoned the one terminal station outside the board and delete the parenthesis about the reject path. In references/ledger.md delete the reject row and say six judgement kinds where it says seven. In .harness/glossary.md, Station: seven names without rejected, and only abandoned lacks a column (TERMINAL_STATIONS); Lifecycle bucket: the three buckets partition the seven names; finished: done and abandoned, finished not being evidence that work started because abandoned can happen before execution. In .harness/harness/docs/SPEC.md, in the station sections: eight becomes seven wherever it counts the station values, the vocabulary list and the station table lose rejected, the two terminal stations do not have columns becomes the terminal station abandoned has no column, abandoned and rejected are terminal stations with no board column becomes abandoned is the terminal station with no board column, and The two terminal outcomes remain distinguishable in plan.yaml rather than being folded into Done becomes An abandoned feature stays distinguishable from a shipped one in plan.yaml rather than being folded into Done.
+
+      3. DECISIONS.md, DEC-252. In Chose, replace the sentence that begins "Shipped" is the station and ends never through the strict plan loader with: A feature has shipped when its own plan.yaml reads done and the default branch's snapshot of the same plan.yaml reads done too: the remote-tracking default branch when it resolves, else the local one, and both when both resolve (DEC-260). Each read takes exactly one column-zero status: line, never the strict plan loader. In the INV-28 and INV-30 paragraph, replace its second sentence with: Both checked only shipped features: a recorded pull request number, which nothing records since DEC-260, and a closed milestone, which gh-sync.py ship closes. Retitle the paragraph headed What this gives up, stated once. as What this gave up, and what the PR window keeps. and replace its first two sentences with: A feature at done that has not shipped is in the PR window and keeps every check a feature at review gets, and INV-17 owes notes/handoff-validate.md there (DEC-260). Once it ships, the note is demanded nowhere and the validate seam is recorded by the validator's digest alone. Keep that paragraph's sentence about the strict loader.
+
+      4. DECISIONS.md, DEC-200. Retitle it: DEC-200 — Source tickets are mirrored from the signed plan; the pull request number is no longer recorded. Delete the paragraphs headed Chose, Over recording the number when the pull request is OPENED, Exactly one, not first match, DEC-138's write-only guarantee holds here, The destination test is not all of write-only, SETTLED: this read sits INSIDE the read-back bound, and No state check guards the recorded number. In their place, first in the entry, write one paragraph headed Strike record under DEC-188: this entry chose to derive a feature's pull request number at ship from its recorded branch and to write it to feature.json pr when exactly one merged pull request matched, and ruled that read inside DEC-138's write-only guarantee and DEC-203's read-back bound; DEC-260 removed the record, because nothing in bin/ read the number except its writer and a post-merge write would recreate the second writer DEC-260 removes, so those rulings govern nothing and are struck; the removed wording stays recoverable in git history; successor DEC-260. Keep the What else this pins, briefly paragraph and the All eleven previously null features paragraph as they stand.
+
+      5. DECISIONS.md, DEC-203. Retitle the section headed 5. The read-back bound, carried forward and now EIGHT purposes. as 5. The read-back bound, carried forward: seven live purposes and the retired fifth slot. Replace item 5 with: 5. retired by DEC-260: no tool reads which pull request a branch resolves to, and the number stays so the later purposes keep theirs (DEC-205); and replace the widening-precedent sentence with: The precedent for widening a purpose by naming a second caller was the fifth purpose, which bound its read to record-pr and to ship until DEC-260 retired it. In the dry-run paragraph of section 8, replace local station/pruning effects with local station/pruning effects after signature, or before signature the worktree and branch discard would delete, and replace a failed source write does not suppress later sources or local finalization. with a failed source write does not suppress later sources; after signature local finalization still follows, and before signature a reason comment or close that did not land keeps the worktree and branch (DEC-260). Replace the paragraph headed An unopened mirror still abandons locally. with one headed Abandon splits on the Build-entry receipt (DEC-260): with no receipt, which is every abandon before signature, --yes refuses before any GitHub write when it would post no reason comment, when the worktree discard would delete is not exactly the checkout abandon runs in on the branch feature.json records, and when the feature's worktrees hold uncommitted or untracked work unless --discard-uncommitted is given; it then makes its GitHub writes, and only when every reason comment and close landed deletes exactly that worktree and branch through feature-worktree.py discard, so GitHub is the record and nothing is committed; with a receipt it records abandoned before pruning runs/ under INV-51 and DEC-238 and commits that record on the feature's own branch, which lands with the branch's merge; on already-abandoned re-entry the station is not rewritten and retained runs/ is still pruned; neither path prevents explicit source disposal; gh-close-gate.py is unchanged. After the sentence ending no prefix, generated explanation or source-specific wording. add: The one exception is --superseded-by (DEC-260): with an issue number every comment, parent and sources alike, is Superseded by #N: followed by the reason file's bytes, and every ticket labelled abandoned is also labelled superseded; with none every comment begins No successor was named: and no superseded label is added.
+
+      6. DECISIONS.md, DEC-230, struck in part under DEC-188, with DEC-138 and DEC-252 amended in the same act. In DEC-230's Chose paragraph replace The seven kinds are exhaustive with The six kinds are exhaustive, end the kind list at amendment's parenthetical, and delete the sentences from A reject keeps that standard ledger entry through has cycles_used: 0. Replace the whole paragraph beginning A rejection is decided only at first-run with one paragraph headed Strike record under DEC-188: this entry also chose a seventh kind, reject, and a rejected terminal return carrying its own judgement mapping, status rejected and zero cycles, ending at the rejected station, with gh-sync.py reject's disposition rules, graded by INV-44; DEC-260 deleted all of it, because nothing was ever recorded at rejected, and folded its one distinct behaviour, the successor link, into gh-sync.py abandon --superseded-by; a ticket found wrong at first-run intake is now an awaiting_user return asking the operator under this entry's asking rule; the removed wording stays recoverable in git history; successor DEC-260. Keep every other sentence of DEC-230. In DEC-138, after the sentence that ends pointing at the approved artifact., add: The one assembled text is the fixed successor line gh-sync.py abandon --superseded-by puts before the operator's reason, Superseded by #N: or No successor was named: , with the reason itself posted unchanged after it (DEC-203, DEC-260). In DEC-252's Unchanged paragraph replace the terminal stations abandoned and rejected keep their checks (INV-44, INV-51) with the terminal station abandoned keeps its check (INV-51). In DEC-238, retitle the bullet headed Abandon prunes. as Abandon prunes after signature. and add after its first sentence: Before signature abandon writes no station and prunes nothing: once its reason comments and closes landed on GitHub it deletes the worktree, runs/ included, through feature-worktree.py discard (DEC-260). Keep the INV-51 sentence and every other DEC-238 sentence.
+
+      7. Append DEC-260 at the end of DECISIONS.md, titled: DEC-260 — Ship writes the feature's final records on its branch before the merge; shipped is derived from the default branch. Use sections Chose, Over, Because, Unchanged and Record, in the style of DEC-259. Chose: D-01 to D-06 in prose, plus the eight-step ship sequence in one sentence; D-06 says rejected, gh-sync.py reject, INV-44, the reject judgement kind and the orchestrator's rejected return are deleted, abandoned being the one terminal outcome besides shipping; abandon gains --superseded-by; under --yes it runs only on the feature's own branch, the one feature.json records, refusing elsewhere before any GitHub write; with no Build-entry receipt, before signature, it refuses before any GitHub write when it would post no reason comment, when the discard target is not exactly its own checkout on the recorded branch, and on uncommitted or untracked work unless --discard-uncommitted is given, then makes its GitHub writes and, only when every reason comment and close landed, deletes exactly that worktree and branch through feature-worktree.py discard, GitHub being the record; with a receipt it commits abandoned and the runs/ prune on the branch, the pull request is restricted to the feature directory by a procedure step no gate enforces, and the merge and the sweep land and remove it; and a ticket found wrong at intake is an awaiting_user question recommending abandon with --superseded-by and --close-sources, the main session first writing a station-only plan.yaml naming the ticket when none exists. Over: a shipped station and a seventh board column (operator, rejected as vocabulary plus a column on every repository and in every harness.json); making feature-worktree.py remove tolerate the divergence (2627, superseded); keeping the clean-clone station PR (1986); reading directory presence or the tree at HEAD as landed, since a PR merge-ref checkout tracks the feature before the merge and a feature's records can land before its work ships; recording the pull request number on the branch after the PR opens, rejected because it needs a second post-open commit whose silent failure leaves the merged record incomplete, for a field nothing reads; keeping rejected as a second terminal outcome, rejected because it was never used and its only distinct behaviour was the successor link; committing a pre-signature abandon on its branch, rejected because DEC-220's receipt gate keeps such a branch from ever merging; running abandon from any checkout, rejected because its record then never reached the default branch and its worktree was never removed. Because: two writers made the worktree and main differ on every ship, which cost a clean clone, a second PR and a manual sync on BUG-2565, BUG-2566 and FEAT-2581 (2026-11-27/28; issues 2643, 2627, 2454), and abandon left its record uncommitted wherever it ran. Unchanged: done is the final stored station; the six board columns and every harness.json github.board.stations; ship as the sole writer of the Done card station (DEC-203); best-effort GitHub writes (DEC-138, DEC-146); abandon's prune with its station after signature (DEC-238); the shared Build-entry receipt predicate, so INV-37, merge-gate and the sweep refuse a record with no receipt exactly as before (DEC-220); who writes Expertise and how (DEC-145, DEC-253); retained run evidence (DEC-257); the 45 shipped features need no migration; abandoned keeps its check (INV-51). Record: FEAT-2643 (issue 2643), plan decisions D-01 to D-06, signed by the operator; executed main-session-direct under DEC-174. Refs: DEC-138, DEC-145, DEC-153, DEC-174, DEC-188, DEC-200, DEC-203, DEC-205, DEC-220, DEC-230, DEC-238, DEC-252, DEC-253, DEC-257. Issue numbers take the file's usual hash-prefixed form.
+
+      8. Run .claude/skills/harness/bin/gen-decisions-index.py. Then hand-write the ruling text after the :: on four rows. DEC-260: Ship writes done and the backlog receipt on the feature branch before the merge; shipped is done there and on the default branch's snapshot; the PR number is no longer recorded; post-merge ship is GitHub-only and the clean-clone station PR is gone; rejected is deleted; abandon discards before signature and commits on the feature branch after. DEC-252: check-state checks nothing for a shipped feature, done on its branch and on the default branch's snapshot, each read from one plan.yaml status line; a done feature not yet shipped keeps every review check; INV-24/29/52 read shipped records only as comparison data; INV-28 and INV-30 retire. DEC-200: Source tickets mirror the signed plan's source_issues, refreshed by re-running open; the PR-number record is struck (DEC-260). DEC-203: Ship alone writes Done; abandonment returns cards to Backlog after close and disposes sources only with --close-sources --yes; before signature it deletes the worktree and branch after its GitHub writes, after signature it commits abandoned on the feature branch; --superseded-by carries the successor link; shared-ticket risk is operator-owned. Leave every other row's ruling text as the generator and its author left it. Then rerun gen-decisions-index.py --stdout and confirm it equals the file.
+
+      9. Delete docs/invalid-states-audit.html with git rm: it is a FEAT-33 point-in-time report that still says cmd_ship calls _record_pr, and no live file references it. Name it nowhere outside this feature's directory, DECISIONS.md included.
+
+      10. Directive carried to ship, not acted on here: this feature's feature-close distillation (sequence step 3, D-04) revisits harness-orchestrator Expertise G-06 and G-10 (ship from the main checkout; the worktree refusal), which the new flow contradicts (operator ruling OQ-9). Write no Expertise file in this task.
+
+      11. With HARNESS_AGENT_TYPE unset, run the verify block, then .agents/skills/harness/bin/run-unit-tests.py --kind unit and --kind integration from the worktree root on the final tree; both exit 0 with no FAIL line except the four deliberate-mutant lines tests/unit/test-factory-claim-mutation.py prints at base. Commit as [harness:t-03] FEAT-2643: the ship and abandon sequences, DEC-230's struck reject clause and DEC-260.

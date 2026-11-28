@@ -1,0 +1,104 @@
+{
+  "feature_id": "FEAT-2643-ship-before-merge",
+  "branch": "feat/FEAT-2643-ship-before-merge",
+  "pr": null,
+  "review_sha": "none",
+  "cycles_used": 0,
+  "max_total_cycles": 10,
+  "runs": [
+    {
+      "id": "2026-11-28-01-plan-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T03:21:14+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-01-plan-product/digest.md",
+        "sha256": "5268e501ba93484945c6e107756a19d693d4ae92cdb8265038416510ab5cc489"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T04:57:43+00:00"
+    },
+    {
+      "id": "2026-11-28-02-plan-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T04:57:27+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-02-plan-product/digest.md",
+        "sha256": "7ab701cdb2bfe11641c64be76743d64e6cad64b4878f770faf53a191c4195d4d"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T05:36:13+00:00"
+    },
+    {
+      "id": "2026-11-28-03-plan-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T05:36:19+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-03-plan-product/digest.md",
+        "sha256": "1e2575b0394894ab531f631c67d1af87d9e1bf2bbfb77ac216190542fb71fc09"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T13:22:55+00:00"
+    }
+  ],
+  "judgements": [
+    {
+      "at": "2026-11-28T03:21:16+00:00",
+      "by": "operator",
+      "kind": "mission",
+      "decision": "plan",
+      "reason": "changes check-state is_shipped, gh-sync ship and post-merge-sweep, adds a pre-merge verb and reverses FEAT-2206's one-line rule: enforcement surfaces plus a decision record (grilling 2026-11-28)"
+    }
+  ],
+  "mission": "plan",
+  "rework": {
+    "rounds": 3,
+    "wall_clock_minutes": 0,
+    "decision": "notes/answers-2026-11-28-plan-escalate.md"
+  },
+  "signed_task_hashes": {
+    "T-01": "b9b630e6220e572837f36d20a432d50d10d9cdc24f7f608b52ea7b2f5b0f83dc",
+    "T-02": "a224a04c3f4cb0da2395327fc8846c6b92c3c80784170d099c015db78ba64425",
+    "T-04": "b99c0910930dc27b82200b1eef7c7468acb85a81ab99372eb8d9af1690ec531a",
+    "T-03": "b28579ee758f8807d7b00b02d65b3f3d0db76057c56f7c98ff8547aa1c49d241"
+  },
+  "github": {
+    "milestone": 150,
+    "parent": 2672,
+    "attached": [
+      "T-01",
+      "T-02",
+      "T-04",
+      "T-03"
+    ],
+    "issues": {
+      "T-01": 2673,
+      "T-02": 2674,
+      "T-03": 2676,
+      "T-04": 2675
+    },
+    "source_issues": [
+      2643
+    ],
+    "typed": {
+      "T-01": true,
+      "T-02": true,
+      "T-03": true,
+      "T-04": true,
+      "parent": true
+    },
+    "build_entry": "opened",
+    "repo": "mruangutai/harness"
+  }
+}

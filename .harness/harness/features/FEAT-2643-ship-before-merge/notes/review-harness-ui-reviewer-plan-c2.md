@@ -1,0 +1,1 @@
+Mode A — PASS, out of scope: the cycle-2 plan changes CLI behavior, procedures, and verification, and removes an unreferenced point-in-time HTML audit; it leaves no visual UI change for a `DESIGN.md` contract to cover.
