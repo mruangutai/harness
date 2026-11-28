@@ -110,6 +110,13 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T17:34:22+00:00"
+    },
+    {
+      "id": "distill-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "PENDING",
+      "started_at": "2026-11-28T17:39:34+00:00"
     }
   ],
   "judgements": [
@@ -203,6 +210,13 @@
       "kind": "amendment",
       "decision": "GC-2: T-03 intake-abandon text records feature.json branch before the station-only plan.yaml",
       "reason": "Accepted at plan run 03 (notes/answers-2026-11-28-plan-escalate.md); landed in SKILL.md and DEC-262 D-06 during fix c1/c3"
+    },
+    {
+      "at": "2026-11-28T17:39:34+00:00",
+      "by": "operator",
+      "kind": "regate",
+      "decision": "accepted by ruling; proceed to ship",
+      "reason": "fix c3 FAIL accepted after fix c4 by advisor ruling (notes/answers-2026-11-28-fix-c3-advisor.md); feature-close distill at ship"
     }
   ],
   "mission": "plan",
