@@ -9,13 +9,14 @@ and appended to ONE ordered event list, so a case asserts what was written, in w
 which arguments. No corpus lookup is modelled: confirmation, not discovery, is the guard
 (BUG-2161 D-01).
 
-python3 stdlib only. importlib loading and reporting follow tests/unit/test-gh-sync-build-entry.py.
+python3 stdlib only. gh-sync.py loads through unit_support.load_script.
 End-to-end subprocess coverage with the fake gh lives in tests/integration/test-gh-sync-abandon.py.
 
     ./test-gh-sync-abandon-sources.py    -> exit 0 all pass, 1 otherwise
 """
+from unit_support import load_script
+
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -28,9 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / ".claude" / "skills" / "harness" / "bin"
 sys.path.insert(0, str(BIN))
 
-_spec = importlib.util.spec_from_file_location("_ghs_abandon_sources", str(BIN / "gh-sync.py"))
-gh_sync = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gh_sync)
+gh_sync = load_script("gh-sync.py")
 
 failures = []
 REPO = "implentio/fake"
