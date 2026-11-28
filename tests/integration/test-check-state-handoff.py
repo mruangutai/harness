@@ -14,8 +14,8 @@ import os
 import subprocess
 import sys
 import tempfile
-from check_state_support import (check_state_mutant,
-                                 check_state_owner, isolated_bin, run, _root_env)
+from check_state_support import (check_state_mutant, check_state_owner, isolated_bin,
+                                 land_on_main, run, _root_env)
 from check_support import Checks
 from harness_config_support import write_config
 
@@ -43,11 +43,14 @@ NO_MODE = MSD.replace("    execution_mode: main-session-direct\n", "")
 _G_NUMBER = itertools.count(1)
 
 
-def _g_build(feat, status, notes=(), tasks=None):
-    """One INV-17 fixture with a strict feature record and canonical plan station."""
+def _g_build(feat, status, notes=(), tasks=None, land=False):
+    """One INV-17 fixture with a strict feature record and canonical plan station; `land`
+    commits it on main, so a done feature reads shipped (DEC-262)."""
     with tempfile.TemporaryDirectory() as tmp:
         _handoff_fixture(tmp, status, {f"handoff-{n}.md": G_NOTE for n in notes}, feat,
                          plan_tail=STATION_ONLY if tasks is None else tasks)
+        if land:
+            land_on_main(tmp)
         return run(tmp)[1]
 
 
@@ -95,9 +98,9 @@ def case_g_firing():
         check_g(f"INV-17 RAISES for {feat} at Review with no notes: no id is exempt",
                 all(f"notes/handoff-{s}.md is missing" in out for s in ("plan", "build")), out)
 
-    # 3 — Done is shipped, and a shipped feature is checked for nothing (DEC-252): no note is
-    # owed there, the validate note included.
-    out = _g_build("FEAT-TEST", "Done", notes=("plan", "build"))
+    # 3 — Done on the branch AND on main is shipped, and a shipped feature is checked for
+    # nothing (DEC-252, DEC-262): no note is owed there, the validate note included.
+    out = _g_build("FEAT-TEST", "Done", notes=("plan", "build"), land=True)
     check_g("INV-17 owes nothing at Done: a shipped feature is not checked",
             "handoff-" not in out, out)
 

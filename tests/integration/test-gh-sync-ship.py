@@ -1,32 +1,187 @@
 #!/usr/bin/env python3
-"""`gh-sync.py ship` against a board: the done-station writes, the open-child hold, the
-audit, and the terminal-station commit.
+"""`gh-sync.py ship` and `finalize` against a board: the done-station writes, the open-child
+hold, the audit, ship's shipped gate (DEC-262), and finalize's commit on the feature branch.
 
 Split out of test-gh-sync.py (issue #1527); the cases, their assertions and their
 subprocess invocations are unchanged. Shared fixtures live in gh_sync_support.py.
 
     ./test-gh-sync-ship.py    -> exit 0 all pass, 1 otherwise
 """
-import integration_support  # noqa: F401  (puts bin/ and tests/ on sys.path)
+import os as _anchor_os, sys as _anchor_sys
+_anchor_tests = _anchor_os.path.dirname(_anchor_os.path.abspath(__file__))
+_anchor_root = _anchor_os.path.abspath(_anchor_os.path.join(_anchor_tests, "..", ".."))
+_anchor_bin = _anchor_os.path.join(_anchor_root, ".claude", "skills", "harness", "bin")
+_anchor_sys.path.insert(0, _anchor_bin)
+_anchor_sys.path.insert(0, _anchor_tests)
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 
 from gh_sync_support import (
-    FAKE_GH_SHIP, FAKE_GH_STATIONS, HERE, SYNC, calls, check, edits_to, install_gh,
-    moved_to_done, read_feature_json, read_plan_station, report, run, ship_env, stage_ship)
-from git_support import commit_all, git, git_out, init_repo
+    FAKE_GH_SHIP, FAKE_GH_STATIONS, HERE, SYNC, calls, check, edits_to, head, install_gh,
+    land_on_main, moved_to_done, on_feature_branch, read_feature_json, read_plan_station, report,
+    run, ship_env, stage_ship, stage_station, write_validate_handoff)
+from offline_gh_support import assert_sentinel_unused, offline_gh_env
 
 
-def _committed_ship(tmp, feat_name):
-    """A stations-board ship fixture for #41 under parent #40, committed into a fresh repo."""
+def _snapshot(feat):
+    return {n: open(os.path.join(feat, n), "rb").read()
+            for n in ("plan.yaml", "feature.json", "backlog-issues.json")
+            if os.path.isfile(os.path.join(feat, n))}
+
+
+def _git_out(tmp, *args):
+    return subprocess.run(["git", "-C", tmp, *args], capture_output=True, text=True).stdout.strip()
+
+
+def _cause_first(text, cause):
+    """CAUSE appears, and before every remedy phrase present."""
+    remedies = [i for i in (text.find("Remedy"), text.find("Land the"),
+                            text.find("Run finalize")) if i >= 0]
+    return cause in text and (not remedies or text.index(cause) < min(remedies))
+
+
+def _stage_finalize(tmp, name, station="review", validated=True):
+    """A feature at STATION on its recorded feature branch, with an uncommitted
+    backlog-issues.json, ready for finalize."""
     install_gh(tmp, FAKE_GH_STATIONS)
-    feat = stage_ship(tmp, feat_name, {"T-01": 41})
-    init_repo(tmp, "main")
-    commit_all(tmp, "fixture")
+    feat = stage_station(tmp, name, [("T-01", "done")], issues={"T-01": 41}, plan_station=station)
+    if validated:
+        write_validate_handoff(feat)
+    on_feature_branch(tmp, feat)
+    open(os.path.join(feat, "backlog-issues.json"), "w").write("{}\n")
     return feat
+
+
+# The branch carries one merged pull request, so the ship that recorded `pr` (before DEC-262)
+# would have written feature.json: the byte-identity below is discriminating, not a no-op.
+_MERGED_PR_STUB = FAKE_GH_STATIONS.replace(
+    'case "$1 $2" in',
+    'case "$*" in\n  *"pr list"*) echo \'[{"number": 99}]\'; exit 0 ;;\nesac\ncase "$1 $2" in', 1)
+
+
+def _sc03_shipped_writes_nothing():
+    with tempfile.TemporaryDirectory() as tmp:
+        install_gh(tmp, _MERGED_PR_STUB)
+        feat = stage_ship(tmp, "FEAT-50-writes-nothing", {"T-01": 41}, parent=40, milestone=7)
+        open(os.path.join(feat, "backlog-issues.json"), "w").write("{}\n")
+        fj = os.path.join(feat, "feature.json")
+        doc = read_feature_json(fj)
+        doc.update(branch="feat/FEAT-50-writes-nothing", pr=None)
+        with open(fj, "w", encoding="utf-8") as target:
+            json.dump(doc, target, indent=2)
+        land_on_main(tmp)
+        before, head_before = _snapshot(feat), head(tmp)
+        r = run(["ship", feat], tmp, ship_env(tmp, "40=Review 41=Review"))
+        check("SC-03: ship exits 0 on a shipped feature", r.returncode == 0, r.stdout + r.stderr)
+        check("SC-03: plan.yaml, feature.json and backlog-issues.json are byte-identical and "
+              "HEAD is unchanged after ship",
+              _snapshot(feat) == before and len(before) == 3 and head(tmp) == head_before,
+              r.stdout[-400:])
+
+
+def _sc03_worktree_copy_proceeds():
+    with tempfile.TemporaryDirectory() as tmp:
+        install_gh(tmp, FAKE_GH_STATIONS)
+        wt = os.path.join(tmp, ".claude", "worktrees", "harness", "FEAT-53-in-a-worktree")
+        os.makedirs(wt)
+        feat = stage_ship(wt, "FEAT-53-in-a-worktree", {"T-01": 41}, parent=40, milestone=7)
+        r = run(["ship", feat], tmp, ship_env(wt, "40=Review 41=Review",
+                                              FACTORY_GH=os.path.join(tmp, "gh")))
+        check("SC-03: a worktree copy of a shipped feature proceeds (the #1986 refusal is gone)",
+              r.returncode == 0 and moved_to_done(calls(tmp)) >= {40, 41},
+              (r.stdout + r.stderr)[-400:])
+
+
+def _sc03_never_merged_refused():
+    with tempfile.TemporaryDirectory() as tmp:
+        install_gh(tmp, FAKE_GH_STATIONS)
+        feat = stage_station(tmp, "FEAT-54-never-merged", [("T-01", "done")],
+                             issues={"T-01": 41}, plan_station="done")
+        write_validate_handoff(feat)
+        subprocess.run(["git", "-C", tmp, "init", "-q", "-b", "main"], capture_output=True)
+        subprocess.run(["git", "-C", tmp, "-c", "user.email=f@e.invalid", "-c", "user.name=f",
+                        "commit", "-q", "--allow-empty", "-m", "empty"], capture_output=True)
+        r = run(["ship", feat], tmp, ship_env(tmp, "40=Review 41=Review"))
+        check("SC-03: a done feature absent from main exits 1, names it not shipped, and makes "
+              "no gh call",
+              r.returncode == 1 and "not shipped" in r.stdout + r.stderr and calls(tmp) == [],
+              f"exit {r.returncode}; calls={calls(tmp)!r}; out={(r.stdout + r.stderr)[-300:]!r}")
+
+
+def _sc03_unshipped_without_auth():
+    with tempfile.TemporaryDirectory() as tmp:
+        feat = stage_station(tmp, "FEAT-55-unshipped-no-auth", [("T-01", "done")],
+                             issues={"T-01": 41}, plan_station="review")
+        write_validate_handoff(feat)
+        install_gh(tmp, FAKE_GH_STATIONS.replace('"auth status") exit 0', '"auth status") exit 1'))
+        r = run(["ship", feat], tmp, ship_env(tmp, "40=Review 41=Review"))
+        both = r.stdout + r.stderr
+        check("SC-03: an unshipped feature with gh unauthenticated exits 1 with the not-shipped "
+              "cause and no SKIP line",
+              r.returncode == 1 and "not shipped" in both and "gh-sync: SKIP" not in both,
+              f"exit {r.returncode}; out={both[-300:]!r}")
+
+
+def _sc01_finalize_commits():
+    with tempfile.TemporaryDirectory() as tmp:
+        feat = _stage_finalize(tmp, "FEAT-60-finalize")
+        head_before = head(tmp)
+        r = run(["finalize", feat], tmp)
+        files = _git_out(tmp, "show", "--name-only", "--format=", "HEAD").split()
+        check("SC-01: finalize exits 0 and plan.yaml reads done",
+              r.returncode == 0 and read_plan_station(feat) == "done", r.stdout + r.stderr)
+        names = {os.path.basename(f) for f in files}
+        check("SC-01: exactly one new commit, holding plan.yaml and backlog-issues.json",
+              _git_out(tmp, "rev-parse", "HEAD~1") == head_before
+              and {"plan.yaml", "backlog-issues.json"} <= names, repr(files))
+        check("SC-01: finalize makes no gh call", calls(tmp) == [], repr(calls(tmp)))
+        head_after = head(tmp)
+        r2 = run(["finalize", feat], tmp)
+        check("SC-01: a second finalize prints already committed and leaves HEAD unchanged",
+              r2.returncode == 0 and "already committed" in r2.stdout and head(tmp) == head_after,
+              r2.stdout + r2.stderr)
+
+
+_FINALIZE_REFUSALS = (
+    ("validate handoff absent", dict(validated=False), None, "validation incomplete"),
+    ("on main", {}, ["checkout", "-q", "main"], "default branch"),
+    ("on a detached HEAD", {}, ["checkout", "-q", "--detach"], "detached HEAD"),
+    ("at a station other than review or done", dict(station="building"), None, "'building'"),
+    ("on a branch other than the recorded one", {},
+     ["checkout", "-q", "-b", "feat/other-feature"], "not the branch feature.json records"),
+)
+
+
+def _sc02_finalize_refused(label, kwargs, git_args, cause):
+    with tempfile.TemporaryDirectory() as tmp:
+        feat = _stage_finalize(tmp, "FEAT-61-refused", **kwargs)
+        if git_args:
+            subprocess.run(["git", "-C", tmp, *git_args], capture_output=True)
+        before, head_before = _snapshot(feat), head(tmp)
+        r = run(["finalize", feat], tmp)
+        both = r.stdout + r.stderr
+        check(f"SC-02: finalize {label} exits 1, cause before remedy, files and HEAD unchanged",
+              r.returncode == 1 and _cause_first(both, cause)
+              and _snapshot(feat) == before and head(tmp) == head_before,
+              f"exit {r.returncode}; out={both[-400:]!r}")
+
+
+def _cases_ship_writes_nothing():
+    """SC-03: ship writes no file and refuses an unshipped feature before any GitHub call."""
+    for case in (_sc03_shipped_writes_nothing, _sc03_worktree_copy_proceeds,
+                 _sc03_never_merged_refused, _sc03_unshipped_without_auth):
+        case()
+
+
+def _cases_finalize():
+    """SC-01 and SC-02: finalize writes done and commits the records on the feature branch."""
+    _sc01_finalize_commits()
+    for refusal in _FINALIZE_REFUSALS:
+        _sc02_finalize_refused(*refusal)
 
 
 def main():
@@ -79,10 +234,9 @@ def main():
                 ship_env(tmpS2, "40=Review 41=Review 99=Backlog",
                          children={40: [41], 41: [99]}))
         logS2 = calls(tmpS2)
-        doneS2 = moved_to_done(logS2)
         check("ship D-10: a task sub-issue reaches Done regardless of what sub_issues would say "
               "about it",
-              41 in doneS2, "done=%s" % sorted(doneS2))
+              41 in moved_to_done(logS2), "done=%s" % sorted(moved_to_done(logS2)))
         check("ship D-10: ship makes NO sub_issues read for a task sub-issue - the depth-1 "
               "exemption is a saved call, not just a skipped branch",
               not any("issues/41/sub_issues" in l for l in logS2), str(logS2))
@@ -96,9 +250,8 @@ def main():
                          children={40: [78, 77, 41]}))
         logS3 = calls(tmpS3)
         heldS3 = [l for l in r.stdout.splitlines() if l.startswith("gh-sync: HELD — ")]
-        doneS3 = moved_to_done(logS3)
         check("ship HELD: the parent is NOT moved to Done",
-              40 not in doneS3, "done=%s" % sorted(doneS3))
+              40 not in moved_to_done(logS3), "done=%s" % sorted(moved_to_done(logS3)))
         check("ship HELD: exactly ONE held line, naming the LOWEST-numbered open child",
               len(heldS3) == 1 and "#40 waiting on open child #77" in heldS3[0],
               "%r stdout=%r" % (heldS3, r.stdout))
@@ -169,10 +322,10 @@ def main():
         r = run(["ship", featS8], tmpS8,
                 ship_env(tmpS8, "40=Review 41=Review", children={40: [41]},
                          SHIP_SUBISSUES_FAIL="40"))
-        doneS8 = moved_to_done(calls(tmpS8))
         check("ship UNKNOWN: a sub_issues read that fails leaves the card UNMOVED - unknown is "
               "never childless",
-              40 not in doneS8, "done=%s" % sorted(doneS8))
+              40 not in moved_to_done(calls(tmpS8)),
+              "done=%s" % sorted(moved_to_done(calls(tmpS8))))
         check("ship UNKNOWN: it prints one stderr line naming the issue",
               "#40" in r.stderr and "child list unreadable" in r.stderr, repr(r.stderr))
         # THE REPORT IS THE POINT, not the exit code. An earlier cut printed the stderr line and
@@ -320,120 +473,8 @@ def main():
           "cmd_ship's own local",
           len(_doneRefsSD) == 1, repr(_doneRefsSD))
 
-    # ==========================================================================================
-    # FEAT-41 T-10: the two ship defects.
-    # ==========================================================================================
-
-    # ---- DEFECT ONE: the terminal station write is COMMITTED ---------------------------------
-    # It used to be left in the working tree, so the default branch read a non-terminal station
-    # while the board read the done column — the INV-26 violation check-state.py reported against
-    # FEAT-40 and issue 842. This asserts the file is CLEAN AGAINST HEAD after a successful ship,
-    # which is the property the violation's absence actually depends on.
-    with tempfile.TemporaryDirectory() as tmpC:
-        featC = _committed_ship(tmpC, "FEAT-50-commit-station")
-        rC = run(["ship", featC], tmpC, ship_env(tmpC, "40=Review 41=Review"))
-        planC = os.path.join(featC, "plan.yaml")
-        dirtyC = git_out(tmpC, "status", "--porcelain", "--", planC)
-        check("T-10 defect one: after a successful ship the station file is CLEAN against HEAD",
-              rC.returncode == 0 and dirtyC == "",
-              f"exit {rC.returncode}; dirty={dirtyC!r}; out={rC.stdout[-500:]!r}")
-        check("T-10 defect one: ship names the commit it made",
-              "station done committed as" in rC.stdout, f"out={rC.stdout[-500:]!r}")
-        logC = git_out(tmpC, "log", "-1", "--format=%s")
-        check("T-10 defect one: the commit subject names the feature and the station",
-              logC == "FEAT-50-commit-station: station done at ship", f"subject={logC!r}")
-        # ONLY SHIP'S OWN FILES — plan.yaml and, when `_record_pr` wrote one, feature.json
-        # (#1853). A ship that swept in whatever the operator had staged would be a worse
-        # surprise than the uncommitted station this fixes.
-        filesC = git(tmpC, "show", "--name-only", "--format=", "HEAD").stdout.split()
-        check("T-10 defect one: the commit carries the plan and nothing outside ship's two files",
-              any(f.endswith("plan.yaml") for f in filesC)
-              and all(f.endswith(("plan.yaml", "feature.json")) for f in filesC),
-              f"files={filesC}")
-
-    # BUG-1114: THE SAME SHIP WITH A **RELATIVE** FEATURE DIR MUST ALSO COMMIT.
-    #
-    # The case above passes an ABSOLUTE feat_dir, because `stage_ship` builds one from a
-    # TemporaryDirectory. That is why this bug shipped invisibly: `_commit_terminal_station` sets
-    # `git -C <feature dir>` and then passes the pathspec AS GIVEN, so a RELATIVE dir makes git resolve
-    # the pathspec against `-C` and produce a doubled path that does not exist. `git status` prints a
-    # warning to stderr, stdout reads EMPTY, and the function concludes the file is clean:
-    #
-    #     gh-sync: station already committed — ... plan.yaml is clean against HEAD
-    #
-    # It then returns WITHOUT committing, at exit 0. Measured on FEAT-41's real ship: relative left
-    # plan.yaml dirty and reported success; absolute committed as b3e943ca.
-    #
-    # This case runs with cwd=tmp — that is the whole point, since the defect only exists when the
-    # pathspec is resolved somewhere other than the repo root. Same fixture, same assertions, one
-    # changed argument.
-    with tempfile.TemporaryDirectory() as tmpR:
-        featR = _committed_ship(tmpR, "FEAT-52-relative-dir")
-        _relR = os.path.relpath(featR, tmpR)
-        rR = run(["ship", _relR], tmpR, ship_env(tmpR, "40=Review 41=Review"), cwd=tmpR)
-        planR = os.path.join(featR, "plan.yaml")
-        dirtyR = git_out(tmpR, "status", "--porcelain", "--", planR)
-        check("BUG-1114: a ship given a RELATIVE feature dir still COMMITS the station",
-              rR.returncode == 0 and dirtyR == "",
-              f"exit {rR.returncode}; dirty={dirtyR!r}; out={rR.stdout[-600:]!r}")
-        check("BUG-1114: and it does not claim the station was already committed when it was not",
-              "already committed" not in rR.stdout and "station done committed as" in rR.stdout,
-              f"out={rR.stdout[-600:]!r}")
-        logR = git_out(tmpR, "log", "-1", "--format=%s")
-        check("BUG-1114: the commit subject is the same one the absolute path produces",
-              logR == "FEAT-52-relative-dir: station done at ship", f"subject={logR!r}")
-
-    # THE DISCRIMINATOR FOR "ONLY ONE FILE": an unrelated dirty file must survive the ship
-    # uncommitted. Without this the case above passes against a `git commit -a`.
-    with tempfile.TemporaryDirectory() as tmpD:
-        featD = _committed_ship(tmpD, "FEAT-51-only-one")
-        bystander = os.path.join(tmpD, "BYSTANDER.md")
-        open(bystander, "w").write("edited by the operator, never staged by ship\n")
-        git(tmpD, "add", bystander)
-        rD = run(["ship", featD], tmpD, ship_env(tmpD, "40=Review 41=Review"))
-        stillD = git_out(tmpD, "status", "--porcelain", "--", bystander)
-        check("T-10 defect one DISCRIMINATOR: an unrelated STAGED file is NOT swept into the "
-              "station commit — it is still uncommitted afterwards",
-              rD.returncode == 0 and stillD != "",
-              f"exit {rD.returncode}; bystander status={stillD!r}")
-
-    # IDEMPOTENT. ship runs again and finds nothing to commit; that is not a failure and it says so.
-    with tempfile.TemporaryDirectory() as tmpE:
-        featE = _committed_ship(tmpE, "FEAT-52-twice")
-        run(["ship", featE], tmpE, ship_env(tmpE, "40=Review 41=Review"))
-        rE2 = run(["ship", featE], tmpE, ship_env(tmpE, "40=Review 41=Review"))
-        check("T-10 defect one: a SECOND ship commits nothing and says the file is already clean",
-              rE2.returncode == 0 and "already committed" in rE2.stdout,
-              f"exit {rE2.returncode}; out={rE2.stdout[-400:]!r}")
-
-    # ---- DEFECT TWO: ship REFUSES a feature dir inside a worktree ----------------------------
-    with tempfile.TemporaryDirectory() as tmpW:
-        install_gh(tmpW, FAKE_GH_STATIONS)
-        # The owner checkout, with the worktrees segment underneath it, is what makes
-        # harness_boundary.worktree_owner able to name the main-checkout path.
-        owner = os.path.join(tmpW, "owner")
-        init_repo(owner, "main")
-        wt_root = os.path.join(owner, ".claude", "worktrees", "harness", "FEAT-53-in-a-worktree")
-        os.makedirs(wt_root)
-        featW = stage_ship(wt_root, "FEAT-53-in-a-worktree", {"T-01": 41})
-        rW = run(["ship", featW], tmpW, ship_env(wt_root, "40=Review 41=Review",
-                                                  FACTORY_GH=os.path.join(tmpW, "gh")))
-        check("T-10 defect two: ship REFUSES a feature dir inside a worktree, exit 1",
-              rW.returncode == 1, f"exit {rW.returncode}; out={(rW.stdout + rW.stderr)[-500:]!r}")
-        outW = rW.stdout + rW.stderr
-        # THE REASON COMES FIRST. A refusal that says only what to use instead is
-        # indistinguishable from a stuck gate, and an agent reading it as one retries elsewhere.
-        check("T-10 defect two: the refusal STATES THE REASON — the worktree is about to be "
-              "deleted, so the station would not survive",
-              "about to be deleted" in outW and "would not survive" in outW,
-              f"out={outW[-500:]!r}")
-        check("T-10 defect two: the refusal names the equivalent path in the MAIN CHECKOUT",
-              "main checkout" in outW, f"out={outW[-500:]!r}")
-        # A REFUSAL, NOT A SKIP. skip() exits 0 and post-merge-sweep.py reads a SKIP as
-        # "nothing went wrong" — it would delete the worktree, taking the station with it.
-        check("T-10 defect two: it is a REFUSAL and not a SKIP — the sweep must not read this as "
-              "permission to delete",
-              "gh-sync: SKIP" not in outW, f"out={outW[-500:]!r}")
+    _cases_ship_writes_nothing()
+    _cases_finalize()
 
     # ---- THE SWEEP'S POSITIVE-SIGNAL GATE IS UNCHANGED --------------------------------------
     # post-merge-sweep.py gates worktree removal on the ABSENCE of `gh-sync: SKIP` and
@@ -538,67 +579,6 @@ def main():
               f"exit {rX.returncode}; station={read_plan_station(featX)!r}; "
               f"out={(rX.stdout + rX.stderr)[-400:]!r}")
 
-    # NO GIT REPOSITORY AT ALL: the commit cannot succeed, and the sweep's two signal words must
-    # still be absent from the output so the failure stays confined to this one line.
-    with tempfile.TemporaryDirectory() as tmpN:
-        install_gh(tmpN, FAKE_GH_STATIONS)
-        featN = stage_ship(tmpN, "FEAT-55-no-git", {"T-01": 41})
-        rN = run(["ship", featN], tmpN, ship_env(tmpN, "40=Review 41=Review"))
-        bothN = rN.stdout + rN.stderr
-        check("T-10: with NO git repository the station commit fails LOUDLY but does not change "
-              "the exit status",
-              rN.returncode == 0 and "WARNING" in bothN, f"exit {rN.returncode}; out={bothN[-600:]!r}")
-        check("T-10: and that failure line contains NEITHER sweep signal word, so an uncommitted "
-              "station cannot cancel a worktree removal",
-              "gh-sync: SKIP" not in bothN and "gh-sync: FAILED" not in bothN,
-              f"out={bothN[-600:]!r}")
-
-    # ---------------------------------------------------------------------------------------------
-    # FEAT-41 F-01: A STATION WRITE THAT NEVER REACHED DISK MUST BE VISIBLE TO THE SWEEP.
-    #
-    # Found by the validation panel, not by this suite, and the gap IS the finding: no case here
-    # drove either failure branch of `_record_station`, so nothing measured what post-merge-sweep.py
-    # would then do. The sweep gates worktree REMOVAL on the ABSENCE of two literals from ship's
-    # combined output. A station that was never recorded anywhere is exactly the case where the
-    # standing worktree is the only surviving evidence -- so that failure line must carry one of
-    # those literals, or the sweep deletes the tree and takes the only record with it. Irreversible.
-    #
-    # THE LITERALS ARE READ OUT OF THE SWEEP, NEVER RETYPED. This is a contract between two files,
-    # and a test holding its own copy of the string keeps passing while the real gate drifts away.
-    #
-    # THE ASYMMETRY WITH `_commit_terminal_station` IS DELIBERATE, and it is asserted immediately
-    # above (T-10): an UNCOMMITTED station is a recoverable bookkeeping miss and must NOT cancel a
-    # removal. Written-nowhere and written-but-uncommitted are different failures whose correct
-    # answers are opposite. Do not "fix" the two into agreement.
-    # ---------------------------------------------------------------------------------------------
-    _GATE_LITERALS = re.findall(r'if "([^"]+)" in combined:',
-                                open(os.path.join(HERE, "post-merge-sweep.py")).read())
-
-    check("F-01 fixture: the sweep's gate literals are discoverable in post-merge-sweep.py, so this "
-          "case cannot pass by asserting against a string nothing actually reads",
-          len(_GATE_LITERALS) >= 2, repr(_GATE_LITERALS))
-
-    for _labelF, _breakF in (("absent plan.yaml", "unlink"),
-                             ("set-feature-station exits non-zero", "garble")):
-        with tempfile.TemporaryDirectory() as tmpF:
-            install_gh(tmpF, FAKE_GH_STATIONS)
-            featF = stage_ship(tmpF, "FEAT-98-station-write-fails", {"T-01": 41}, parent=40)
-            planF = os.path.join(featF, "plan.yaml")
-            if _breakF == "unlink":
-                os.remove(planF)
-            else:
-                # A LIST WHERE A MAPPING BELONGS. plan-merge.py validates the parsed result before
-                # replacing the file, so this drives the non-zero-exit branch rather than the
-                # absent-file one -- two different prints, both of which the sweep must see.
-                open(planF, "w").write("- not a mapping\n")
-            rF = run(["ship", featF], tmpF, ship_env(tmpF, "40=Review 41=Review"))
-            bothF = rF.stdout + rF.stderr
-            check(f"F-01 ({_labelF}): ship says the station was not recorded",
-                  "not recorded" in bothF, f"exit {rF.returncode}; out={bothF[-700:]!r}")
-            check(f"F-01 ({_labelF}): and that line carries a literal post-merge-sweep.py gates on, "
-                  f"so the sweep keeps the worktree holding the only record of the station",
-                  any(lit in bothF for lit in _GATE_LITERALS),
-                  f"gates={_GATE_LITERALS} out={bothF[-700:]!r}")
     return report()
 
 

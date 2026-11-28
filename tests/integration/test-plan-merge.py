@@ -930,23 +930,30 @@ def case_illegal_station_exit_4():
                 r = run_verb(verb, "--file", plan, *extra, "--station", bad)
                 check(f"{verb} exits 4 on the illegal station {bad!r}", r.returncode == 4,
                       f"rc={r.returncode} {r.stderr!r}")
-                check(f"{verb}'s exit-4 line lists the legal stations for {bad!r}, rejected included",
+                check(f"{verb}'s exit-4 line lists the seven legal stations for {bad!r}",
                       all(st in r.stderr for st in
-                          ("backlog", "plan", "ready", "building", "review", "done", "abandoned",
-                           "rejected")),
+                          ("backlog", "plan", "ready", "building", "review", "done", "abandoned")),
                       r.stderr)
                 check(f"{verb} writes nothing when {bad!r} is refused", read(plan) == before)
-        # Every TERMINAL_STATIONS name is legal for both verbs even though none is a board station.
-        for station in ("abandoned", "rejected"):
-            r = run_verb("set-task-station", "--file", plan, "--task", "T-01", "--station", station)
-            check(f"set-task-station ACCEPTS {station}, a terminal station", r.returncode == 0,
-                  f"rc={r.returncode} {r.stderr!r}")
-            r = run_verb("set-feature-station", "--file", plan, "--station", station)
-            check(f"set-feature-station ACCEPTS {station} (FEAT-1714 T-03: reject's one station write)",
-                  r.returncode == 0 and yaml.safe_load(read(plan)).get("status") == station,
-                  f"rc={r.returncode} {r.stderr!r}")
+        _rejected_refused_abandoned_accepted(plan, before)
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def _rejected_refused_abandoned_accepted(plan, before):
+    """DEC-262: rejected is no longer a station, so each verb refuses it with exit 4 and writes
+    nothing; abandoned, the one terminal station, is legal for both though not a board station."""
+    for verb, extra in (("set-task-station", ["--task", "T-01"]), ("set-feature-station", [])):
+        r = run_verb(verb, "--file", plan, *extra, "--station", "rejected")
+        check(f"{verb} refuses rejected with exit 4 and writes nothing (DEC-262)",
+              r.returncode == 4 and read(plan) == before, f"rc={r.returncode} {r.stderr!r}")
+    r = run_verb("set-task-station", "--file", plan, "--task", "T-01", "--station", "abandoned")
+    check("set-task-station ACCEPTS abandoned, the terminal station", r.returncode == 0,
+          f"rc={r.returncode} {r.stderr!r}")
+    r = run_verb("set-feature-station", "--file", plan, "--station", "abandoned")
+    check("set-feature-station ACCEPTS abandoned, the terminal station",
+          r.returncode == 0 and yaml.safe_load(read(plan)).get("status") == "abandoned",
+          f"rc={r.returncode} {r.stderr!r}")
 
 
 def case_sign_approval():
@@ -3731,14 +3738,14 @@ def case_bug1699_approval_reset_classifies_active_station():
         _delete_t02_with_resume(plan, "building", ["ready", "ready"], "building")
         _delete_t02_with_resume(plan, "ready", ["done", "ready"], "building")
         _delete_t02_with_resume(plan, "review", ["done", "abandoned"], "review")
-        # FEAT-61 T-02: review completes on every FINISHED station, so a rejected task no longer
-        # demotes an interrupted review to building. The deleted T-02 is the live one; what
-        # remains is [done, rejected].
-        _delete_t02_with_resume(plan, "review", ["done", "ready", "rejected"], "review")
-        # FEAT-61 T-02: finished is NOT evidence that work started — abandoned happens before
-        # execution and rejected at intake. [abandoned, rejected] alone resumes ready, never
-        # building; a `_work_started` derived from FINISHED_STATIONS would redden this.
-        _delete_t02_with_resume(plan, "ready", ["abandoned", "ready", "rejected"], "ready")
+        # FEAT-61 T-02: review completes on every FINISHED station, so an abandoned task does
+        # not demote an interrupted review to building. The deleted T-02 is the live one; what
+        # remains is [done, abandoned].
+        _delete_t02_with_resume(plan, "review", ["done", "ready", "abandoned"], "review")
+        # FEAT-61 T-02: finished is NOT evidence that work started — abandoned can happen before
+        # execution. [abandoned, abandoned] alone resumes ready, never building; a
+        # `_work_started` derived from FINISHED_STATIONS would redden this.
+        _delete_t02_with_resume(plan, "ready", ["abandoned", "ready", "abandoned"], "ready")
     finally:
         shutil.rmtree(root, ignore_errors=True)
 

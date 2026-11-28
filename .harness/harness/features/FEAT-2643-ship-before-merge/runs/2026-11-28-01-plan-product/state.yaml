@@ -1,0 +1,113 @@
+schema_version: 2
+run_id: 2026-11-28-01-plan-product
+run_uid: 9f114cdb28444951a8d1e4e694b44701
+feature: FEAT-2643-ship-before-merge
+squad: product
+host: harness-product-lead
+status: complete
+verdict: ESCALATE
+severity_max: high
+digest: .harness/harness/features/FEAT-2643-ship-before-merge/runs/2026-11-28-01-plan-product/digest.md
+steps:
+  - id: draft
+    persona: harness-pm
+    seq: 1
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/BRIEF.md
+      - .harness/harness/features/FEAT-2643-ship-before-merge/plan.yaml
+    mutates_repo: true
+    on_fail: halt
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/BRIEF.md
+    note: 17 SCs, 3 tasks all main-session-direct, plan-merge check exit 0, DEC-260 proposed; Q-01 distill timing blocking
+  - id: scope
+    persona: harness-code-reviewer
+    seq: 2
+    depends_on: [draft]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-code-reviewer-plan-c1.md
+    mutates_repo: false
+    on_fail: loop_back
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-3
+    completed_at: seq-4
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-code-reviewer-plan-c1.md
+    note: valid return; 5 high substance findings routed to apply, not loop_back
+  - id: should-not-exist
+    persona: fable-advisor
+    seq: 2
+    depends_on: [draft]
+    outputs: []
+    mutates_repo: false
+    on_fail: loop_back
+    status: complete
+    verdict: ran
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-3
+    completed_at: seq-4
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/runs/2026-11-28-01-plan-product/panel-c1.md
+    note: 3 findings transcribed into panel-c1.md
+  - id: design
+    persona: harness-ui-reviewer
+    seq: 2
+    depends_on: [draft]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-ui-reviewer-plan-c1.md
+    mutates_repo: false
+    on_fail: loop_back
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    max_cycles: 1
+    dispatched_at: seq-3
+    completed_at: seq-4
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-ui-reviewer-plan-c1.md
+    note: self-scoped out, no UI
+  - id: apply
+    persona: harness-pm
+    seq: 3
+    depends_on: [scope, should-not-exist, design]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/BRIEF.md
+      - .harness/harness/features/FEAT-2643-ship-before-merge/plan.yaml
+    mutates_repo: true
+    on_fail: halt
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    redispatches: 1
+    dispatched_at: seq-5
+    completed_at: seq-6
+    redispatched_at: seq-9
+    recompleted_at: seq-10
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/BRIEF.md
+    note: 10 findings applied; record-panel and check exit 0; D-02 dropped; redispatch reconciled research note only
+  - id: goalcheck
+    persona: harness-pm
+    seq: 4
+    depends_on: [apply]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/research-FEAT-2643-ship-before-merge-goalcheck-plan.md
+    mutates_repo: false
+    on_fail: halt
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    dispatched_at: seq-7
+    completed_at: seq-8
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/research-FEAT-2643-ship-before-merge-goalcheck-plan.md
+    note: operator pass, code maintainer partial pending D-01 ruling, orchestrator pass

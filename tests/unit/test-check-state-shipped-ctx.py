@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """check_state's context drops shipped features before anything reads them (FEAT-2206 SC-01).
 
-"Shipped" is one lenient read of a plan.yaml's top-level `status:` line equal to `done`. These
-tests build the real `check_state.ctx.Ctx` in-process over synthetic feature directories and
-record every file the construction opens with a Python audit hook, so "shipped records are not
-opened" is observed rather than inferred.
+"Shipped" is derived (DEC-262): a plan.yaml whose one top-level `status:` line reads `done` here
+AND on the default branch's snapshot. Every fixture tree is therefore a real git repository with
+its features committed on `main`. These tests build the real `check_state.ctx.Ctx` in-process
+over synthetic feature directories and record every file the construction opens with a Python
+audit hook, so "shipped records are not opened" is observed rather than inferred.
 
 CHECK_STATE_BIN_DIR points the import at another bin directory (a baseline export) so the same
 assertions can be shown failing against the code before the change.
@@ -16,6 +17,7 @@ import contextlib
 import json
 import os
 import sys
+import subprocess
 import tempfile
 
 BIN_DIR = os.environ.get("CHECK_STATE_BIN_DIR") or str(BIN)
@@ -72,6 +74,15 @@ def _tree(root, plans=PLANS, feature_json=None):
         _write(os.path.join(d, "STATE.md"), "# STATE\n")
         doc = (feature_json or {}).get(fid, {"feature_id": fid, "branch": "none"})
         _write(os.path.join(d, "feature.json"), doc if isinstance(doc, str) else json.dumps(doc))
+    _land_on_main(root)
+
+
+def _land_on_main(root):
+    """Commit the whole fixture tree on `main`, so its done features are shipped (DEC-262)."""
+    for args in (["init", "-q", "-b", "main"], ["config", "user.email", "fixture@example.invalid"],
+                 ["config", "user.name", "fixture"], ["config", "commit.gpgsign", "false"],
+                 ["add", "-A"], ["commit", "-q", "-m", "fixture"]):
+        subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
 
 
 _LIVE = None  # the list recording opens while _opens() is active

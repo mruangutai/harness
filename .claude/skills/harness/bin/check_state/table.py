@@ -20,7 +20,7 @@ from check_state.feature_record import (
     inv_8,
 )
 from check_state.host import inv_19, inv_42, inv_45, inv_48
-from check_state.plan import inv_3, inv_32, inv_34, inv_35, inv_4, inv_44, inv_5, inv_51
+from check_state.plan import inv_3, inv_32, inv_34, inv_35, inv_4, inv_5, inv_51
 from check_state.run_state import inv_15, inv_16, inv_36, inv_46
 from check_state.seams import inv_17
 from check_state.worktrees import inv_25, inv_27, inv_29, inv_31
@@ -225,10 +225,6 @@ INVARIANTS = (
         Inv("INV-51", inv_51, "feature", (_PLAN_YAML, "path:.harness/*/features/*/runs/*/"),
             "an abandoned feature carries no runs/ evidence", "DEC-238"),
     )),
-    Group("rejected-shape", (
-        Inv("INV-44", inv_44, "feature", (_FEATURE_JSON, _PLAN_YAML, _BRIEF),
-            "a REJECTED record has exactly one shape: one run, zero cycles, a reject judgement, nothing signed", "DEC-230"),
-    )),
 )
 
 # Retired numbers stay in the catalogue so `--list` and old digests resolve; a retired number
@@ -237,6 +233,7 @@ RETIRED = {
     "INV-9": "DEC-233 — host enforcement moved to OMP; INV-45 grades the port surface",
     "INV-10": "check-docs.sh struck — a decision the tree contradicts is removed, not marked stale",
     "INV-13": "DEC-256 — the validated loader defaults an absent github block and refuses sync without a pinned repo",
-    "INV-28": "DEC-252 — a shipped feature is checked for nothing; gh-sync.py ship records the PR",
+    "INV-28": "DEC-252 — a shipped feature is checked for nothing; nothing records the PR since DEC-262",
     "INV-30": "DEC-252 — a shipped feature is checked for nothing; gh-sync.py ship closes the milestone",
+    "INV-44": "DEC-262 — rejected is deleted; abandoned is the one terminal outcome besides shipping",
 }

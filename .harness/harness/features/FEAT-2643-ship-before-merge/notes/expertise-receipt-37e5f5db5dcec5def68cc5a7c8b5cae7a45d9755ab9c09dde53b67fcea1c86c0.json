@@ -1,0 +1,68 @@
+{
+  "batches": [
+    {
+      "after_sha256": "7be54fc1263569d4b6bd26f3322f0100422f221a29c1d108336f9aa14302b93f",
+      "before_sha256": "f232ffd46f68001042acc5cbcfb20ceab7148122ef0819816bcf5a3f2ab927bd",
+      "destination": ".harness/expertise/harness-ui-reviewer.md",
+      "id": "62d58288ad5f6c7722e9aab198b866fba2263b126311396af6b107a0aa212f3c",
+      "ops": [
+        {
+          "op": "drop",
+          "section": "Gotchas",
+          "target": "G-03",
+          "why": "Generic self-consistency advice is less actionable than checking the full operator transcript across refusal paths."
+        },
+        {
+          "op": "drop",
+          "section": "Gotchas",
+          "target": "G-15",
+          "why": "G-02 already calls for explicit non-applicability on text-only surfaces; this duplicate yields to a distinct refusal-copy check."
+        },
+        {
+          "entry": "WHEN a plan prescribes refusal copy for a destructive operation DO trace each suggested remedy through the retry before sign-off. Check that it clears the stated blocker and that the retry preserves what the remedy told the operator to keep.",
+          "op": "add",
+          "section": "Gotchas",
+          "target": "G-16",
+          "why": "Initial validation found that following signed advice cleared a guard but left saved work on the branch that the retry removed. Fix-cycle review also found a generic remedy that did not clear one of its stated blockers."
+        },
+        {
+          "entry": "WHEN reviewing next-step text after a CLI refusal DO check the complete transcript for both local and delegated refusals. A parent command can still print a generic confirmation or retry footer after a subprocess has refused.",
+          "op": "add",
+          "section": "Gotchas",
+          "target": "G-17",
+          "why": "The local footer fix closed the original path, but the code and security reviewers found that a refusal from the discard subprocess still fell through to the footer."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a review artifact makes two claims about the same commit or fact in different sections DO cross-check the later inference against the earlier measured finding before finalizing — an unreconciled contradiction inside your own document is a real defect, not just a cross-artifact risk.",
+          "section": "Gotchas",
+          "target": "G-03"
+        },
+        {
+          "original": "WHEN a diff changes non-rendering tool behavior DO distinguish user-visible policy outcomes from visual UI; report accessibility, theme, focus, and layout as not applicable when no visual surface exists, not as visually passed.",
+          "section": "Gotchas",
+          "target": "G-15"
+        },
+        {
+          "original": null,
+          "section": "Gotchas",
+          "target": "G-16"
+        },
+        {
+          "original": null,
+          "section": "Gotchas",
+          "target": "G-17"
+        }
+      ],
+      "recorded_at_ns": 1795888229428661000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2643-ship-before-merge",
+  "parent_id": "FEAT2643DistillValidator",
+  "persona": "harness-ui-reviewer",
+  "runtime_id": "FEAT2643DistillValidator.FuzzyErmine",
+  "schema": 1
+}

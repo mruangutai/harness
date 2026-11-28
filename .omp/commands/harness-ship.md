@@ -54,3 +54,25 @@ Read `.omp/commands/harness.md` and follow it with **mission: ship**. The differ
   and `.run-identity.json` survives — check-state pins each recorded run's digest as cycle
   evidence (#2177). Commit the removal as `[harness:human] <flow-id>: prune run evidence at
   ship`.
+
+- **Then the rest of the ship sequence, in the feature worktree, in this order (DEC-262).** The
+  prune above is step 1.
+  2. `gh-sync.py backlog <worktree-feature-dir> <nature>:<title> ...` (nature: `bug`, `chore` or
+     `enhancement`) for the residual findings the user accepted as backlog; it records each
+     receipt in `backlog-issues.json`.
+  3. The feature-close distill, per `references/distillation.md` (DEC-262).
+  4. Commit everything in the feature directory, the newest `notes/ship-review-*.md` included, so
+     the worktree holds no uncommitted change.
+  5. `gh-sync.py finalize <worktree-feature-dir>` records `done` and commits the final records on
+     the feature branch. It refuses a detached HEAD, the default branch, a branch other than the
+     one `feature.json` records, a station other than `review` or `done`, and a missing
+     `notes/handoff-validate.md`. A second run reports the records already committed and changes
+     nothing.
+  6. Push the branch and open the feature's one pull request.
+  7. Merge — the user's call, never automatic — through `merge-gate.py merge-distill` when the PR
+     carries Expertise changes (DEC-253).
+  8. `git pull` in the main checkout fires the post-merge sweep. It runs `gh-sync.py ship` (the
+     ship-review comment from the newest `notes/ship-review-*.md`, every card to `Done`, the
+     milestone closed, GitHub closing the issues) and removes the worktree in one
+     `feature-worktree.py remove` call. Ship writes no file; it refuses a feature that is not
+     `done` both on its branch and on the default branch.

@@ -378,6 +378,11 @@ def _run_merge_and_check(tmp, origin, label, expect_removed):
     _git(["checkout", "-qb", "topic"], cwd=clone)
     _commit_done_feature(clone, feature_id)
     dest = add_worktree(clone, feature_id, "harness", f"wt-{label}", "topic", git=_git)
+    # FEAT-2643 (DEC-262): shipped means done on origin/main as well as on main, so the topic
+    # lands on the origin first, as a merged pull request would, before the local merge.
+    _git(["push", "-q", "origin", "topic"], cwd=clone)
+    _git(["merge", "-q", "--ff-only", "topic"], cwd=origin)
+    _git(["fetch", "-q", "origin"], cwd=clone)
     _git(["checkout", "-q", "main"], cwd=clone)
 
     r = subprocess.run(["git", "merge", "topic"], cwd=clone, capture_output=True, text=True,

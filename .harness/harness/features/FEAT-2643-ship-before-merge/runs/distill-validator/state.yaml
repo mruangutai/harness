@@ -1,0 +1,72 @@
+schema_version: 2
+run_id: distill-validator
+run_uid: 38a5b2ceb72d44498855b45319348f2e
+feature: FEAT-2643-ship-before-merge
+squad: validator
+host: harness-validator-lead
+team: distill
+status: blocked
+verdict: BLOCKED
+digest: .harness/harness/features/FEAT-2643-ship-before-merge/runs/distill-validator/digest.md
+steps:
+  - id: distill-qa
+    persona: harness-qa
+    seq: 1
+    depends_on: []
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    dispatched_at: seq-1
+    completed_at: seq-2
+    note: 4 craft replaces (P-10, G-06, G-12, G-01); counts unchanged
+    evidence:
+      batch: 535190c487e915f38b5cf8379089a51848bb8592ea4ce13f727b32c15e58d484
+  - id: distill-code
+    persona: harness-code-reviewer
+    seq: 1
+    depends_on: []
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    dispatched_at: seq-1
+    completed_at: seq-2
+    note: 3 drops 3 adds (P-17, G-16, O-12); counts unchanged
+    evidence:
+      batch: 06765a63bc3487b351ac391e76dc6a89a14348912e18c3ffb52867586e0ee311
+  - id: distill-security
+    persona: harness-security-reviewer
+    seq: 1
+    depends_on: []
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    dispatched_at: seq-1
+    completed_at: seq-2
+    note: 2 craft replaces (P-09, G-11); counts unchanged
+    evidence:
+      batch: 1aace4178f65d6f75e1eee424f20cdd18163de1ed68d787dccfed0fad769e6ae
+  - id: distill-ui
+    persona: harness-ui-reviewer
+    seq: 1
+    depends_on: []
+    mutates_repo: false
+    status: blocked
+    verdict: BLOCKED
+    dispatched_at: seq-1
+    completed_at: seq-2
+    redispatches: 1
+    redispatched_at: seq-3
+    recompleted_at: seq-4
+    note: ops applied (drop G-03, G-15; add G-16, G-17); both returns refused 6x, contract violation
+    evidence:
+      batch: 62d58288ad5f6c7722e9aab198b866fba2263b126311396af6b107a0aa212f3c
+  - id: distill-goalcheck
+    persona: harness-pm
+    seq: 1
+    depends_on: []
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    dispatched_at: seq-1
+    completed_at: seq-2
+    note: no ops; candidate covered by craft P-07 and P-03

@@ -1,0 +1,292 @@
+{
+  "feature_id": "FEAT-2643-ship-before-merge",
+  "branch": "feat/FEAT-2643-ship-before-merge",
+  "pr": null,
+  "review_sha": "2648acdd7cd673937e9e7245aecdacf255b84813",
+  "cycles_used": 1,
+  "max_total_cycles": 10,
+  "runs": [
+    {
+      "id": "2026-11-28-01-plan-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T03:21:14+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-01-plan-product/digest.md",
+        "sha256": "5268e501ba93484945c6e107756a19d693d4ae92cdb8265038416510ab5cc489"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T04:57:43+00:00"
+    },
+    {
+      "id": "2026-11-28-02-plan-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T04:57:27+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-02-plan-product/digest.md",
+        "sha256": "7ab701cdb2bfe11641c64be76743d64e6cad64b4878f770faf53a191c4195d4d"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T05:36:13+00:00"
+    },
+    {
+      "id": "2026-11-28-03-plan-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "ESCALATE",
+      "started_at": "2026-11-28T05:36:19+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-03-plan-product/digest.md",
+        "sha256": "1e2575b0394894ab531f631c67d1af87d9e1bf2bbfb77ac216190542fb71fc09"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T13:22:55+00:00"
+    },
+    {
+      "id": "2026-11-28-04-validate-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "FAIL",
+      "started_at": "2026-11-28T15:25:38+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-04-validate-validator/digest.md",
+        "sha256": "f106b1247f30c67d333435cd4cf02e622eb0d3d22625f289f2efa261fd7e28b1"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T15:46:37+00:00"
+    },
+    {
+      "id": "2026-11-28-05-fix-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "FAIL",
+      "started_at": "2026-11-28T16:01:36+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-05-fix-validator/digest.md",
+        "sha256": "09215800ac9bd772b3b553a49a5cdb7a1d03dc51a2eb722a31efd48cfaa71210"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T16:33:13+00:00"
+    },
+    {
+      "id": "2026-11-28-06-fix-c2-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "FAIL",
+      "started_at": "2026-11-28T16:33:28+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-06-fix-c2-validator/digest.md",
+        "sha256": "c5974aef86912df9aef7762461017a3a3cb874437e0fdc988c7bd6f794fc0a9d"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T17:11:57+00:00"
+    },
+    {
+      "id": "2026-11-28-07-fix-c3-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "FAIL",
+      "started_at": "2026-11-28T17:13:00+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-07-fix-c3-validator/digest.md",
+        "sha256": "4d8724ba6d593b2dad6130e1edb788ede47c0aa677d9889ad5b9b0bc716e0d0c"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T17:34:22+00:00"
+    },
+    {
+      "id": "distill-product",
+      "squad": "product",
+      "agent": "harness-product-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-28T17:39:34+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-product/digest.md",
+        "sha256": "d3a2d88659033347d24e84b1ce166e12c29852f9b643e37250369f508101bd37"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T17:46:34+00:00"
+    },
+    {
+      "id": "distill-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "BLOCKED",
+      "started_at": "2026-11-28T17:46:36+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/distill-validator/digest.md",
+        "sha256": "3f5bd28d04030a3b8a68d8f1c6af418e4b5e796bad9bfd83b934717880bc7ec9"
+      },
+      "cycles_used": 1,
+      "tokens": null,
+      "ended_at": "2026-11-28T17:57:40+00:00"
+    }
+  ],
+  "judgements": [
+    {
+      "at": "2026-11-28T03:21:16+00:00",
+      "by": "operator",
+      "kind": "mission",
+      "decision": "plan",
+      "reason": "changes check-state is_shipped, gh-sync ship and post-merge-sweep, adds a pre-merge verb and reverses FEAT-2206's one-line rule: enforcement surfaces plus a decision record (grilling 2026-11-28)"
+    },
+    {
+      "at": "2026-11-28T13:47:08.333633+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.verify",
+      "reason": "SC-08 census runs from the owner root (git common dir) with this checkout's bin: a FEAT-1559 worktree holds only its own feature directory, so the landed plans the census compares are absent there"
+    },
+    {
+      "at": "2026-11-28T13:47:11.708617+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.files",
+      "reason": "fixture migration needs the shared land_on_main helper in check_state_support.py, and the canonical-reader audit's scanned-file manifest must list the new shipped.py"
+    },
+    {
+      "at": "2026-11-28T13:51:41.321604+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.files",
+      "reason": "INV-26 now calls ctx.is_finished, so the routing unit test's Ctx double must carry it (its fixtures are all at building: never finished)"
+    },
+    {
+      "at": "2026-11-28T14:05:33.765938+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.intent",
+      "reason": "renumbered DEC-260 to DEC-262: FEAT-2622 landed DEC-260 (the practicality rule) on main on 2026-11-28 and DEC-261 is in flight in another session (operator ruling A)"
+    },
+    {
+      "at": "2026-11-28T14:05:36.186024+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-03.intent",
+      "reason": "renumbered DEC-260 to DEC-262: FEAT-2622 landed DEC-260 (the practicality rule) on main on 2026-11-28 and DEC-261 is in flight in another session (operator ruling A)"
+    },
+    {
+      "at": "2026-11-28T14:05:38.567002+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-03.verify",
+      "reason": "renumbered DEC-260 to DEC-262: FEAT-2622 landed DEC-260 (the practicality rule) on main on 2026-11-28 and DEC-261 is in flight in another session (operator ruling A)"
+    },
+    {
+      "at": "2026-11-28T14:05:40.809033+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-04.intent",
+      "reason": "renumbered DEC-260 to DEC-262: FEAT-2622 landed DEC-260 (the practicality rule) on main on 2026-11-28 and DEC-261 is in flight in another session (operator ruling A)"
+    },
+    {
+      "at": "2026-11-28T14:48:41.554120+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-02.files",
+      "reason": "User-approved: two reddened fixtures fixed (hooks-install, start-task)"
+    },
+    {
+      "at": "2026-11-28T16:01:36+00:00",
+      "by": "harness-orchestrator",
+      "kind": "regate",
+      "decision": "validate cycle 2 (fix c1)",
+      "reason": "validate c1 FAIL with 8 must-fix; main session built the fixes at 9915590e; re-verify"
+    },
+    {
+      "at": "2026-11-28T16:33:28+00:00",
+      "by": "harness-orchestrator",
+      "kind": "regate",
+      "decision": "validate cycle 3 (fix c2)",
+      "reason": "fix c1 FAIL: two T-02 security highs open; main session built fixes at f2d3a09c; re-verify (rework round 2 of 2)"
+    },
+    {
+      "at": "2026-11-28T17:13:00+00:00",
+      "by": "harness-orchestrator",
+      "kind": "regate",
+      "decision": "validate cycle 4 (fix c3)",
+      "reason": "fix c2 FAIL: SC-04 reader regression and D-06 form; main session fixed at bf54a8583fd98e894f6fecc88b99f9443f85e819; re-verify (round 3 of 3, operator extension)"
+    },
+    {
+      "at": "2026-11-28T17:34:25+00:00",
+      "by": "operator",
+      "kind": "amendment",
+      "decision": "GC-2: T-03 intake-abandon text records feature.json branch before the station-only plan.yaml",
+      "reason": "Accepted at plan run 03 (notes/answers-2026-11-28-plan-escalate.md); landed in SKILL.md and DEC-262 D-06 during fix c1/c3"
+    },
+    {
+      "at": "2026-11-28T17:39:34+00:00",
+      "by": "operator",
+      "kind": "regate",
+      "decision": "accepted by ruling; proceed to ship",
+      "reason": "fix c3 FAIL accepted after fix c4 by advisor ruling (notes/answers-2026-11-28-fix-c3-advisor.md); feature-close distill at ship"
+    },
+    {
+      "at": "2026-11-28T18:05:58+00:00",
+      "by": "harness-orchestrator",
+      "kind": "succession",
+      "decision": "continue",
+      "reason": "handoff-validate seq-7: the ship sequence continued in the same main session (distill-product, distill-validator, finalize)"
+    }
+  ],
+  "mission": "plan",
+  "rework": {
+    "rounds": 3,
+    "wall_clock_minutes": 180,
+    "decision": "notes/answers-2026-11-28-rework-extension.md"
+  },
+  "signed_task_hashes": {
+    "T-01": "b9b630e6220e572837f36d20a432d50d10d9cdc24f7f608b52ea7b2f5b0f83dc",
+    "T-02": "a224a04c3f4cb0da2395327fc8846c6b92c3c80784170d099c015db78ba64425",
+    "T-04": "b99c0910930dc27b82200b1eef7c7468acb85a81ab99372eb8d9af1690ec531a",
+    "T-03": "b28579ee758f8807d7b00b02d65b3f3d0db76057c56f7c98ff8547aa1c49d241"
+  },
+  "github": {
+    "milestone": 150,
+    "parent": 2672,
+    "attached": [
+      "T-01",
+      "T-02",
+      "T-04",
+      "T-03"
+    ],
+    "issues": {
+      "T-01": 2673,
+      "T-02": 2674,
+      "T-03": 2676,
+      "T-04": 2675
+    },
+    "source_issues": [
+      2643
+    ],
+    "typed": {
+      "T-01": true,
+      "T-02": true,
+      "T-03": true,
+      "T-04": true,
+      "parent": true
+    },
+    "build_entry": "opened",
+    "repo": "mruangutai/harness"
+  }
+}

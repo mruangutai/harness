@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Post-merge worktree sweep — ship terminal features, then remove their worktrees.
+"""Post-merge worktree sweep — run ship's GitHub steps, then remove landed worktrees.
 
 The tracked `.claude/skills/harness/hooks/post-merge` shim execs this file. Git's
 post-merge squash flag is deliberately ignored; `--dry-run` reports every action
-without changing a worktree (FEAT-34). The sweep also removes the per-feature
-shape-sweep stamps (`.harness/.shape-sweep-stamp.<FEAT>`) of features finished on
-the default branch, decided by `worktree_terminal.classify_feature` (#2458).
+without changing a worktree (FEAT-34). Ship writes no file (FEAT-2643 D-04): the final
+records landed with the merge, so a worktree holds nothing ship would add. A landed
+abandoned feature has no GitHub-side ship step and is not shipped. The sweep also removes
+the per-feature shape-sweep stamps (`.harness/.shape-sweep-stamp.<FEAT>`) of features
+finished on the default branch, decided by `worktree_terminal.classify_feature` (#2458).
 
 WAS A .sh (issue #1674). The Python policy previously lived in an isolated
 heredoc behind a shell argument parser. This native entry point preserves that
@@ -45,10 +47,13 @@ _bootstrap_sys.path[:] = [
     entry for entry in _bootstrap_sys.path
     if entry and _bootstrap_os.path.realpath(entry) not in _bootstrap_unsafe
 ]
+import errno
 import os
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 
 BIN_DIR = os.environ["POST_MERGE_SWEEP_BIN_DIR"]
 DRY_RUN = os.environ.get("POST_MERGE_SWEEP_DRY_RUN") == "1"
@@ -57,6 +62,8 @@ sys.path.insert(0, BIN_DIR)
 import harness_boundary    # noqa: E402  (FEAT-42 T-09: the one root resolver)
 import worktree_terminal   # noqa: E402  (D-02: the one shared eligibility predicate)
 import artifact_accessors    # noqa: E402
+import factory_config    # noqa: E402
+import shipped    # noqa: E402
 from feature_record import read as record_read  # noqa: E402
 # The hardened path served the first-party imports above. feature_record.schema holds jsonschema's
 # one guard, and the validated harness.json read needs it, so it imports on the interpreter's own
@@ -187,9 +194,65 @@ def _run_step(path, argv):
         return None
 
 
+def _ship_review_body(feat_dir):
+    """The bytes of the newest notes/ship-review-*.md by name sort that is a regular file, or
+    None. Ship posts what it is handed, so nothing reached through a link is ever read: not a
+    linked note, not a linked notes/ or feature directory, and each note is opened without
+    following a link and checked as regular on the open descriptor."""
+    notes = os.path.join(feat_dir, "notes")
+    if os.path.islink(feat_dir) or os.path.islink(notes) or not os.path.isdir(notes):
+        return None
+    names = sorted(filter(_is_ship_review, os.listdir(notes)), reverse=True)
+    bodies = (_read_regular(os.path.join(notes, n)) for n in names)
+    return next((b for b in bodies if b is not None), None)
+
+
+def _is_ship_review(name):
+    return name.startswith("ship-review-") and name.endswith(".md")
+
+
+def _read_regular(path):
+    """PATH's bytes when it is a regular file; None when it is a link or not regular (a
+    directory, a FIFO), which the caller skips. Any other OSError propagates: an unreadable
+    note must never be mistaken for an absent one. Opened non-blocking so a FIFO cannot hang
+    the sweep, and checked on the raw descriptor before anything reads it."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as e:
+        if e.errno == errno.ELOOP:
+            return None
+        raise
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb", closefd=False) as f:
+            return f.read()
+    finally:
+        os.close(fd)
+
+
+def _ship(path, feat_dir):
+    """Run gh-sync ship with a private copy of the verified ship-review bytes; the completed
+    process, or None when the note could not be read or the step could not run."""
+    try:
+        body = _ship_review_body(feat_dir)
+    except OSError as e:
+        print(f"post-merge-sweep: SKIP removal of {path} — the ship-review note could not be "
+              f"read ({e}); ship would post no review or an older one")
+        return None
+    argv = ["python3", os.path.join(BIN_DIR, "gh-sync.py"), "ship", feat_dir]
+    with tempfile.TemporaryDirectory() as scratch:
+        if body is not None:
+            copy = os.path.join(scratch, "ship-review.md")
+            with open(copy, "wb") as f:
+                f.write(body)
+            argv += ["--body-file", copy]
+        return _run_step(path, argv)
+
+
 def _ship_allows_removal(path, feat_dir):
     """Ship first; require its positive output contract before removing evidence."""
-    ship = _run_step(path, ["python3", os.path.join(BIN_DIR, "gh-sync.py"), "ship", feat_dir])
+    ship = _ship(path, feat_dir)
     if ship is None:
         return False
     _print_proc_output(ship)
@@ -200,7 +263,7 @@ def _ship_allows_removal(path, feat_dir):
         return False
     if "gh-sync: SKIP" in combined:
         print(f"post-merge-sweep: SKIP removal of {path} — gh-sync ship reported SKIP, "
-              f"which is not proof the terminal status was recorded")
+              f"which is not proof the GitHub-side ship steps ran")
         return False
     # FAILED means at least one card never reached Done. HELD deliberately remains
     # healthy: keeping a worktree for every open child would accumulate normal residue.
@@ -270,7 +333,11 @@ def _handle_record(rec, main_checkout_root, cwd_real):
     if DRY_RUN:
         print(f"post-merge-sweep: DRY-RUN would ship {feature_id} then remove {wt_id} ({path})")
         return
-    if not _ship_allows_removal(path, feat_dir):
+    station = shipped.lenient_station(feat_dir)
+    if station in factory_config.TERMINAL_STATIONS:
+        print(f"post-merge-sweep: {feature_id}'s landed station is {station}, so there is no "
+              f"GitHub-side ship step — ship is not run")
+    elif not _ship_allows_removal(path, feat_dir):
         return
     if not _receipt_allows_removal(path, main_checkout_root, feat_dir, feature_id):
         return

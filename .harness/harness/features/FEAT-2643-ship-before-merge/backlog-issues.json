@@ -1,0 +1,34 @@
+{
+  "bug:harness-hooks.ts 30s timeout refuses a reviewer's structured return (recurring, FEAT-2643 fix-c2 and c3)": {
+    "number": 2724,
+    "typed": true
+  },
+  "bug:shipped.py reads a ref-probe git error as an absent ref, and a CRLF status line is not read": {
+    "number": 2725,
+    "typed": true
+  },
+  "bug:a symlinked plan.yaml can inherit shipped from its link target": {
+    "number": 2726,
+    "typed": true
+  },
+  "chore:post-merge-sweep notes/ isdir prefilter reads a stat failure as absence; unreadable-note SKIP gives no retry step": {
+    "number": 2727,
+    "typed": true
+  },
+  "chore:gh-sync abandon parses --superseded-by in main, cmd_abandon and _AbandonRun": {
+    "number": 2728,
+    "typed": true
+  },
+  "chore:FEAT-2643 tests use private reporters and hand-rolled fixtures/bootstrap instead of Checks, git_support, unit_support": {
+    "number": 2729,
+    "typed": true
+  },
+  "enhancement:shipped snapshot cache reads equal local and remote commits twice; Ctx.is_finished re-reads the plan": {
+    "number": 2730,
+    "typed": true
+  },
+  "bug:distill return validator refuses a member's expertise_update that misreports receipt-held ops instead of reconciling against the receipt (12 refusals, FEAT-2643 ui-reviewer)": {
+    "number": 2731,
+    "typed": true
+  }
+}

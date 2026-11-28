@@ -1,0 +1,92 @@
+schema_version: 2
+run_id: 2026-11-28-04-validate-validator
+run_uid: 18894fe3bf87450c86a7c263ba3ff3cc
+feature: FEAT-2643-ship-before-merge
+squad: validator
+host: harness-validator-lead
+status: complete
+verdict: FAIL
+severity_max: high
+digest: .harness/harness/features/FEAT-2643-ship-before-merge/runs/2026-11-28-04-validate-validator/digest.md
+steps:
+  - id: qa
+    persona: harness-qa
+    seq: 1
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-qa-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-qa-c1.md
+    note: unit exit 0 (76), integration exit 1 (94) NameError _one_saying; SC-03 SC-25 SC-07 not discriminating
+    evidence:
+      review_sha: 116a9c2fc814d56a5319babf2b9496481d4e4ad7
+      matrix_ok: true
+      suite: fail
+  - id: code
+    persona: harness-code-reviewer
+    seq: 1
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-code-reviewer-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-code-reviewer-c1.md
+    note: high shipped.py ref-error lowered to med advisory by lead triage (contrived, no_worse); form items gate in fix run
+    evidence:
+      code_grade: grade_2
+  - id: security
+    persona: harness-security-reviewer
+    seq: 1
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-security-reviewer-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-security-reviewer-c1.md
+    note: two high adversary regressions in T-02 verified at source; one med no_worse advisory
+  - id: ui
+    persona: harness-ui-reviewer
+    seq: 1
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-ui-reviewer-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-ui-reviewer-c1.md
+    note: scoped in on CLI refusal text; no findings; OQ-UI-01 remedy wording to operator
+  - id: goalcheck
+    persona: harness-pm
+    seq: 1
+    depends_on: []
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/research-FEAT-2643-ship-before-merge-goalcheck-validate-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/research-FEAT-2643-ship-before-merge-goalcheck-validate-c1.md
+    note: operator partial (GC-2 unlanded); code maintainer and orchestrator met; all dispositions met

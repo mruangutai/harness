@@ -1,0 +1,70 @@
+{
+  "batches": [
+    {
+      "after_sha256": "05d56da744f9c9d5d1045d317365b42f90fade28e87eab5438de9f666547dd39",
+      "before_sha256": "a7668b53a7410726c0f8b16ffbb86b520b5690a109431c431f8b7e516904c303",
+      "destination": ".harness/expertise/harness-qa.md",
+      "id": "535190c487e915f38b5cf8379089a51848bb8592ea4ce13f727b32c15e58d484",
+      "ops": [
+        {
+          "entry": "WHEN a must-fix or criterion carries acceptance clauses DO map each clause to a committed test at the pin whose fixture reaches that clause's final effect, and report probe-only or upstream-only legs as unwitnessed before PASS — probes never persist, and asserting a stub's input skips the effect's code.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-10",
+          "why": "Displaces P-10 (one command shape, narrow). Fix cycles: QA PASSed while two must-fix clauses had no committed witness, several legs were witnessed only by QA probes, and an 'observes what is posted' clause was credited from the stub input with the posting branch never run."
+        },
+        {
+          "entry": "WHEN the tree under test changes after evidence was taken — a wholesale rewrite or a merge from main — DO retake receipts and discrimination proofs at the new pin; both-parents-green does not make the merge green, and unchanged test names do not carry a proof across a rewrite.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-06",
+          "why": "Sharpens G-06 to the merge case observed: both parents green, merge red, and pre-merge task receipts reported integration green."
+        },
+        {
+          "entry": "WHEN a test asserts a refusal DO assert its cause text, not just the exit code and absent mutation — an earlier, unrelated refusal (a preflight the fixture itself trips) satisfies both and masks a deleted guard.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-12",
+          "why": "Displaces G-12, which P-08's summary-statistic rule already covers. Observed: a copied fixture tripped an untracked-work preflight, masking a deleted self-location guard."
+        },
+        {
+          "entry": "WHEN recording a gating runner receipt DO run it alone, never alongside mutant drivers or probe fleets — timeout-capped subprocess cases redden under host load, and the receipt records a false red that cannot be hand-edited away.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-01",
+          "why": "Displaces G-01 (a generic subprocess path trap). Observed: a 60s-capped integration case reddened the receipt at load ~85 while a 4-way mutant driver ran concurrently."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a verify clause does `git diff --quiet HEAD -- <files>` DO check for commit-before-verify ordering — committing moves HEAD to include the edit, making the comparison self-referential and passing regardless. Diff against the pinned baseline SHA, never HEAD.",
+          "section": "Patterns",
+          "target": "P-10"
+        },
+        {
+          "original": "WHEN a file under test is rewritten wholesale between validation cycles DO retake every discrimination/mutation proof at the new pin — a prior cycle's proof does not carry forward across a full rewrite, even when the same test names or self-test count still appear unchanged.",
+          "section": "Gotchas",
+          "target": "G-06"
+        },
+        {
+          "original": "WHEN a criterion requires each of several items to satisfy two properties DO check per-item, not via a file-global aggregate phrase count — a global count can pass even when one item has neither property, because the other items' totals mask the gap.",
+          "section": "Gotchas",
+          "target": "G-12"
+        },
+        {
+          "original": "WHEN a probe harness spawns a subprocess with `cwd=<tempdir>` DO pass the binary under test as an absolute path — a relative path resolves against the harness's own cwd at spawn time, not the subprocess's cwd override, silently breaking exactly the bare-path-invocation case it exists to prove.",
+          "section": "Gotchas",
+          "target": "G-01"
+        }
+      ],
+      "recorded_at_ns": 1795888240268585000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2643-ship-before-merge",
+  "parent_id": "FEAT2643DistillValidator",
+  "persona": "harness-qa",
+  "runtime_id": "FEAT2643DistillValidator.OpenPig",
+  "schema": 1
+}

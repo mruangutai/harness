@@ -1,0 +1,93 @@
+schema_version: 2
+run_id: 2026-11-28-07-fix-c3-validator
+run_uid: d9d2435555fe44ad8dd7143754a589ab
+feature: FEAT-2643-ship-before-merge
+squad: validator
+host: harness-validator-lead
+team: fix
+status: complete
+verdict: FAIL
+severity_max: med
+review_sha: bf54a8583fd98e894f6fecc88b99f9443f85e819
+head_sha: bf54a8583fd98e894f6fecc88b99f9443f85e819
+base_sha: f2d3a09ce094e4df5a9e2d9423e615abf060a749
+digest: .harness/harness/features/FEAT-2643-ship-before-merge/runs/2026-11-28-07-fix-c3-validator/digest.md
+steps:
+  - id: fix
+    persona: main-session
+    seq: 0
+    depends_on: []
+    mutates_repo: true
+    status: complete
+    verdict: PASS
+    routed_by: main-session
+    note: DEC-174 main-session-direct; fixes committed at bf54a858 before this run; no dev dispatched
+  - id: qa
+    persona: harness-qa
+    seq: 1
+    depends_on: [fix]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-qa-fix-c3.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-qa-fix-c3.md
+    note: unit 76 integration 94 green at 99e2d801; SC-04 cases red at f2d3a09c; FIFO and fd-close legs probe-only
+    evidence:
+      tested_commit: 99e2d801
+      matrix_ok: true
+      suite: pass
+  - id: code
+    persona: harness-code-reviewer
+    seq: 1
+    depends_on: [fix]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-code-reviewer-fix-c3.md
+    mutates_repo: false
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    redispatches: 1
+    dispatched_at: seq-1
+    completed_at: seq-2
+    redispatched_at: seq-3
+    recompleted_at: seq-4
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-code-reviewer-fix-c3.md
+    note: first return refused by hook timeout; re-prompt FAIL med - fd dup leak on fdopen failure and later-record witness; D-06 resolved
+    evidence:
+      code_grade: pass
+  - id: security
+    persona: harness-security-reviewer
+    seq: 1
+    depends_on: [fix]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-security-reviewer-fix-c3.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-security-reviewer-fix-c3.md
+    note: raiser confirms directory FIFO symlink unreadable closure by execution; no new finding
+  - id: ui
+    persona: harness-ui-reviewer
+    seq: 1
+    depends_on: [fix]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-ui-reviewer-fix-c3.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-ui-reviewer-fix-c3.md
+    note: SC-04 refusal and D-06 resolved; one low copy advisory (no retry step)

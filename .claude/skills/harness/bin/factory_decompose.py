@@ -215,7 +215,7 @@ def write_factory(feat_dir, factory, feat_id=None):
     `plan.yaml`'s top-level `feature:` key before any write_factory call), so every one of
     this module's five internal call sites passes it, and creation succeeds. A caller that
     omits it -- the shape every gh-sync.py call site uses for the SAME absent-file decision
-    (save_recorded, _record_status, _record_pr all refuse before ever calling
+    (save_recorded and _record_status refuse before ever calling
     write_feature_json) -- still gets the old refusal: nothing here can accidentally mint a
     document with only a `factory` key and none of schemas/feature.json's other seven required
     keys, because without a feature_id there is no way to build a schema-clean one.

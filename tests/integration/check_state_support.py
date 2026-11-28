@@ -152,6 +152,16 @@ def make_fixture(tmp, harness_json, parent_line):
     return h
 
 
+def land_on_main(root):
+    """Commit the whole fixture tree at `root` on `main`. Shipped is derived (DEC-262): a done
+    feature is shipped only when the default branch's snapshot reads done too, so a fixture that
+    expects a done feature to be skipped as shipped must have landed it."""
+    for args in (["init", "-q", "-b", "main"], ["config", "user.email", "fixture@example.invalid"],
+                 ["config", "user.name", "fixture"], ["config", "commit.gpgsign", "false"],
+                 ["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "fixture"]):
+        subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+
 def _invoke(tmp, **extra):
     """check-state.py run once against the fixture `tmp`, `extra` added to its environment."""
     return subprocess.run([SCRIPT], cwd=tmp, capture_output=True, text=True,

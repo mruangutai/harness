@@ -61,6 +61,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The shipped predicate (DEC-262) reads the default branch: a feature is shipped only when
+      # its plan.yaml reads done here AND on the default branch. Without this ref every shipped
+      # feature reads as not shipped and is checked.
+      - name: Fetch the default branch
+        run: git fetch --no-tags --depth=1 origin +refs/heads/${{ github.event.repository.default_branch }}:refs/remotes/origin/${{ github.event.repository.default_branch }}
+
       # OMP extensions execute on Bun. The provider-neutral hook adapter has native
       # TypeScript contract tests, so CI carries the same runtime required in production.
       # setup-bun reads that version from package.json's `packageManager` field (FEAT-2389).
@@ -379,6 +385,11 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
+
+      # The shipped predicate (DEC-262) reads the default branch; without this ref every shipped
+      # feature reads as not shipped and is checked.
+      - name: Fetch the default branch
+        run: git fetch --no-tags --depth=1 origin +refs/heads/${{ github.event.repository.default_branch }}:refs/remotes/origin/${{ github.event.repository.default_branch }}
 
       # Same runtime and dependencies as `checks`, for the reasons recorded there.
       - name: Install Bun

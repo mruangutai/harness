@@ -47,16 +47,15 @@ _BIN_DIR = os.path.dirname(os.path.abspath(__file__))
 # this order, and FINISHED_STATIONS keeps the `("done",) + TERMINAL_STATIONS` order every
 # consumer used to concatenate by hand.
 #
-# Board-column axis — `abandoned` (planned, never built — DEC-203) and `rejected` (refused at
-# first-run intake as wrong or superseded — FEAT-1714) are NOT board stations; they have no
-# column and must stay out of MANDATED_STATIONS. harness.json's github.board.stations must equal
-# list(MANDATED_STATIONS) exactly, in this order, so the declaration is a checksum against this
-# table rather than a source of new names (FEAT-41 T-01).
+# Board-column axis — `abandoned` (planned, never built — DEC-203) is the one station that is NOT
+# a board station; it has no column and must stay out of MANDATED_STATIONS. harness.json's
+# github.board.stations must equal list(MANDATED_STATIONS) exactly, in this order, so the
+# declaration is a checksum against this table rather than a source of new names (FEAT-41 T-01).
 #
 # Lifecycle axis — the buckets partition the vocabulary: `not_started` (backlog), `active` (the
-# four stations where work is in progress) and `finished` (done, plus the two terminal names).
-# `finished` is NOT evidence that work started: abandoned can happen before execution and
-# rejected happens at intake, which is why plan-merge.py keeps its own `_work_started` predicate.
+# four stations where work is in progress) and `finished` (done, plus the one terminal name,
+# abandoned). `finished` is NOT evidence that work started: abandoned can happen before
+# execution, which is why plan-merge.py keeps its own `_work_started` predicate.
 STATION_ROWS = (
     # name        board column  bucket
     ("backlog",   True,         "not_started"),
@@ -66,7 +65,6 @@ STATION_ROWS = (
     ("review",    True,         "active"),
     ("done",      True,         "finished"),
     ("abandoned", False,        "finished"),
-    ("rejected",  False,        "finished"),
 )
 
 MANDATED_STATIONS = tuple(name for name, column, _ in STATION_ROWS if column)
