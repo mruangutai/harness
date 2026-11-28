@@ -33,3 +33,7 @@ Each open question from `runs/2026-11-28-01-plan-product/digest.md`, settled wit
 | OQ-15 | Accepted. |
 | GC-2 | Accepted, as a T-03 in-build amendment: the intake-abandon text records `feature.json`'s branch before the station-only plan.yaml and abandon. |
 | Rework | Corrected to the proposal: 2 rounds, 90 minutes (operator, 2026-11-28). Signature recorded 3/0 in error. |
+
+# Operator ruling during build, 2026-11-28: the decision number
+
+FEAT-2622 landed DEC-260 (the practicality rule) on main while T-01 was being built, and DEC-261 is in flight in another session. **Ruling A: this feature's decision is DEC-262.** Every T-01 comment, the INV-44 RETIRED entry, the plan's task and decision text (each change ledgered by `plan-merge.py amend`) and the BRIEF (SC-11, SC-13, SC-23 and the DEC-230 constraint) now say DEC-262. The research and review notes, and the plan's `lanes` and `decisions_affected` reasons, keep the number as written at the time: there, DEC-260 means DEC-262. The two INV-29 findings on `chore-feat2581-proof-bulk` and `dec-261-verification-scratch` belong to that other session; per the operator, they are left alone.

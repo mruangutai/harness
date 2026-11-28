@@ -25,6 +25,7 @@ import tokenize
 
 import artifact_accessors
 import feature_corpus
+from check_state_support import land_on_main
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(TESTS_DIR, "..", ".."))
@@ -401,6 +402,8 @@ def case_19():
             with open(os.path.join(_f3, _n, "plan.yaml"), "w") as f:
                 f.write((PLAN_YAML % UNGRANTED_PATH).replace(
                     "feature: FEAT-A", f"feature: {_n}\nstatus: {_station}", 1))
+        # Shipped is derived (DEC-262): FEAT-SHIPPED is skipped only once main reads done too.
+        land_on_main(_td3)
         _r3 = run(project_dir=_td3)
         check("case_19a3b_discovery_finds_the_live_plan_and_skips_the_shipped_one",
               "across 1 plan(s)" in _r3.stdout,
@@ -1104,9 +1107,13 @@ def case_24():
     Both directions, because a skip that skips everything would pass the first case alone.
     """
     results = []
-    for station, want_checked in (("backlog", True), ("plan", True), ("ready", True),
-                                  ("building", True), ("review", True), ("done", False),
-                                  ("abandoned", False), ("Done", True)):
+    # `land` commits the fixture on main first. Shipped is derived (DEC-262): done is skipped
+    # only when the default branch reads done too, so the unlanded done row is a live plan.
+    for station, want_checked, land in (("backlog", True, True), ("plan", True, True),
+                                        ("ready", True, True), ("building", True, True),
+                                        ("review", True, True), ("done", False, True),
+                                        ("done", True, False), ("abandoned", False, True),
+                                        ("Done", True, True)):
         with tempfile.TemporaryDirectory() as td:
             fd = _yaml_project(td, files=".agents/skills/harness-spec-driven/SKILL.md")
             # The station goes in plan.yaml's top-level `status`, which _yaml_project already
@@ -1119,6 +1126,8 @@ def case_24():
                 text = f"status: {station}\n" + text
             with open(plan_path, "w") as f:
                 f.write(text)
+            if land:
+                land_on_main(td)
             r = run(project_dir=td)
             checked = "ungranted (NOBODY)" in r.stdout
             ok = checked == want_checked
@@ -1238,6 +1247,7 @@ def case_24():
         with open(os.path.join(fd, "feature.json"), "w") as f:
             f.write(json.dumps(_ten_key_doc()))
         _with_station(fd, "done")
+        land_on_main(td)
         r_done = run(project_dir=td)
 
     with tempfile.TemporaryDirectory() as td:
@@ -1665,8 +1675,14 @@ def case_41_t07_is_shipped_reads_the_plan():
     """
     mod = cpr()
     with tempfile.TemporaryDirectory() as td:
-        for name, shape, want in _T07_SHIPPED_ROWS:
-            got = mod._is_shipped(_shipped_probe(td, name, **shape))
+        # Under the real layout: the default-branch snapshot indexes .harness/*/features/*/.
+        base = os.path.join(td, ".harness", "harness", "features")
+        probes = [(name, shape, want, _shipped_probe(base, name, **shape))
+                  for name, shape, want in _T07_SHIPPED_ROWS]
+        # Shipped is derived (DEC-262): the done probe is shipped once main reads done too.
+        land_on_main(td)
+        for name, shape, want, fd in probes:
+            got = mod._is_shipped(fd)
             check(f"case_41_t07_is_shipped_{name}_is_{'shipped' if want else 'checked'}",
                   got is want, f"_is_shipped returned {got!r} for {name} built as {shape}")
 
@@ -2426,6 +2442,7 @@ def case_feat64_plan_is_parsed_once_per_execution():
               f"rc={r.returncode} calls={calls} stderr={r.stderr[-300:]!r}")
     with tempfile.TemporaryDirectory() as td:
         fd = _yaml_project(td, extra="status: done\n")
+        land_on_main(td)
         plan = os.path.join(fd, "plan.yaml")
         r, calls = _feat64_load_plan_calls(td, fd)
         check("feat64_shipped_plan_loaded_exactly_once_and_skipped",

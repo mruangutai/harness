@@ -4,7 +4,7 @@ import digest_record
 import harness_boundary
 import harness_yaml
 from check_state.brief import _FEAT59_KEYS, _brief_is_by_perspective
-from check_state.ctx import FINISHED_STATIONS, _int_field, _iso_instant, approved, has_approval_block, read
+from check_state.ctx import _int_field, _iso_instant, approved, has_approval_block, read
 from check_state.run_state import _inv15_digest_verdict
 def inv_1(ctx, feat):
     """INV-1: the feature's goal of record (BRIEF.md) is signed before its flows run."""
@@ -174,7 +174,7 @@ def inv_33(ctx, feat):
     #
     # SILENT, DELIBERATELY, ON FIVE STATES, four of which this invariant simply cannot speak to:
     # no git work tree; a pin that does not resolve; no plan file on disk; THE PLAN FILE EXISTS
-    # BUT NOT AT THAT PATH IN THE PINNED COMMIT; and a TERMINAL station.
+    # BUT NOT AT THAT PATH IN THE PINNED COMMIT; and a FINISHED feature (abandoned, or shipped).
     #
     #   THE PATH-ABSENT SILENCE IS THE LARGEST IN THE TREE. Re-measured at execution time: 19 of
     #   44 feature directories sit in it, from layout history — the docs-layout migration and the
@@ -182,18 +182,19 @@ def inv_33(ctx, feat):
     #   was honest about the path that existed when it was taken. The ONLY thing silencing it is
     #   the both-reads-succeed clause below, so an implementation that reads an absent object at
     #   the pin as evidence of staleness reds all nineteen at once. All nineteen are also
-    #   terminal today, so live exposure is ZERO — which is exactly why case (inv32.d) pins the
+    #   shipped today, so live exposure is ZERO — which is exactly why case (inv32.d) pins the
     #   clause with a NON-TERMINAL fixture. Nothing in the tree can currently make it fail.
     #
-    #   THE TERMINAL SCOPE IS LOAD-BEARING FOR FOUR SHIPPED FEATURES (operator answer Q6): a
+    #   THE SHIPPED SCOPE IS LOAD-BEARING FOR FOUR SHIPPED FEATURES (operator answer Q6): a
     #   shipped plan is a record rather than a contract, and shipped history stays unrepaired.
-    #   Without it this goes red on four of them the moment it lands.
+    #   Without it this goes red on four of them the moment it lands. Shipped is derived
+    #   (DEC-262): a branch at done before its merge is in the PR window and is still checked.
     #
     # A VALIDATOR RUN IS NOT ONE OF THE SILENCES. That precondition was dropped deliberately: a
     # recorded run is a LAGGING indicator that can only fire after a panel has already read the
     # wrong text, which is how this feature's own divergence survived.
     if _git_top and _sha and _sha not in harness_yaml.PLACEHOLDER_UNSET \
-            and ctx.station(feat) not in FINISHED_STATIONS:
+            and not ctx.is_finished(feat):
         bad.extend(_inv33_stale(ctx, _git_top, feat, fy, _sha))
     return bad, warn
 

@@ -19,8 +19,8 @@ import subprocess
 import sys
 import shutil
 import tempfile
-from check_state_support import (SCRIPT, check_state_mutant,
-                                 check_state_owner, isolated_bin, run, _root_env)
+from check_state_support import (SCRIPT, check_state_mutant, check_state_owner,
+                                 isolated_bin, land_on_main, run, _root_env)
 from harness_config_support import write_config
 
 
@@ -57,7 +57,7 @@ def case_g():
     """
     NOTE = "## Next\n## Trust\n## Dead ends\n## Working set\n"
 
-    def build(feat, status, notes=(), tasks="omit"):
+    def build(feat, status, notes=(), tasks="omit", land=False):
         """One INV-17 fixture with a strict feature record and canonical plan station."""
         tmp = tempfile.mkdtemp()
         h = os.path.join(tmp, ".harness")
@@ -73,6 +73,8 @@ def case_g():
             f.write(
                 f"schema: plan/1\nfeature: {feat}\nstatus: {str(status).lower()}\n"
                 + ("station_only: true\ntasks: []\n" if tasks == "omit" else tasks))
+        if land:
+            land_on_main(tmp)
         try:
             return run(tmp)[1]
         finally:
@@ -106,9 +108,9 @@ def case_g():
         check(f"INV-17 RAISES for {feat} at Review with no notes: no id is exempt",
               all(f"notes/handoff-{s}.md is missing" in out for s in ("plan", "build")), out)
 
-    # 3 — Done is shipped, and a shipped feature is checked for nothing (DEC-252): no note is
-    # owed there, the validate note included.
-    out = build("FEAT-TEST", "Done", notes=("plan", "build"))
+    # 3 — Done on the branch AND on main is shipped, and a shipped feature is checked for
+    # nothing (DEC-252, DEC-262): no note is owed there, the validate note included.
+    out = build("FEAT-TEST", "Done", notes=("plan", "build"), land=True)
     check("INV-17 owes nothing at Done: a shipped feature is not checked",
           "handoff-" not in out, out)
 

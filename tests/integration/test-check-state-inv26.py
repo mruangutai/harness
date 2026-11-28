@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 from check_state_support import (SCRIPT, _root_env, _run_with_gh,
-    _run_with_gh_streams)
+    _run_with_gh_streams, land_on_main)
 from harness_config_support import build_config, write_config
 
 
@@ -114,7 +114,8 @@ def _inv26_responses(items):
 def _inv26_write_fake(root, page, gql, byissue):
     fake = os.path.join(root, "fake-gh")
     with open(fake, "w") as f:
-        f.write("#!/bin/bash\ncase \"$1 $2\" in\n"
+        f.write("#!/bin/bash\necho \"$*\" >> \"$(dirname \"$0\")/gh-calls.log\"\n"
+                "case \"$1 $2\" in\n"
                 "  \"auth status\") exit 0 ;;\n"
                 "  \"api graphql\")\n"
                 "    case \"$*\" in\n"
@@ -178,10 +179,12 @@ def case_v():
         results.append(("(v.2) the corrected twin reports NOTHING", not ls,
                         "\n".join(ls)))
 
-    # --- v.3 the terminal exemption: status Done, every card wrong, silence.
+    # --- v.3 the shipped exemption: done on the branch AND landed on main, every card wrong,
+    # silence (DEC-262: shipped is derived from the default branch).
     with tempfile.TemporaryDirectory() as tmp:
         fake = _inv26_fixture(tmp, "FEAT-X", "done", "Backlog", "Backlog",
                               feature_status="Done")
+        land_on_main(tmp)
         _c, out = _run_with_gh(tmp, fake)
         ls = _lines(out)
         results.append(("(v.3) a feature whose status is Done is exempt even with every "
@@ -839,11 +842,73 @@ def case_x():
     return allok
 
 
+def _board_calls(root):
+    """The stub gh's logged calls that read the board (anything but `auth status`)."""
+    path = os.path.join(root, "gh-calls.log")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        return [l for l in f.read().splitlines() if l and not l.startswith("auth status")]
+
+
+def _window(task_card, parent_card, land=False):
+    """INV-26 lines and board calls for FEAT-X at done; `land` commits it on main (shipped)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        fake = _inv26_fixture(tmp, "FEAT-X", "done", task_card, parent_card,
+                              feature_status="Done")
+        if land:
+            land_on_main(tmp)
+        _c, out = _run_with_gh(tmp, fake)
+        return [l for l in out.splitlines() if "INV-26" in l], _board_calls(tmp)
+
+
+def _clean_after_board_read(ls, calls):
+    return not ls and bool(calls)
+
+
+def _backlog_reported(ls, calls):
+    return bool(calls) and any("FEAT-X" in l and "backlog" in l for l in ls)
+
+
+def _not_examined(ls, calls):
+    return not ls and not calls
+
+
+_WINDOW_CASES = (
+    ("(window) a PR-window feature with cards at review gives no INV-26 finding, and its "
+     "board was read", ("Review", "Review"), _clean_after_board_read),
+    ("(window) a PR-window feature with the task card at building gives no INV-26 finding, "
+     "and its board was read", ("Building", "Review"), _clean_after_board_read),
+    ("(window) a PR-window feature with cards at done gives no INV-26 finding, and its board "
+     "was read", ("Done", "Done"), _clean_after_board_read),
+    ("(window) a PR-window feature with one card at backlog is a finding naming the feature",
+     ("Backlog", "Review"), _backlog_reported),
+    ("(window) a landed done feature gives no INV-26 line and no board read",
+     ("Backlog", "Backlog", True), _not_examined),
+)
+
+
+def case_window():
+    """SC-10: INV-26 during the PR window (DEC-262). A feature at done whose default branch
+    does not read done yet has not shipped: its board is read and checked as at review, and a
+    card already at done is accepted too. A landed done feature is not examined at all."""
+    allok = True
+    for name, args, holds in _WINDOW_CASES:
+        ls, calls = _window(*args)
+        ok = holds(ls, calls)
+        print(f"{'ok' if ok else 'FAIL'} - {name}")
+        if not ok:
+            print("      " + "\n      ".join(ls) + f" board calls: {calls}")
+        allok = allok and ok
+    return allok
+
+
 def main():
     results = []
     results.append(case_v())
     results.append(case_w())
     results.append(case_x())
+    results.append(case_window())
     return 0 if all(results) else 1
 
 

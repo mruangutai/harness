@@ -59,6 +59,55 @@
       "kind": "mission",
       "decision": "plan",
       "reason": "changes check-state is_shipped, gh-sync ship and post-merge-sweep, adds a pre-merge verb and reverses FEAT-2206's one-line rule: enforcement surfaces plus a decision record (grilling 2026-11-28)"
+    },
+    {
+      "at": "2026-11-28T13:47:08.333633+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.verify",
+      "reason": "SC-08 census runs from the owner root (git common dir) with this checkout's bin: a FEAT-1559 worktree holds only its own feature directory, so the landed plans the census compares are absent there"
+    },
+    {
+      "at": "2026-11-28T13:47:11.708617+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.files",
+      "reason": "fixture migration needs the shared land_on_main helper in check_state_support.py, and the canonical-reader audit's scanned-file manifest must list the new shipped.py"
+    },
+    {
+      "at": "2026-11-28T13:51:41.321604+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.files",
+      "reason": "INV-26 now calls ctx.is_finished, so the routing unit test's Ctx double must carry it (its fixtures are all at building: never finished)"
+    },
+    {
+      "at": "2026-11-28T14:05:33.765938+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-01.intent",
+      "reason": "renumbered DEC-260 to DEC-262: FEAT-2622 landed DEC-260 (the practicality rule) on main on 2026-11-28 and DEC-261 is in flight in another session (operator ruling A)"
+    },
+    {
+      "at": "2026-11-28T14:05:36.186024+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-03.intent",
+      "reason": "renumbered DEC-260 to DEC-262: FEAT-2622 landed DEC-260 (the practicality rule) on main on 2026-11-28 and DEC-261 is in flight in another session (operator ruling A)"
+    },
+    {
+      "at": "2026-11-28T14:05:38.567002+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-03.verify",
+      "reason": "renumbered DEC-260 to DEC-262: FEAT-2622 landed DEC-260 (the practicality rule) on main on 2026-11-28 and DEC-261 is in flight in another session (operator ruling A)"
+    },
+    {
+      "at": "2026-11-28T14:05:40.809033+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-04.intent",
+      "reason": "renumbered DEC-260 to DEC-262: FEAT-2622 landed DEC-260 (the practicality rule) on main on 2026-11-28 and DEC-261 is in flight in another session (operator ruling A)"
     }
   ],
   "mission": "plan",

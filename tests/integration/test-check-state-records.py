@@ -19,9 +19,10 @@ import re
 import subprocess
 import sys
 import shutil
+import yaml
 import tempfile
 from check_state_support import (SCRIPT, check_state_mutant, check_state_owner, isolated_bin,
-                                 make_fixture, run, _HOOKS_REL_T,
+                                 land_on_main, make_fixture, run, _HOOKS_REL_T,
     _root_env)
 from harness_config_support import write_config
 
@@ -58,13 +59,20 @@ def _inv32_plan(panel_marker=True, finding=None, rulings=None, readers=None,
 # default None is the schema default: there is no pre-panel era, so every approved plan is graded
 # and the pre-existing INV-32 cases keep asserting exactly what they always asserted. A missing or
 # malformed boundary is now a config read failure, proven once by the central readers test.
-def _inv32_run(doc, script=SCRIPT, era=None):
+def _inv32_run(doc, script=SCRIPT, era=None, land=False, as_yaml=False):
+    """`as_yaml` writes block YAML, so the plan's top-level `status:` is the column-zero line the
+    shipped rule reads (DEC-262); the default JSON text is one line and never reads as shipped."""
     with tempfile.TemporaryDirectory() as tmp:
         root = os.path.join(tmp, ".harness", "harness", "features", "FEAT-INV32")
         os.makedirs(root, exist_ok=True)
         with open(os.path.join(root, "plan.yaml"), "w") as f:
-            json.dump(doc, f)
+            if as_yaml:
+                yaml.safe_dump(doc, f, sort_keys=False)
+            else:
+                json.dump(doc, f)
         write_config(os.path.join(tmp, ".harness", "harness.json"), {"panel_era_start": era})
+        if land:
+            land_on_main(tmp)
         env = _root_env(tmp)
         proc = subprocess.run([script], cwd=tmp, capture_output=True, text=True, env=env)
         return proc.returncode, proc.stdout, proc.stderr
@@ -73,9 +81,10 @@ def _inv32_run(doc, script=SCRIPT, era=None):
 def case_2095_off_template_finding_is_a_violation():
     """#2095: a non-terminal plan's finding outside templates/plan.yaml's shape is an INV-32
     violation naming the finding and each departure, on a pending plan as well as a signed one.
-    A terminal plan is era-exempt: it is never rewritten, so its record stands as it landed.
-    The terminal fixture also carries a resolved finding, whose INV-32 note proves that plan
-    loaded and was graded, so the exemption cannot pass by reading nothing."""
+    A shipped plan -- done here AND on main (DEC-262) -- is era-exempt: it is never rewritten, so
+    its record stands as it landed. That fixture also carries a resolved finding, whose INV-32
+    note proves the plan loaded and was graded, so the exemption cannot pass by reading nothing.
+    Its PR-window twin, done but absent from main, is still checked and reports the shape."""
     good = {"id": "PF-shape", "severity": "low", "reader": "scope", "kind": "form",
             "summary": "x", "disposition": "open"}
     off = {**good, "disposition": "addressed: in T-01", "resolution": "x"}
@@ -92,16 +101,19 @@ def case_2095_off_template_finding_is_a_violation():
     _, clean, _ = _inv32_run(_inv32_plan(finding=[good]))
     done_doc = _inv32_plan(finding=[off, marker])
     done_doc["status"] = "done"
-    _, done, _ = _inv32_run(done_doc)
+    _, done, _ = _inv32_run(done_doc, land=True, as_yaml=True)
+    _, window, _ = _inv32_run(done_doc, as_yaml=True)
     checks = [
         any("disposition" in line and "resolution" in line for line in shape_violations(signed)),
         any("disposition" in line for line in shape_violations(pending)),
         not shape_violations(clean),
-        not shape_violations(done) and "PF-graded" in done,
+        not shape_violations(done) and "FEAT-INV32" not in done,
+        any("disposition" in line for line in shape_violations(window)),
     ]
     ok = all(checks)
     print(f"{'ok' if ok else 'FAIL'} - #2095 off-template panel findings are INV-32 violations "
-          f"on non-terminal plans only" + ("" if ok else f" {checks}\n      {signed}\n      {done}"))
+          f"on unshipped plans, the PR window included"
+          + ("" if ok else f" {checks}\n      {signed}\n      {done}\n      {window}"))
     return ok
 
 
@@ -274,7 +286,7 @@ def case_inv32():
 _INV32_HJ = '{"github": {"sync": false}}\n'
 
 
-def _inv33_repo(tmp):
+def _inv33_repo(tmp, branch="main"):
     """A real git repository at `tmp`, onboarded, with a validator run recorded.
 
     THE VALIDATOR RUN AND THE harness.json ARE BOTH REQUIRED, and neither is decoration:
@@ -282,7 +294,7 @@ def _inv33_repo(tmp):
     directory would exit non-zero while printing no invariant line at all — and these cases
     would then be unfalsifiable.
     """
-    for cmd in (["git", "init", "-q"],
+    for cmd in (["git", "init", "-q", "-b", branch],
                 ["git", "config", "user.email", "t@example.com"],
                 ["git", "config", "user.name", "t"]):
         subprocess.run(cmd, cwd=tmp, capture_output=True)
@@ -393,33 +405,37 @@ def case_inv33b_current_is_silent():
 
 
 def case_inv33c_terminal_is_silent():
-    """(inv33.c) THE TERMINAL SILENCE, and the guard on four shipped features.
+    """(inv33.c) THE SHIPPED SILENCE, and the guard on four shipped features.
 
-    Same construction as (inv33.a) — the pinned bytes genuinely DIFFER — but the feature sits at
-    a terminal station, in the place T-07 leaves it: plan.yaml's own top-level status.
+    Same construction as (inv33.a) — the pinned bytes genuinely DIFFER — but the feature is
+    shipped: plan.yaml reads done here and on main (DEC-262), the repository's default branch.
 
     WHAT THIS CASE DOES AND DOES NOT PROVE. Against an unmodified check-state.py it passes
     VACUOUSLY, because nothing emits INV-33 at all, so its green there is worth nothing. Its
     DISCRIMINATING run is against an implementation that already reports (inv33.a) but carries no
-    terminal scope, where it must be RED. That run belongs in the receipt.
+    shipped scope, where it must be RED. That run belongs in the receipt. Its PR-window twin,
+    (inv33.c2), is the same fixture on a feature branch with nothing on main: still stale.
     """
     results = []
-    with tempfile.TemporaryDirectory() as tmp:
-        feat = _inv33_repo(tmp)
-        _inv33_plan(feat, "logic", station="done")
-        first = _inv33_commit(tmp, "plan X")
-        _inv33_plan(feat, "docs", station="done")
-        _inv33_commit(tmp, "plan Y")
-        _inv33_set_sha(feat, first)
-        _inv33_commit(tmp, "pin")
-        code, out = run(tmp)
-        ls = _inv33_lines(out)
-        ok = not ls
-        if ok:
-            print("ok - case (inv33.c) a terminal station is silent")
-        results.append(("(inv33.c) a terminal station is silent — a shipped plan is a record, "
-                        "not a contract (operator Q6)", ok,
-                        "\n".join(ls) or "(unexpected line)"))
+    for branch, label in (("main", "(inv33.c) a shipped feature is silent — a shipped plan "
+                                   "is a record, not a contract (operator Q6)"),
+                          ("feat/x", "(inv33.c2) the same stale pin at done but absent from "
+                                     "main (the PR window) is reported")):
+        with tempfile.TemporaryDirectory() as tmp:
+            feat = _inv33_repo(tmp, branch=branch)
+            _inv33_plan(feat, "logic", station="done")
+            first = _inv33_commit(tmp, "plan X")
+            _inv33_plan(feat, "docs", station="done")
+            _inv33_commit(tmp, "plan Y")
+            _inv33_set_sha(feat, first)
+            _inv33_commit(tmp, "pin")
+            code, out = run(tmp)
+            ls = _inv33_lines(out)
+            ok = (not ls) if branch == "main" else any("FEAT-TEST" in l and first in l
+                                                       for l in ls)
+            if ok:
+                print(f"ok - case {label}")
+            results.append((label, ok, "\n".join(ls) or "(no INV-33 line)"))
     return results
 
 

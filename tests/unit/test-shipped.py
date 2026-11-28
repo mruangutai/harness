@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""shipped.is_shipped derives "shipped" from the default branch (DEC-262, FEAT-2643 SC-05).
+
+Every case builds a real git repository in a temp dir (git init -b main, real commits) holding one
+feature directory, and calls `shipped.is_shipped` directly. A feature is shipped only when its own
+plan.yaml reads done AND the default branch's snapshot reads done; every doubt is "not shipped".
+
+    ./test-shipped.py    -> exit 0 all pass, 1 otherwise
+"""
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+
+_TESTS = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.abspath(os.path.join(_TESTS, "..", ".."))
+sys.path.insert(0, os.path.join(_ROOT, ".claude", "skills", "harness", "bin"))
+import shipped  # noqa: E402
+
+FAILURES = []
+FEATURE = os.path.join(".harness", "harness", "features", "FEAT-1-probe")
+
+
+def check(name, cond, detail=""):
+    if cond:
+        print(f"PASS  {name}")
+    else:
+        print(f"FAIL  {name}{(' — ' + detail) if detail else ''}")
+        FAILURES.append(name)
+
+
+def git(root, *args):
+    subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+
+def init(root, branch="main"):
+    git(root, "init", "-q", "-b", branch)
+    git(root, "config", "user.email", "fixture@example.invalid")
+    git(root, "config", "user.name", "fixture")
+    git(root, "config", "commit.gpgsign", "false")
+    with open(os.path.join(root, "README"), "w") as fh:
+        fh.write("base\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "base")
+
+
+def commit_station(root, station, message):
+    d = os.path.join(root, FEATURE)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "plan.yaml"), "w") as fh:
+        fh.write(f"schema: plan/1\nfeature: FEAT-1-probe\nstatus: {station}\ntasks: []\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", message)
+
+
+def probe(root):
+    shipped.cache_clear()
+    return shipped.is_shipped(os.path.join(root, FEATURE))
+
+
+def case_landed_on_both_refs():
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        check("landed done on both refs -> shipped", probe(root) is True)
+
+
+def case_only_local_default_branch():
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        check("only refs/heads/main exists and reads done -> shipped", probe(root) is True)
+
+
+def case_only_remote_tracking_ref():
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(root, "checkout", "-q", "-b", "work")
+        git(root, "branch", "-q", "-D", "main")
+        check("only refs/remotes/origin/main exists and reads done -> shipped",
+              probe(root) is True)
+
+
+def case_merge_ref_shape():
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(root, "checkout", "-q", "-b", "pull-merge")
+        commit_station(root, "done", "the PR head at done")
+        check("done and tracked at HEAD but absent from every default-branch ref -> not shipped",
+              probe(root) is False)
+
+
+def case_default_branch_reads_review():
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "review", "planning landed early")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(root, "checkout", "-q", "-b", "feat")
+        commit_station(root, "done", "finalize on the branch")
+        check("done locally but review on the default branch -> not shipped",
+              probe(root) is False)
+
+
+def case_remote_done_local_branch_lacks_it():
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        git(root, "checkout", "-q", "-b", "landed")
+        commit_station(root, "done", "landed")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        check("origin/main reads done while refs/heads/main lacks the directory -> not shipped",
+              probe(root) is False)
+
+
+def case_local_done_remote_lacks_it():
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        commit_station(root, "done", "landed locally only")
+        check("refs/heads/main reads done while origin/main lacks the directory -> not shipped",
+              probe(root) is False)
+
+
+def case_not_a_git_repository():
+    with tempfile.TemporaryDirectory() as root:
+        d = os.path.join(root, FEATURE)
+        os.makedirs(d)
+        with open(os.path.join(d, "plan.yaml"), "w") as fh:
+            fh.write("status: done\n")
+        check("not a git repository -> not shipped", probe(root) is False)
+
+
+def case_no_default_branch_ref():
+    with tempfile.TemporaryDirectory() as root:
+        init(root, branch="trunk")
+        commit_station(root, "done", "landed on a branch that is not the default")
+        check("no default-branch ref resolves -> not shipped", probe(root) is False)
+
+
+def case_failing_git():
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        fake = os.path.join(root, "fakebin")
+        os.makedirs(fake)
+        script = os.path.join(fake, "git")
+        with open(script, "w") as fh:
+            fh.write("#!/bin/sh\nexit 1\n")
+        os.chmod(script, os.stat(script).st_mode | stat.S_IEXEC)
+        saved = os.environ["PATH"]
+        os.environ["PATH"] = fake + os.pathsep + saved
+        try:
+            got = probe(root)
+        finally:
+            os.environ["PATH"] = saved
+        check("a failing git call -> not shipped", got is False)
+
+
+def case_local_station_not_done():
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        with open(os.path.join(root, FEATURE, "plan.yaml"), "w") as fh:
+            fh.write("status: review\n")
+        check("local station not done, default branch done -> not shipped",
+              probe(root) is False)
+
+
+def main():
+    case_landed_on_both_refs()
+    case_only_local_default_branch()
+    case_only_remote_tracking_ref()
+    case_merge_ref_shape()
+    case_default_branch_reads_review()
+    case_remote_done_local_branch_lacks_it()
+    case_local_done_remote_lacks_it()
+    case_not_a_git_repository()
+    case_no_default_branch_ref()
+    case_failing_git()
+    case_local_station_not_done()
+    print(f"\n{len(FAILURES)} failure(s)")
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

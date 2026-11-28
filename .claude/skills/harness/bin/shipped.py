@@ -1,0 +1,184 @@
+"""shipped.py — whether a feature has shipped, derived from the default branch (DEC-262, FEAT-2643 D-01).
+
+A feature is shipped when its own plan.yaml station is `done` AND the default branch's snapshot of
+the same repo-relative plan.yaml reads `done`. Shipped is never stored: a branch writes `done`
+before its merge (`gh-sync.py finalize`), so `done` alone means "finished on this branch", and only
+the default branch can say the work landed. The directory being present on the default branch is
+not enough, because a feature's planning record can land there long before it ships.
+
+The snapshot is `refs/remotes/origin/<default>` when that ref resolves, else `refs/heads/<default>`.
+When both resolve, both must read `done`: a stale or diverged ref only ever causes more checking.
+Every doubt — no git checkout, no default branch, no ref, no blob, a git error, undecodable bytes —
+is "not shipped", and the feature keeps every check. HEAD and the index are never read: a pull
+request's merge-ref checkout tracks the feature at `done` before it merges.
+
+No json, yaml or harness_yaml load happens here: the station is one line of text.
+"""
+import os
+import re
+import subprocess
+import sys
+
+_BIN_DIR = os.path.dirname(os.path.abspath(__file__))
+_GIT_TIMEOUT = 60
+
+# SHIPPED IS ONE LINE OF TEXT, NEVER A PARSE (FEAT-2206). A shipped feature is checked for
+# nothing, so deciding that a feature shipped must not depend on anything that can change after
+# it shipped: not the strict plan loader, not the plan schema, not the YAML library. The decision
+# reads exactly one column-zero `status:` line. Anything else -- no plan, unreadable bytes, no such
+# line, two status keys whatever their values, a status nested under another key -- is "not
+# shipped", and the feature keeps every check (fail closed: a plan nobody can read is never
+# silently excused). Keys are counted before any value is read, so a second declaration whose
+# value is a list, empty or a number still makes the plan ambiguous rather than invisible.
+_STATUS_KEY = re.compile(r"""^(['"]?)status\1[ \t]*:""", re.M)
+_STATUS_LINE = re.compile(r"^status:[ \t]*(['\"]?)([A-Za-z][\w-]*)\1[ \t]*(?:#.*)?$", re.M)
+
+_PLAN_PATH = re.compile(r"^\.harness/[^/]+/features/[^/]+/plan\.yaml$")
+
+# (top level, ref) -> (commit, {repo-relative plan.yaml path: station}), or None when the ref
+# does not resolve. One ls-tree and one cat-file --batch per entry, whatever the feature count.
+_SNAPSHOTS = {}
+# directory holding feature directories -> its git top level (realpath), or None.
+_TOPS = {}
+_BRANCH = []
+
+
+def station_of_text(text):
+    """The single top-level `status:` token of plan text, or "" on any doubt."""
+    if len(_STATUS_KEY.findall(text)) != 1:
+        return ""
+    found = _STATUS_LINE.findall(text)
+    return found[0][1] if len(found) == 1 else ""
+
+
+def lenient_station(feature_dir):
+    """The station on plan.yaml's single top-level `status:` line, or "" when the plan does not
+    declare exactly one top-level status key, or that one key's value is not a plain token."""
+    try:
+        with open(os.path.join(feature_dir, "plan.yaml"), encoding="utf-8") as fh:
+            text = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return station_of_text(text)
+
+
+def default_branch():
+    """The Harness repository's default branch name, from feature-worktree.py's resolve_repo, or
+    None when it cannot be resolved. Resolved once per process."""
+    if not _BRANCH:
+        _BRANCH.append(_resolve_default_branch())
+    return _BRANCH[0]
+
+
+def _resolve_default_branch():
+    if _BIN_DIR not in sys.path:
+        sys.path.insert(0, _BIN_DIR)
+    import artifact_accessors
+    import harness_boundary
+    try:
+        feature_worktree = harness_boundary.load_repo_module(
+            "_shipped_feature_worktree", os.path.join(_BIN_DIR, "feature-worktree.py"))
+        return feature_worktree.resolve_repo("harness")[2]
+    except (SystemExit, artifact_accessors.FleetError):
+        return None
+
+
+def cache_clear():
+    """Forget every resolved ref, snapshot, top level and default branch (tests move refs)."""
+    _SNAPSHOTS.clear()
+    _TOPS.clear()
+    _BRANCH.clear()
+
+
+def _git(cwd, args, stdin=None):
+    """git's stdout bytes, or None on a non-zero exit, a launch failure or a timeout."""
+    try:
+        r = subprocess.run(["git", *args], cwd=cwd, input=stdin, capture_output=True,
+                           timeout=_GIT_TIMEOUT)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _top_level(feature_dir):
+    """The realpath of the git top level holding `feature_dir`, or None. Cached per parent
+    directory, so a corpus of N features under one `features/` costs one call."""
+    parent = os.path.dirname(os.path.abspath(feature_dir))
+    if parent not in _TOPS:
+        out = _git(parent, ["rev-parse", "--show-toplevel"]) if os.path.isdir(parent) else None
+        _TOPS[parent] = os.path.realpath(out.decode("utf-8", "replace").strip()) if out else None
+    return _TOPS[parent]
+
+
+def _blob_station(blob):
+    """The one-line station of a blob's bytes, or "" when they are not UTF-8."""
+    try:
+        return station_of_text(blob.decode("utf-8"))
+    except UnicodeDecodeError:
+        return ""
+
+
+def _parse_batch(out, paths):
+    """{path: station} from `git cat-file --batch` output for `paths`, in order. A missing blob
+    is left out, an undecodable one reads "", and a malformed stream yields {} (nothing reads
+    done)."""
+    stations, pos = {}, 0
+    try:
+        for path in paths:
+            nl = out.index(b"\n", pos)
+            header = out[pos:nl].split()
+            pos = nl + 1
+            if len(header) != 3:
+                continue
+            size = int(header[2])
+            stations[path] = _blob_station(out[pos:pos + size])
+            pos += size + 1
+    except ValueError:
+        return {}
+    return stations
+
+
+def _load_snapshot(top, ref):
+    """(commit, stations) at `ref`, or None when the ref does not resolve."""
+    commit = _git(top, ["rev-parse", "--verify", "-q", ref + "^{commit}"])
+    if commit is None:
+        return None
+    commit = commit.decode("ascii", "replace").strip()
+    listing = _git(top, ["ls-tree", "-r", "--name-only", "-z", commit, "--", ".harness"])
+    if listing is None:
+        return commit, {}
+    paths = [p for p in listing.decode("utf-8", "replace").split("\0") if _PLAN_PATH.match(p)]
+    if not paths:
+        return commit, {}
+    request = "".join(f"{commit}:{p}\n" for p in paths).encode("utf-8")
+    out = _git(top, ["cat-file", "--batch"], stdin=request)
+    return commit, ({} if out is None else _parse_batch(out, paths))
+
+
+def _snapshot(top, ref):
+    key = (top, ref)
+    if key not in _SNAPSHOTS:
+        _SNAPSHOTS[key] = _load_snapshot(top, ref)
+    return _SNAPSHOTS[key]
+
+
+def _default_branch_reads_done(top, rel, branch):
+    """Whether every resolving default-branch ref reads `done` at `rel`: the remote-tracking ref
+    and the local branch both, when both resolve; False when neither does."""
+    snaps = [_snapshot(top, ref) for ref in (f"refs/remotes/origin/{branch}",
+                                             f"refs/heads/{branch}")]
+    resolved = [s for s in snaps if s is not None]
+    return bool(resolved) and all(stations.get(rel) == "done" for _commit, stations in resolved)
+
+
+def is_shipped(feature_dir):
+    """True only when `feature_dir`'s plan.yaml reads `done` and so does the default branch's
+    snapshot of it (DEC-262). Never raises; every doubt is False."""
+    if lenient_station(feature_dir) != "done":
+        return False
+    top, branch = _top_level(feature_dir), default_branch()
+    if top is None or branch is None:
+        return False
+    plan = os.path.realpath(os.path.join(feature_dir, "plan.yaml"))
+    return _default_branch_reads_done(top, os.path.relpath(plan, top).replace(os.sep, "/"),
+                                      branch)

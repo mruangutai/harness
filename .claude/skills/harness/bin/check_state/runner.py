@@ -1,7 +1,8 @@
 """Row selection, the repo and feature passes, collation, reporting and the CLI. (FEAT-69)"""
 import glob, os, re, sys
 from check_state.corpus import preflight
-from check_state.ctx import Ctx, is_shipped
+from check_state.ctx import Ctx
+from shipped import is_shipped
 from check_state.table import INVARIANTS, RETIRED
 _INV_NAME = re.compile(r"^(?:INV-\d+|[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*)$")
 
@@ -282,8 +283,8 @@ def _main_report(bad, warn, changed):
 
 
 def _shipped_selection(H, feature):
-    """Whether an explicit `--feature` names a feature that has shipped (FEAT-2206). Read with
-    the same one-line status classification the context uses, before any context is built."""
+    """Whether an explicit `--feature` names a feature that has shipped, before any context is
+    built: done here AND on the default branch's snapshot (DEC-262), the context's own rule."""
     if feature is None:
         return False
     # corpus-scope: checkout-local

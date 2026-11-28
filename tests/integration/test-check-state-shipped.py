@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-state checks nothing for a shipped feature (FEAT-2206 SC-02, SC-03, SC-04).
+"""check-state checks nothing for a shipped feature (FEAT-2206 SC-02..04; DEC-262 SC-07).
 
 The checker runs as a subprocess against plain clones, sparse worktrees and main checkouts of a
 synthetic owner repository (the FEAT-1559 fixture), the way /harness entry and the pre-commit
@@ -50,6 +50,16 @@ FAKE_GH = """#!/bin/sh
 printf '%s\\n' "$*" >> "{log}"
 exit 0
 """
+
+# A done plan that is not all main-session-direct, so INV-17 owes plan, build and validate notes
+# in the PR window (DEC-262): the branch wrote done before its merge, and main does not read it.
+WINDOW = "FEAT-9-window"
+WINDOW_PLAN = ("schema: plan/1\nfeature: {fid}\nstatus: done\napproval:\n  status: approved\n"
+               "tasks:\n  - id: T-01\n    title: t\n    change_type: logic\n"
+               "    execution_mode: team\n    execution_agent: harness-backend-dev\n"
+               "    depends_on: []\n    status: done\n    files:\n      - a.py\n"
+               "    verify: |\n      true\n    intent: |\n      x\n")
+HANDOFF = "## Next\nbody\n## Trust\nbody\n## Dead ends\nbody\n## Working set\nbody\n"
 
 
 def check(checkout, *args, opens=None, env_extra=None):
@@ -314,21 +324,58 @@ class RetiredMirrorChecks(Case):
         self.assertNotRegex(out, r"INV-(28|30)[ :]", out)
 
 
+class PullRequestWindow(Case):
+    """SC-07: a feature at done that is absent from the default branch has not shipped. It is a
+    full subject with every check a review feature gets; a landed done feature is not."""
+
+    def window_clone(self, notes):
+        clone = self.fx.clone()
+        files = feature_files(WINDOW, WINDOW_PLAN)
+        for seam in notes:
+            files[f".harness/harness/features/{WINDOW}/notes/handoff-{seam}.md"] = HANDOFF
+        F.write_files(clone, files)
+        for args in (["checkout", "-q", "-b", f"feat/{WINDOW}"], ["add", "-A"],
+                     ["commit", "-q", "-m", "finalize on the feature branch"]):
+            subprocess.run(["git", *args], cwd=clone, env=F.ENV, check=True, capture_output=True)
+        return clone
+
+    def test_a_done_feature_absent_from_main_is_a_full_subject(self):
+        _code, out = check(self.window_clone(("plan", "build", "validate")), "--feature", WINDOW)
+        self.assertNotIn(NOTE.format(fid=WINDOW), out)
+        self.assertTrue(naming(out, WINDOW), "its rows ran and named it (the unsigned BRIEF)\n" + out)
+
+    def test_the_pr_window_owes_only_the_missing_validate_handoff(self):
+        _code, out = check(self.window_clone(("plan", "build")), "--feature", WINDOW)
+        missing = [l for l in out.splitlines() if "VIOLATION" in l and WINDOW in l
+                   and "notes/handoff-" in l and "is missing" in l]
+        self.assertEqual(len(missing), 1, out)
+        self.assertIn("handoff-validate.md", missing[0])
+
+    def test_a_landed_done_feature_still_gets_the_note_and_exits_clean(self):
+        self.commit(feature_files(SHIPPED, STRICT_VALID_DONE), "landed")
+        code, out = check(self.window_clone(("plan", "build", "validate")), "--feature", SHIPPED)
+        self.assertEqual(code, 0, out)
+        self.assertIn(NOTE.format(fid=SHIPPED), out)
+
+
 def _export_corpus(owner, export):
-    """OWNER's committed .harness tree, extracted to `export`: the real records, no git."""
+    """OWNER's committed .harness tree, extracted to `export` and committed on `main` there, so
+    the default-branch snapshot the shipped rule reads (DEC-262) holds exactly these records."""
     os.makedirs(export)
     archive = subprocess.run(["git", "-C", owner, "archive", "HEAD", ".harness"],
                              capture_output=True, check=True).stdout
     subprocess.run(["tar", "-x", "-C", export], input=archive, check=True)
+    from check_state_support import land_on_main
+    land_on_main(export)
 
 
 def _shipped_ids(owner, export):
     """Every landed id whose exported plan reads `done` under the production classifier."""
     import feature_corpus
-    from check_state.ctx import lenient_station
+    from shipped import is_shipped
     landed = feature_corpus.landed_dirs(owner)
     shipped = sorted(fid for seg, fid, _path in landed
-                     if lenient_station(os.path.join(export, ".harness", seg, "features", fid)) == "done")
+                     if is_shipped(os.path.join(export, ".harness", seg, "features", fid)))
     print(f"real corpus {owner}: {len(landed)} landed, {len(shipped)} shipped: {', '.join(shipped)}")
     return shipped
 

@@ -35,7 +35,7 @@ import os
 import sys
 import subprocess
 import tempfile
-from check_state_support import run, isolated_bin, _root_env
+from check_state_support import land_on_main, run, isolated_bin, _root_env
 from harness_config_support import write_config
 
 FEAT = "FEAT-TEST"
@@ -132,9 +132,13 @@ def _notes(out, tag):
     return [l for l in _lines(out, tag) if l.startswith("  note")]
 
 
-def _check(feature, brief=None, notes=None, config=CONFIG, station=None):
+def _check(feature, brief=None, notes=None, config=CONFIG, station=None, land=False):
+    """Run check-state over one fixture; `land` commits it on main first, so a done station
+    there is shipped (DEC-262) rather than in the PR window."""
     with tempfile.TemporaryDirectory() as tmp:
         _fixture(tmp, feature, brief, notes, config, station)
+        if land:
+            land_on_main(tmp)
         return run(tmp)
 
 
@@ -831,10 +835,21 @@ def case_inv43_scope():
     results.append(("(43.j) at station review the retrospective succession is a VIOLATION",
                     len(v) == 1 and "retrospective" in v[0] and not _notes(out, "INV-43"),
                     out[:500]))
-    _, out = _seam("2026-09-11T13:00:00+00:00", station="done")
-    results.append(("(43.j2) at station done (shipped) nothing is graded",
-                    not _lines(out, "INV-43"), out[:500]))
     return results
+
+
+def case_inv43_pr_window():
+    """Shipped is derived (DEC-262): done AND landed on main is checked for nothing (DEC-252);
+    done but absent from main is the PR window, graded exactly as at review."""
+    _, out = _seam("2026-09-11T13:00:00+00:00", station="done", land=True)
+    landed = ("(43.j2) at station done and landed on main (shipped) nothing is graded",
+              not _lines(out, "INV-43"), out[:500])
+    _, out = _seam("2026-09-11T13:00:00+00:00", station="done")
+    v = _violations(out, "INV-43")
+    window = ("(43.j3) at station done but absent from main (the PR window) the retrospective "
+              "succession is the one VIOLATION the review case gives",
+              len(v) == 1 and "retrospective" in v[0] and not _notes(out, "INV-43"), out[:500])
+    return [landed, window]
 
 
 def _seam_era_config(value):
@@ -1037,102 +1052,6 @@ def _report(results):
     return ok
 
 
-# ----------------------------------------------------------------------------- INV-44 ---
-
-# The honest record of a rejection is station-only: the ticket was refused before any task
-# was planned, so the plan carries a station and no tasks (harness_yaml's marker rule).
-_REJECTED_PLAN = "schema: plan/1\nfeature: FEAT-TEST\nstation_only: true\nstatus: rejected\ntasks: []\n"
-_BRIEF_DRAFT = BRIEF_NEW.replace("status: approved", "status: pending")
-
-
-def _rejected_doc(**extra):
-    doc = _in_era(runs=[{"id": "plan-product", "squad": "product", "verdict": "PASS",
-                         "agent": "harness-orchestrator"}],
-                  judgements=[{"at": "2026-09-16T05:00:00Z", "by": "harness-orchestrator",
-                               "kind": "reject", "decision": "1594",
-                               "reason": "#285 superseded by #1594"}])
-    doc.update(extra)
-    return doc
-
-
-def _rejected(feature, plan=_REJECTED_PLAN, brief=_BRIEF_DRAFT):
-    with tempfile.TemporaryDirectory() as tmp:
-        fdir = _fixture(tmp, feature, brief)
-        with open(os.path.join(fdir, "plan.yaml"), "w") as f:
-            f.write(plan)
-        return run(tmp)
-
-
-def _inv44(feature, plan=_REJECTED_PLAN, brief=_BRIEF_DRAFT):
-    """INV-44 violation lines for a rejected fixture, plus the raw output."""
-    _, out = _rejected(feature, plan=plan, brief=brief)
-    return _violations(out, "INV-44"), out
-
-
-def _one_saying(v, needle):
-    return len(v) == 1 and needle in v[0]
-
-
-def case_inv44_run_shape():
-    """FEAT-1714 T-03: a rejected record is one orchestrator run at zero cycles — each
-    dimension its own violation; a conforming record is silent AND exempt from the approval
-    demand only by being at this station."""
-    _, out = _rejected(_rejected_doc())
-    silent = ("(44.a) a conforming rejected record is silent on INV-44 and on the approval gate",
-              not _lines(out, "INV-44") and not _lines(out, "is NOT approved"), out[:600])
-    v, out = _inv44(_rejected_doc(cycles_used=1))
-    cycles = ("(44.b) cycles_used other than integer 0 is a VIOLATION naming cycles",
-              _one_saying(v, "cycles_used=1"), out[:400])
-    v, out = _inv44(_rejected_doc(runs=[]))
-    none = ("(44.c) zero runs is a VIOLATION naming the count", _one_saying(v, "0 run(s)"), out[:400])
-    two = _rejected_doc()["runs"] + [{"id": "build-eng", "squad": "eng", "verdict": "PASS",
-                                       "agent": "harness-eng-lead"}]
-    v, out = _inv44(_rejected_doc(runs=two))
-    pair = ("(44.d) two runs is a VIOLATION naming the count", _one_saying(v, "2 run(s)"), out[:400])
-    lead = [dict(_rejected_doc()["runs"][0], agent="harness-product-lead")]
-    v, out = _inv44(_rejected_doc(runs=lead))
-    owner = ("(44.e) the one run owned by a lead is a VIOLATION naming the agent",
-             _one_saying(v, "harness-product-lead"), out[:400])
-    return [silent, cycles, none, pair, owner]
-
-
-def case_inv44_ledger_and_signatures():
-    """A rejected record carries a reject judgement and nothing signed — no approved plan,
-    no signed BRIEF, no panel."""
-    v, out = _inv44(_rejected_doc(judgements=[_j("mission", "plan")]))
-    judgement = ("(44.f) no reject judgement is a VIOLATION naming the kind and remedy",
-                 _one_saying(v, "kind reject") and "feature-record.py" in v[0], out[:400])
-    approved = _REJECTED_PLAN.replace(
-        "status: rejected\n",
-        "approval:\n  status: approved\n  approved_by: X\n  date: 2026-09-16\nstatus: rejected\n")
-    v, out = _inv44(_rejected_doc(), plan=approved)
-    plan = ("(44.g) an approved plan under a rejected station is a VIOLATION",
-            _one_saying(v, "approval is approved"), out[:400])
-    v, out = _inv44(_rejected_doc(), brief=BRIEF_NEW)
-    brief = ("(44.h) a signed BRIEF under a rejected station is a VIOLATION",
-             _one_saying(v, "BRIEF.md"), out[:400])
-    panel = _REJECTED_PLAN + "panel:\n  last_run: x\n  cycle: 0\n  readers: []\n  findings: []\n"
-    v, out = _inv44(_rejected_doc(), plan=panel)
-    paneled = ("(44.i) a panel mapping under a rejected station is a VIOLATION",
-               _one_saying(v, "panel"), out[:400])
-    return [judgement, plan, brief, paneled]
-
-
-def case_inv44_scope():
-    """Every bad dimension reports separately; the same record at another station is not
-    INV-44's to grade."""
-    v, out = _inv44(_rejected_doc(cycles_used=2, runs=[], judgements=[]))
-    separate = ("(44.j) every bad dimension is reported separately", len(v) == 3, out[:600])
-    _, out = _check(_rejected_doc(cycles_used=2), BRIEF_NEW)
-    elsewhere = ("(44.k) the same record at any other station is not INV-44's to grade",
-                 not _lines(out, "INV-44"), out[:400])
-    return [separate, elsewhere]
-
-
-def case_inv44():
-    return case_inv44_run_shape() + case_inv44_ledger_and_signatures() + case_inv44_scope()
-
-
 # ------------------------------------------------------------------- FEAT-63 T-02 ---
 # INV-23 graded against a HARD-CODED 300-line budget when feature_record.schema could not be
 # imported -- a silent fallback that kept grading with a number nobody maintained. The ruling
@@ -1258,8 +1177,8 @@ def main():
                         + case_feat61_run_schema() + case_feat61_run_schema_natural_errors()
                         + case_feat1928_durable_digest_record() + case_refused_terminal_digest()
                         + case_inv41() + case_inv49() + case_inv43_chronology() + case_inv43_unreadable()
-                        + case_inv43_matching() + case_inv43_scope() + case_inv43_era_boundary()
-                        + case_inv44()
+                        + case_inv43_matching() + case_inv43_scope() + case_inv43_pr_window()
+                        + case_inv43_era_boundary()
                         + case_feat63_inv23_import_boundary() + case_inv47_member_verdicts()) else 1
 
 

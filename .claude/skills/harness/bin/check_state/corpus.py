@@ -22,7 +22,8 @@ meant to see is the silent shrink this feature exists to stop.
 """
 import feature_corpus
 import harness_boundary
-from check_state.ctx import comparison_record, is_shipped
+from check_state.ctx import comparison_record
+from shipped import is_shipped
 
 
 class Preflight:

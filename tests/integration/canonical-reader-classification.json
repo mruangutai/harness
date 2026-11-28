@@ -2566,6 +2566,7 @@
     ".claude/skills/harness/bin/run-unit-tests.py",
     ".claude/skills/harness/bin/run_identity.py",
     ".claude/skills/harness/bin/run_pool.py",
+    ".claude/skills/harness/bin/shipped.py",
     ".claude/skills/harness/bin/structure_audit.py",
     ".claude/skills/harness/bin/suite_layout.py",
     ".claude/skills/harness/bin/upgrade-config.py",

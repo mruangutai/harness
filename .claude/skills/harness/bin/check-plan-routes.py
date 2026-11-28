@@ -593,6 +593,10 @@ def process_plan(path, findings, root, manifest_root):
 # treats an unknown token as "checked" — `factory_config.is_finished` raises on one by design
 # (D-03), so the membership test stays and the tuple it tests is the table's own
 # FINISHED_STATIONS rather than a hand-concatenated `("done",) + TERMINAL_STATIONS`.
+#
+# `done` IS NOT FINISHED BY ITSELF (DEC-262). A terminal station is skipped on the token alone;
+# a plan at `done` is skipped only when `shipped.is_shipped` says the default branch's snapshot
+# reads `done` too. A branch writes `done` before its merge, and its plan is still live then.
 def finished_stations():
     import factory_config
     return factory_config.FINISHED_STATIONS
@@ -645,7 +649,9 @@ def _is_shipped(feature_dir):
     """True when this feature's work is delivered and its plan is a record, not a contract.
 
     Reads the sibling `plan.yaml`'s top-level station with the real loader — the ONE file that
-    records it (T-07). An unreadable or absent plan means NOT finished — a feature we cannot
+    records it (T-07). A terminal station is finished on the token; `done` is finished only when
+    `shipped.is_shipped` confirms the default branch reads `done` too (DEC-262). An unreadable or
+    absent plan means NOT finished — a feature we cannot
     classify is checked rather than
     skipped, because the failure that matters is a live plan going unexamined, not an old
     one being examined twice.
@@ -706,7 +712,12 @@ def _is_shipped(feature_dir):
     # case fold here was tried and reverted under the old vocabulary and stays rejected: it is
     # the fail-OPEN direction on the one file this function is allowed to trust.
     token = str(doc.get("status", "")).split()
-    return bool(token) and token[0] in finished_stations()
+    if not token or token[0] not in finished_stations():
+        return False
+    if token[0] != "done":
+        return True
+    import shipped
+    return shipped.is_shipped(feature_dir)
 
 
 def discover_plans():

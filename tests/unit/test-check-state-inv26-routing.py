@@ -61,6 +61,10 @@ class _Ctx:
     def station(self, feat):
         return self.plan_docs[feat]["status"]
 
+    def is_finished(self, _feat):
+        """Every fixture here is at building, so none is finished (abandoned, or shipped)."""
+        return False
+
     def record(self, feat):
         return self._docs[feat], None
 
