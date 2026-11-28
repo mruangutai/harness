@@ -1,0 +1,105 @@
+schema_version: 2
+run_id: 2026-11-28-05-fix-validator
+run_uid: cbd18958a207414cb98d783eece72152
+feature: FEAT-2643-ship-before-merge
+squad: validator
+host: harness-validator-lead
+team: fix
+status: complete
+verdict: FAIL
+severity_max: high
+review_sha: 9915590efab322fe236797b08137863224be4596
+head_sha: 9915590efab322fe236797b08137863224be4596
+base_sha: 116a9c2fc814d56a5319babf2b9496481d4e4ad7
+digest: .harness/harness/features/FEAT-2643-ship-before-merge/runs/2026-11-28-05-fix-validator/digest.md
+steps:
+  - id: fix
+    persona: main-session
+    seq: 0
+    depends_on: []
+    mutates_repo: true
+    status: complete
+    verdict: PASS
+    routed_by: main-session
+    note: DEC-174 main-session-direct; fixes committed at 9915590e before this run; no dev dispatched
+  - id: qa
+    persona: harness-qa
+    seq: 1
+    depends_on: [fix]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-qa-fix-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-qa-fix-c1.md
+    note: unit 76 and integration 94 green at 9915590e; items 1 and 4-6 fail-first shown
+    evidence:
+      tested_commit: 9915590efab322fe236797b08137863224be4596
+      matrix_ok: true
+      suite: pass
+  - id: code
+    persona: harness-code-reviewer
+    seq: 1
+    depends_on: [fix]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-code-reviewer-fix-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-code-reviewer-fix-c1.md
+    note: item 2 open (linked notes dir, consumer reopens path); item 3 judged resolved, overruled by lead on security alias probe
+    evidence:
+      code_grade: pass
+  - id: security
+    persona: harness-security-reviewer
+    seq: 1
+    depends_on: [fix]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-security-reviewer-fix-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: FAIL
+    lead_verdict: FAIL
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-security-reviewer-fix-c1.md
+    note: items 2 and 3 open (linked ancestor; realpath alias substitution); both verified at source by lead
+  - id: ui
+    persona: harness-ui-reviewer
+    seq: 1
+    depends_on: [fix]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-ui-reviewer-fix-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/review-harness-ui-reviewer-fix-c1.md
+    note: one low dry-run footer advisory; OQ-UI-01 unchanged
+  - id: goalcheck
+    persona: harness-pm
+    seq: 1
+    depends_on: [fix]
+    outputs:
+      - .harness/harness/features/FEAT-2643-ship-before-merge/notes/research-FEAT-2643-ship-before-merge-goalcheck-fix-c1.md
+    mutates_repo: false
+    status: complete
+    verdict: PASS
+    lead_verdict: PASS
+    cycles: 0
+    dispatched_at: seq-1
+    completed_at: seq-2
+    artifact: .harness/harness/features/FEAT-2643-ship-before-merge/notes/research-FEAT-2643-ship-before-merge-goalcheck-fix-c1.md
+    note: GC-2 landed; all perspectives and dispositions met; SC-17 pending uat

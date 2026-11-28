@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2643-ship-before-merge",
   "branch": "feat/FEAT-2643-ship-before-merge",
   "pr": null,
-  "review_sha": "116a9c2fc814d56a5319babf2b9496481d4e4ad7",
+  "review_sha": "9915590efab322fe236797b08137863224be4596",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -65,6 +65,21 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-28T15:46:37+00:00"
+    },
+    {
+      "id": "2026-11-28-05-fix-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "FAIL",
+      "started_at": "2026-11-28T16:01:36+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/2026-11-28-05-fix-validator/digest.md",
+        "sha256": "09215800ac9bd772b3b553a49a5cdb7a1d03dc51a2eb722a31efd48cfaa71210"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-28T16:33:13+00:00"
     }
   ],
   "judgements": [
@@ -130,6 +145,13 @@
       "kind": "amendment",
       "decision": "T-02.files",
       "reason": "User-approved: two reddened fixtures fixed (hooks-install, start-task)"
+    },
+    {
+      "at": "2026-11-28T16:01:36+00:00",
+      "by": "harness-orchestrator",
+      "kind": "regate",
+      "decision": "validate cycle 2 (fix c1)",
+      "reason": "validate c1 FAIL with 8 must-fix; main session built the fixes at 9915590e; re-verify"
     }
   ],
   "mission": "plan",

@@ -1848,8 +1848,8 @@ def _report_unsigned_dry_run(run, plan):
     target, cause = _unsigned_refusal(run.feat_dir, plan)
     if cause:
         print(f"gh-sync: would refuse — {cause}")
-    else:
-        _discard_worktree(target, run.discard_uncommitted, dry_run=True)
+        return
+    _discard_worktree(target, run.discard_uncommitted, dry_run=True)
     print("gh-sync: abandon is a decision the operator makes — re-run with --yes to "
           "close the issues listed above")
 
@@ -1893,21 +1893,39 @@ def _unsigned_preflight(run, plan):
 def _discard_target(feat_dir):
     """(target, None) or (None, cause); target is (REPO, ID, TOP, BRANCH) for
     feature-worktree.py discard, resolved once so the deletion names only what abandon
-    validated. The checkout must be the feature's own worktree: its id is the feature id, so a
-    feature directory carried inside another feature's worktree never discards that worktree."""
+    validated. The id is the feature directory's own name as given, never a link's target, and
+    the checkout and branch must both be that feature's: worktree <id>, branch feat/<id>."""
     r = _feature_git(feat_dir, ["rev-parse", "--show-toplevel"])
     if r.returncode != 0:
         return None, f"git could not resolve the checkout of {feat_dir}: {_git_detail(r)}"
     top = os.path.realpath(r.stdout.strip())
-    parts = os.path.realpath(os.path.abspath(feat_dir)).split(os.sep)
-    segment = parts[-3] if len(parts) >= 4 and parts[-4] == ".harness" and parts[-2] == "features" else None
-    repo = worktree_terminal.repo_arg_for_segment(segment) if segment else None
+    repo, real_id = _discard_repo(feat_dir)
     if repo is None:
         return None, f"no feature-worktree.py repository resolves for {feat_dir}"
-    if os.path.basename(top) != parts[-1]:
-        return None, (f"the checkout {top} is not feature {parts[-1]}'s own worktree (its id is "
-                      f"{os.path.basename(top)})")
-    return (repo, parts[-1], top, _feature_doc(feat_dir).get("branch")), None
+    fid = os.path.basename(os.path.normpath(os.path.abspath(feat_dir)))
+    branch = _feature_doc(feat_dir).get("branch")
+    cause = _identity_cause(feat_dir, fid, real_id, top, branch)
+    return (None, cause) if cause else ((repo, fid, top, branch), None)
+
+
+def _discard_repo(feat_dir):
+    """(feature-worktree.py --repo for FEAT_DIR's segment or None, the resolved directory name)."""
+    parts = os.path.realpath(os.path.abspath(feat_dir)).split(os.sep)
+    segment = parts[-3] if len(parts) >= 4 and parts[-4] == ".harness" and parts[-2] == "features" else None
+    return (worktree_terminal.repo_arg_for_segment(segment) if segment else None), parts[-1]
+
+
+def _identity_cause(feat_dir, fid, real_id, top, branch):
+    """Why the discard target is not feature FID's own, or None."""
+    if os.path.islink(os.path.normpath(os.path.abspath(feat_dir))) or real_id != fid:
+        return (f"the feature directory {feat_dir} is a link (to {real_id}), not feature "
+                f"{fid} itself")
+    if os.path.basename(top) != fid:
+        return (f"the checkout {top} is not feature {fid}'s own worktree (its id is "
+                f"{os.path.basename(top)})")
+    if branch != f"feat/{fid}":
+        return f"feature.json records branch {branch!r}, not feature {fid}'s own feat/{fid}"
+    return None
 
 
 def _discard_worktree(target, discard_uncommitted, dry_run):

@@ -1286,16 +1286,33 @@ def _intact(fx):
 
 
 def _log_ghsync_argv(fx, argv_log):
-    """Swap the fixture's gh-sync.py symlink for a shim that logs its argv, then runs the real
-    one, so the case can see the --body-file the sweep passed."""
+    """Swap the fixture's gh-sync.py symlink for a shim that logs its argv and the bytes of any
+    --body-file, then runs the real one, so the case sees exactly what ship would post."""
     path = fx["ghsync"]
     real = os.path.realpath(path)
     os.remove(path)
     with open(path, "w") as f:
         f.write("#!/usr/bin/env python3\nimport os, sys\n"
-                f"open({argv_log!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
-                f"os.execv(sys.executable, [sys.executable, {real!r}] + sys.argv[1:])\n")
+                "a = sys.argv[1:]\n"
+                "body = open(a[a.index('--body-file') + 1]).read() if '--body-file' in a else ''\n"
+                f"open({argv_log!r}, 'a').write(' '.join(a) + '\\nBODY<<' + body + '>>\\n')\n"
+                f"os.execv(sys.executable, [sys.executable, {real!r}] + a)\n")
     os.chmod(path, 0o755)
+
+
+def _sweep_posts(fx, tmp):
+    """Finalize, squash-land and sweep FX; return (sweep result, the shim log)."""
+    _ghsync(fx, ["finalize"])
+    _squash_land(fx)
+    argv_log = os.path.join(tmp, "ghsync-argv.log")
+    _log_ghsync_argv(fx, argv_log)
+    r = _sweep(fx)
+    return r, (open(argv_log).read() if os.path.exists(argv_log) else "")
+
+
+def _commit_all(cwd, message):
+    subprocess.run(["git", "add", "-A"], cwd=cwd, capture_output=True)
+    subprocess.run(["git", "commit", "-qm", message], cwd=cwd, capture_output=True)
 
 
 def case_sc04_finalize_then_merge():
@@ -1315,10 +1332,10 @@ def case_sc04_finalize_then_merge():
         r = _sweep(fx)
         argv = open(argv_log).read() if os.path.exists(argv_log) else ""
         results.append(("SC-04: finalize on the branch, squash merge, sweep: ship received the "
-                        "ship-review note as --body-file",
-                        fin.returncode == 0
-                        and f"--body-file {os.path.realpath(os.path.join(fx['repo'], note))}"
-                        in argv, f"finalize={fin.stdout + fin.stderr!r} argv={argv!r}"))
+                        "ship-review note's bytes as its body",
+                        fin.returncode == 0 and "--body-file" in argv
+                        and "BODY<<ship review\n>>" in argv,
+                        f"finalize={fin.stdout + fin.stderr!r} argv={argv!r}"))
         results.append(("SC-04: feature-worktree.py remove exited 0 and the worktree is gone",
                         f"removed {os.path.realpath(fx['dest'])}" in r.stdout
                         and not os.path.isdir(fx["dest"]),
@@ -1327,8 +1344,8 @@ def case_sc04_finalize_then_merge():
 
 
 def case_sc04_symlinked_note_never_posted():
-    """A landed ship-review symlink is never passed to ship: ship posts the file's bytes, so a
-    symlink would publish whatever it points at. The newest REGULAR note is used instead."""
+    """A landed ship-review symlink is never posted: ship posts the file's bytes, so a symlink
+    would publish whatever it points at. The newest REGULAR note is posted instead."""
     with tempfile.TemporaryDirectory() as tmp:
         feature = "FEAT-945-symlinked-note"
         notes = feature_rel("harness", feature, "notes")
@@ -1339,18 +1356,29 @@ def case_sc04_symlinked_note_never_posted():
         with open(os.path.join(fx["dest"], notes, "ship-review-2026-11-28.md"), "w") as f:
             f.write("ship review\n")
         os.symlink(secret, os.path.join(fx["dest"], notes, "ship-review-2026-11-29.md"))
-        subprocess.run(["git", "add", "-A"], cwd=fx["dest"], capture_output=True)
-        subprocess.run(["git", "commit", "-qm", "notes"], cwd=fx["dest"], capture_output=True)
-        _ghsync(fx, ["finalize"])
-        _squash_land(fx)
-        argv_log = os.path.join(tmp, "ghsync-argv.log")
-        _log_ghsync_argv(fx, argv_log)
-        _sweep(fx)
-        argv = open(argv_log).read() if os.path.exists(argv_log) else ""
-        regular = os.path.realpath(os.path.join(fx["repo"], notes, "ship-review-2026-11-28.md"))
-        return [("SC-04: a symlinked ship-review note is never passed to ship; the newest regular "
-                 "note is", f"--body-file {regular}" in argv and "2026-11-29" not in argv,
-                 f"argv={argv!r}")]
+        _commit_all(fx["dest"], "notes")
+        _, log = _sweep_posts(fx, tmp)
+        return [("SC-04: a symlinked ship-review note is never posted; the newest regular note is",
+                 "BODY<<ship review\n>>" in log and "not for GitHub" not in log, f"log={log!r}")]
+
+
+def case_sc04_linked_notes_dir_never_posted():
+    """A notes/ directory landed as a symlink is never read: every ship-review note under it is
+    the link target's, so ship gets no body at all."""
+    with tempfile.TemporaryDirectory() as tmp:
+        feature = "FEAT-947-linked-notes"
+        notes = feature_rel("harness", feature, "notes")
+        fx = _branch_feature(tmp, feature, "review")
+        outside = os.path.join(tmp, "outside")
+        shutil.move(os.path.join(fx["dest"], notes), outside)
+        with open(os.path.join(outside, "ship-review-2026-11-30.md"), "w") as f:
+            f.write("not for GitHub\n")
+        os.symlink(outside, os.path.join(fx["dest"], notes))
+        _commit_all(fx["dest"], "linked notes")
+        _, log = _sweep_posts(fx, tmp)
+        return [("SC-04: a symlinked notes/ directory is never read; ship gets no body",
+                 "ship " in log and "--body-file" not in log and "not for GitHub" not in log,
+                 f"log={log!r}")]
 
 
 def case_sc18_landed_abandoned_not_shipped():
@@ -1541,6 +1569,22 @@ def _sc29_foreign_worktree():
                  and _gh_mutations(fx) == [] and _intact(fx), out)]
 
 
+def case_sc29_aliased_feature_dir_refused():
+    """A feature directory that is a link to the worktree's own feature (FEAT-948 -> FEAT-944):
+    abandoning FEAT-948 must refuse before any GitHub write, never discard FEAT-944's worktree."""
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, _SC29)
+        alias = "FEAT-948-alias"
+        rel = feature_rel("harness", alias)
+        os.symlink(os.path.basename(fx["feat"]), os.path.join(fx["dest"], rel))
+        _commit_all(fx["dest"], alias)
+        r = _abandon_sources(fx, feat=os.path.join(fx["dest"], rel))
+        out = r.stdout + r.stderr
+        return [("SC-29 (f): an aliased feature directory is refused before any GitHub write",
+                 r.returncode == 1 and f"not feature {alias} itself" in out
+                 and _gh_mutations(fx) == [] and _intact(fx), out)]
+
+
 def case_sc29_discard_never_hits_the_wrong_checkout():
     return (_sc29_same_named_clone() + _sc29_no_comment() + _sc29_hidden_untracked()
             + _sc29_comment_fails() + _sc29_foreign_worktree())
@@ -1572,7 +1616,8 @@ JOBS = (
        case_prototype_node_modules,
        case_shape_stamps,
        case_sc04_finalize_then_merge,
-       case_sc04_symlinked_note_never_posted,
+       case_sc04_symlinked_note_never_posted, case_sc04_linked_notes_dir_never_posted,
+       case_sc29_aliased_feature_dir_refused,
        case_sc18_landed_abandoned_not_shipped,
        case_sc22_abandon_on_branch_then_merge,
        case_sc25_unsigned_abandon_discards,

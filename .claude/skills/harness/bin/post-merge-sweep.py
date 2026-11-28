@@ -49,8 +49,10 @@ _bootstrap_sys.path[:] = [
 ]
 import os
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 
 BIN_DIR = os.environ["POST_MERGE_SWEEP_BIN_DIR"]
 DRY_RUN = os.environ.get("POST_MERGE_SWEEP_DRY_RUN") == "1"
@@ -191,27 +193,43 @@ def _run_step(path, argv):
         return None
 
 
-def _ship_review_note(feat_dir):
-    """The newest notes/ship-review-*.md by name sort that is a regular file, or None. A symlink
-    is never chosen: ship posts the file's bytes, so a landed symlink would publish its target."""
+def _ship_review_body(feat_dir):
+    """The bytes of the newest notes/ship-review-*.md by name sort that is a regular file, or
+    None. Ship posts what it is handed, so nothing reached through a link is ever read: not a
+    linked note, not a linked notes/ or feature directory, and each note is opened without
+    following a link and checked as regular on the open descriptor."""
     notes = os.path.join(feat_dir, "notes")
-    names = sorted(n for n in (os.listdir(notes) if os.path.isdir(notes) else ())
-                   if n.startswith("ship-review-") and n.endswith(".md")
-                   and _regular_file(os.path.join(notes, n)))
-    return os.path.join(notes, names[-1]) if names else None
+    if os.path.islink(feat_dir) or os.path.islink(notes) or not os.path.isdir(notes):
+        return None
+    names = sorted(filter(_is_ship_review, os.listdir(notes)), reverse=True)
+    bodies = (_read_regular(os.path.join(notes, n)) for n in names)
+    return next((b for b in bodies if b is not None), None)
 
 
-def _regular_file(path):
-    return os.path.isfile(path) and not os.path.islink(path)
+def _is_ship_review(name):
+    return name.startswith("ship-review-") and name.endswith(".md")
+
+
+def _read_regular(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return None
+    with os.fdopen(fd, "rb") as f:
+        return f.read() if stat.S_ISREG(os.fstat(f.fileno()).st_mode) else None
 
 
 def _ship_allows_removal(path, feat_dir):
     """Ship first; require its positive output contract before removing evidence."""
     argv = ["python3", os.path.join(BIN_DIR, "gh-sync.py"), "ship", feat_dir]
-    note = _ship_review_note(feat_dir)
-    if note:
-        argv += ["--body-file", note]
-    ship = _run_step(path, argv)
+    body = _ship_review_body(feat_dir)
+    with tempfile.TemporaryDirectory() as scratch:
+        if body is not None:
+            copy = os.path.join(scratch, "ship-review.md")
+            with open(copy, "wb") as f:
+                f.write(body)
+            argv += ["--body-file", copy]
+        ship = _run_step(path, argv)
     if ship is None:
         return False
     _print_proc_output(ship)
