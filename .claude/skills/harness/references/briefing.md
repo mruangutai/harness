@@ -22,7 +22,8 @@ Read this when one of the three triggers fires: `ship-feature` completes · a le
    survived collation but does not gate, each with its nature (`bug`/`chore`/enhancement) and
    its exposure: `trigger/vs_today/control` in DEC-260's values (for example
    `plausible/regression/chance`), or `unrated=<one-line reason>` for a row that is not a defect,
-   such as a post-ship measurement; the reason may not contain `:`. A row the practicality rule discounts (`contrived`,
+   such as a post-ship measurement; the reason may not contain `:`, and the title follows the
+   exposure's `:` directly (a title starting with a space is refused). A row the practicality rule discounts (`contrived`,
    `no_worse`, control other than `adversary`) is still listed, its exposure cell ending with the
    words struck by DEC-260, and is never passed to `gh-sync.py backlog`, which refuses it. The
    IDs let the user strike rows by name. Unstruck rows become backlog issues on ship acceptance

@@ -40,3 +40,6 @@ Run 02 must-fix items, applied in this order:
 3. **Code grade.** `cmd_backlog`'s native-type path is split out into `_backlog_typed`. `case_m`'s two fixture runs share `_backlog_log`.
 
 Mutation proof: removing the whitespace check turns K7 and K8 red (6 checks); dropping `or not rest` turns P red. The file was restored byte for byte (`cmp`). The T-01 verify exits 0 with red-first 37/37.
+
+## Post-pin form fix (validate run 03 advisory, no re-gate)
+`briefing.md` and `harness-ship.md` now say the title follows the exposure's ':' directly, because a spaced title is refused. The test module docstring lists K7, K8 and P. Afterwards `test-gh-backlog-issue-types.py` 108/108, `test-prune-run-evidence.py` 52/52 and `test-check-omp-port.py` 36/36 pass.

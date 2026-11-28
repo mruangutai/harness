@@ -39,6 +39,8 @@ Cases (each is CASE <letter> in a `check()` message, grepped by this task's veri
        receipt stays keyed nature:title with only number and typed.
   N1-N2  positive controls: an adversary-controlled contrived item is filed; an earlier
        nature:title receipt entry still suppresses its re-create.
+  K7-K8, P  fix round 1: a ':' inside an unrated reason (a title starting with a space) and
+       any spaced title are refused at exit 2; a colon-less known nature dies at exit 1.
 
 A/B shares its run with D's first run, and C shares its run with F's first run: each pair
 is the identical command on an identical fresh fixture.
