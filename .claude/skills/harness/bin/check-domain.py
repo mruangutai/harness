@@ -996,7 +996,7 @@ def legacy_plan_conversion_guard(rel, agent_name):
 # creation-only posture `_state_yaml_version_floor` uses above for schema_version.
 #
 # A DIRECT CHILD ONLY, not any depth. The naming-establishing writes are the top-level
-# artifacts a feature ever gets (BRIEF.md, PLAN.md, plan.yaml, DESIGN.md, STATE.md,
+# artifacts a feature ever gets (BRIEF.md, PLAN.md, plan.yaml, DESIGN.md,
 # feature.json) -- everything nested (runs/**, observations/**, notes/**) is written well
 # after the directory already exists in every real workflow, and the existing state.yaml
 # fixtures fire straight into `runs/*/state.yaml` with no BRIEF.md ever written first, so
@@ -1305,8 +1305,8 @@ ungoverned_feature_checkout_guard()
 # where this hook is not registered at all, which INV-9 now also asserts against.
 # ---------------------------------------------------------------------------
 
-ROUTING = ("Routing: current truth REPLACES STATE.md ## Current; per-run findings go in that "
-           "run's digest.md; rationale goes in notes/. State files carry no history.")
+ROUTING = ("Routing: the station lives in plan.yaml; per-run findings and open questions go in "
+           "that run's digest.md; rationale goes in notes/. State files carry no history.")
 
 # The post sweep's candidates. Same four patterns the branches below match, because a
 # route that reaches a file the gate cannot name is not covered by it.
@@ -1322,7 +1322,6 @@ _SWEEP_PATTERNS = (
     ".harness/*/features/*/feature.json",
     ".harness/*/features/*/runs/*/state.yaml",
     ".harness/*/features/*/notes/handoff-*.md",
-    ".harness/*/features/*/STATE.md",
     # plan.yaml (FEAT-41 T-09). The PostToolUse Bash route is the ONE route this rule cannot
     # deny before the fact — a shell write carries a command, not a path — so the sweep is
     # where a dead station word gets caught after it lands.
@@ -1389,15 +1388,11 @@ def _norm(path):
     referenced `WORKTREES_SEGMENT` at all. That is why the shape caps went dark under a
     two-level layout while every gate stayed green.
 
-    MEASURED at `eeabc59`, `harness-orchestrator` writing a 204-line STATE.md against a
-    120-line budget, same repo-relative path in three places: the main checkout refused
-    with the SHAPE reason naming DEC-150; one-level `.claude/worktrees/WT1` also refused
-    with that shape reason; two-level `.claude/worktrees/harness/WT1` refused with the
-    DOMAIN reason instead. The third never reached the shape gate — the old regex left the
-    repository segment in the path, so `WT1/.harness/...` matched none of
-    `RE_FEATURE_JSON`, `RE_STATE_YAML`, `RE_HANDOFF` or `RE_STATE_MD`. Fixing classify and
-    the resolve path alone would have lifted the domain refusal that was MASKING it:
-    writes succeed, budgets unenforced, suite green.
+    MEASURED at `eeabc59`: the old regex left the repository segment in two-level
+    worktree paths (`.claude/worktrees/harness/WT1`), so `WT1/.harness/...` matched none
+    of `RE_FEATURE_JSON`, `RE_STATE_YAML` or `RE_HANDOFF`, and the DOMAIN refusal masked
+    the missing SHAPE refusal. Fixing classify and the resolve path alone would have lifted
+    the domain refusal that was MASKING it: writes succeed, budgets unenforced, suite green.
 
     Reading the segment from the constant in one place also strengthens the existing
     `WORKTREES_SEGMENT` mutation proof in `test-bash-write-guard.py` — mutating the
@@ -1492,7 +1487,6 @@ RE_STATE_YAML   = re.compile(r"^\.harness/[^/]+/features/[^/]+/runs/[^/]+/state\
 # suffix that _handoff_cycle_problems refuses (BUG-2295).
 RE_HANDOFF      = re.compile(r"^\.harness/[^/]+/features/[^/]+/notes/handoff-(?P<phase>[a-z0-9-]+?)"
                              r"(?:-c(?P<cycle>[0-9]+))?\.md$", re.IGNORECASE)
-RE_STATE_MD     = re.compile(r"^\.harness/[^/]+/features/[^/]+/STATE\.md$", re.IGNORECASE)
 # CLAUDE.md (issue #139). Not a state file, and included here anyway because this is
 # where the four-route machinery already lives — the alternative was a fifth gate.
 RE_CLAUDE_MD    = re.compile(r"^CLAUDE\.md$", re.IGNORECASE)
@@ -1558,7 +1552,7 @@ except (ImportError, AttributeError):
 # and RE_RUN_IDENTITY are route denials and therefore belong in SHAPE_PATTERNS.
 # The identity marker deliberately stays OUT of SWEEP_GLOBS: a POST sweep would
 # report every legitimate witness already on disk forever.
-SHAPE_PATTERNS = (RE_FEATURE_JSON, RE_STATE_YAML, RE_HANDOFF, RE_STATE_MD, RE_CLAUDE_MD,
+SHAPE_PATTERNS = (RE_FEATURE_JSON, RE_STATE_YAML, RE_HANDOFF, RE_CLAUDE_MD,
                   RE_PLAN_YAML, RE_RUN_IDENTITY)
 
 
@@ -1656,7 +1650,7 @@ def _rule_run_identity(rel, content, lines, shown, absolute_path):
 # reads as the not-started station. Only a value OUTSIDE the vocabulary is reported.
 #
 # NOT deny(). Its last line appends the module-level ROUTING constant, which speaks
-# about STATE.md, digests and notes/ — a different file class entirely. See the comment
+# about the station, digests and notes/ — a different file class entirely. See the comment
 # further down that already records this trap in its own words: ONE ROUTING SENTENCE PER
 # FINDING.
 def _rule_plan_yaml(rel, content, lines, shown, absolute_path):
@@ -1774,7 +1768,7 @@ def _rule_feature_json(rel, content, lines, shown, absolute_path):
         # 301-line case reported a schema denial instead of its budget denial.
         #
         # ONE ROUTING SENTENCE PER FINDING, which is why this does not call deny():
-        # deny() appends the module-level ROUTING constant, speaking about STATE.md,
+        # deny() appends the module-level ROUTING constant, speaking about the station,
         # digests and notes/ — a different sentence from the schema's own redirection
         # line, which also names plan.yaml approval.rulings. Two routing sentences in
         # one stderr stream contradict each other about the same file class. The
@@ -2344,7 +2338,7 @@ def _handoff_done_when_problems(rel, content, absolute_path):
 
 # ISSUE #139. CLAUDE.md is read at EVERY session start — the widest blast radius in
 # the repo — and was the only file of its class with no mechanical budget. Its peers
-# all have one: expertise 150, feature.json 300, handoff 60, STATE.md 120.
+# all have one: expertise 150, feature.json 300, handoff 60.
 #
 # 80 IS DERIVED, NOT PICKED, and the ticket asked for exactly that. Measured from
 # this file's own history, WHICH STARTS AT A CLEANUP: it was 208-214 lines from
@@ -2384,22 +2378,6 @@ def _rule_claude_md(rel, content, lines, shown, absolute_path):
             "biography (DEC-158); rationale belongs in .harness/harness/docs/DECISIONS.md."]
 
 
-def _rule_state_md(rel, content, lines, shown, absolute_path):
-    out = []
-    problems = []
-    if len(lines) > 120:
-        problems.append(f"STATE.md is {len(lines)} lines — budget is 120. It holds no history: "
-                        f"## Current is replaced, never appended.")
-    h2 = [l.strip() for l in lines if l.startswith("## ")]
-    bad = [h for h in h2 if h not in ("## Current", "## Open Questions")]
-    if bad:
-        problems.append(f"illegal section(s) {bad} — STATE.md is `## Current` + "
-                        f"`## Open Questions` and nothing else (SPEC §2).")
-    if problems:
-        deny(out, shown, problems)
-    return out
-
-
 # ONE ROW PER FILE KIND, IN THE ORDER THE INLINE BRANCHES RAN (FEAT-66). The patterns name
 # distinct file names, so at most one row matches a path and a rule's findings are the whole
 # answer; the rule that used to `return out` early is the same rule that returns its list.
@@ -2412,7 +2390,6 @@ SHAPE_RULES = (
     (RE_STATE_YAML, _rule_state_yaml),
     (RE_HANDOFF, _rule_handoff),
     (RE_CLAUDE_MD, _rule_claude_md),
-    (RE_STATE_MD, _rule_state_md),
 )
 
 
@@ -2789,9 +2766,8 @@ else:
     # materialises a fresh copy of every tracked file, so all 126 files matching
     # SWEEP_GLOBS in the new checkout carried an mtime of that second. The sweep has no
     # status filter — it asks only `st_mtime > _since` — so it shape-checked all 126,
-    # including 25 features whose status is Done. Two of them hold long-standing shape
-    # violations (FEAT-02's STATE.md has five illegal sections; FEAT-05's is 165 lines
-    # against the 120 cap), so creating a worktree reported those two files as
+    # including 25 features whose status is Done. Some of them held long-standing shape
+    # violations, so creating a worktree reported those files as
     # `OVER BUDGET (already written)` against the agent that cut the tree.
     #
     # THAT REPORT IS FALSE IN THE ONE FIELD AN AGENT ACTS ON: authorship. It names files
@@ -2810,7 +2786,7 @@ else:
     # THE COST, STATED RATHER THAN DISCOVERED: an agent that writes content byte-identical
     # to what is already committed is no longer reported here. That write introduces no
     # uncommitted change, and the committed corpus is check-state.py's sweep, not this
-    # one — INV-23 reported both STATE.md files above on every run while this hook stayed
+    # one — INV-23 reported those committed files on every run while this hook stayed
     # silent about them until a worktree appeared. Two gates, two scopes: check-state.py
     # owns what is committed, this hook owns what a Bash command just wrote.
     #

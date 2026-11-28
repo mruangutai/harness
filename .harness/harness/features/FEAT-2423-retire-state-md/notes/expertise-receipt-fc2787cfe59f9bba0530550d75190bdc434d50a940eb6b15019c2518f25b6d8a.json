@@ -1,0 +1,57 @@
+{
+  "batches": [
+    {
+      "after_sha256": "e2ef7780b2603f2de29a9ce061fb4e86ad64b26a3a85978c9fb54e6911ab8b4e",
+      "before_sha256": "6065234608fc6e7b26ca53b958b87f0024f6ef35d06c45d036cef46e06ca5d93",
+      "destination": ".harness/harness/expertise/harness-code-reviewer.md",
+      "id": "26948b1b86ac023979538c0008947c64cd3a72e855811b88d5ac6afff8743189",
+      "ops": [
+        {
+          "op": "drop",
+          "section": "Gotchas",
+          "target": "G-05",
+          "why": "The referenced artifact was retired. The still-valid absolute-path requirement is already in the preloaded handoff rule; the duplicate and old synchronization rationale are not needed."
+        },
+        {
+          "entry": "WHEN a Harness task-path audit finds changes outside the declared files DO account for the current feature's administrative records separately before reporting scope creep. Check remaining changes against the brief and signed decisions; a task file list alone is not a scope verdict.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-04",
+          "why": "The pinned audit found only the current feature’s own planning and evidence records outside the declared paths; the lead dismissed the scope label. Separating them prevents repeated false positives without exempting implementation paths or other features’ records."
+        },
+        {
+          "entry": "WHEN proving tracked content was removed from a Harness sparse feature worktree DO search the full reviewed revision with `git grep <pattern> <sha>` and use `git ls-tree -r` for filenames. A filesystem sweep cannot see paths outside the sparse checkout.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-05",
+          "why": "A filesystem sweep missed tracked sites. Craft P-05 and P-09 establish the need for a complete sweep, but neither selects the revision tree over sparse working-tree bytes."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN writing a feature artifact from inside this repo's FEAT worktree DO use an absolute path — feature.json/plan.yaml/STATE.md live only in the worktree copy while notes/ and runs/ also sync to the main checkout, so a relative write can land in the main checkout and later fail code_grade binding.",
+          "section": "Gotchas",
+          "target": "G-05"
+        },
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-04"
+        },
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-05"
+        }
+      ],
+      "recorded_at_ns": 1795895010510441000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2423-retire-state-md",
+  "parent_id": "DistillValidator2423",
+  "persona": "harness-code-reviewer",
+  "runtime_id": "DistillValidator2423.CircularGiraffe",
+  "schema": 1
+}

@@ -86,7 +86,6 @@ def feature_files(fid, plan, doc=None, brief=None):
     record.update(doc or {})
     return {f"{base}/plan.yaml": plan.replace("{fid}", fid),
             f"{base}/BRIEF.md": brief or f"# BRIEF {fid}\n",
-            f"{base}/STATE.md": "# STATE\n",
             f"{base}/feature.json": json.dumps(record) + "\n"}
 
 

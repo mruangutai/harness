@@ -502,18 +502,14 @@ that is not retained after cleanup (DEC-263), never only into a run dir.
 lead→lead routing needs the same file, since two leads share no run dir.
 **Tradeoff accepted:** more files under `notes/`.
 
-## DEC-45 — Growth is handled by SEPARATION, not rotation
+## DEC-45 — STRUCK 2026-11-28
 
-**Chose:** `STATE.md` holds no history at all (only `## Current` + `## Open Questions`, both
-self-clearing); the activity stream lives in `.harness/logs/<YYYY-MM-DD>.md`, never loaded at spawn;
-pruning runs opportunistically at `/harness` entry.
-**Over:** a trimming/rotation rule on `STATE.md`.
-**Because:** `STATE.md` is read by every agent at spawn, so history there would bloat all 15 contexts
-and defeat the compact-return design. Separating it makes `STATE.md` **bounded by construction** —
-there is no trimming rule to enforce, and therefore none to get wrong. Pruning needs no scheduler
-because the state-consistency check already runs at every entry, and because `logs/` is committed,
-pruning clears only the working tree while git history retains everything.
-**Tradeoff accepted:** history requires an explicit read.
+This entry recorded that the per-feature status file held only Current and Open Questions, with the
+activity stream in dated `logs/` files. It is struck under DEC-188 on the operator's word, because 12
+of the 15 newest copies still described a finished feature as in progress and main-session-direct
+features had no reader. Live state is plan.yaml, feature.json and the latest accepted run digest, as
+DEC-129 states. The `logs/` separation is unchanged and lives in SPEC §2.4. DEC-45's number is
+retired, not reused.
 
 ## DEC-46 — One branch and one PR per feature; runs are per-squad
 
@@ -841,8 +837,8 @@ the harness is an LLM-behavior system now gated by evals its own `ai-dev` writes
 **Because:** a direct path would bypass the three things a lead exists for — routing by
 `consult-when`, assessing the result, and its own Expertise. It would also give identical work two
 different shapes depending on how it happened to be requested, and would put un-assessed work into
-`STATE.md`.
-**Tradeoff accepted:** one extra spawn for trivial single-task work. In exchange `STATE.md` sees a
+the feature's record.
+**Tradeoff accepted:** one extra spawn for trivial single-task work. In exchange the orchestrator sees a
 uniform stream of consolidated DIGESTs and no work is ever unassessed.
 
 ## DEC-72 — A crew's `goal` is a success-criteria set; work continues until SC are met
@@ -1171,7 +1167,7 @@ its operator actually works, so a constraint forbidding it would have been viola
 class of error as assuming all repo mutations flow through agents (DEC-89).
 
 A worktree has its own working tree and therefore its own `.harness/`, which dissolves the objection
-the withdrawn constraint rested on: `STATE.md ## Current` being singular is *correct within a worktree* (one feature, one
+the withdrawn constraint rested on: a feature's station and open run being singular is *correct within a worktree* (one feature, one
 in-flight run), features in separate checkouts are genuinely independent, and merge is ordinary git.
 
 **Honest residue — what this does not solve:**
@@ -2400,12 +2396,11 @@ orchestrator is `harness-orchestrator` it has an identity and needs a real domai
 `features/<FEAT>/**`, `logs/`, `notes/answers-*`. The carve-out still applies, but now it protects
 the *main session*, which after this change writes almost nothing.
 
-**`STATE.md` moves per-feature.** It is specified single-writer, and N orchestrators would give it N
-writers. It becomes `.harness/features/<FEAT>/STATE.md`, owned by that feature's orchestrator, and
-the project-level file is dropped. The trade the operator accepted: no single file answers "what is
-happening right now" — the main session scans `features/*/STATE.md`, which is cheap because the
-index is small. `feature.yaml` needs no change; one orchestrator per feature was already
-single-writer.
+**Live state is per-feature.** A project-level status file would give N orchestrators N writers, so
+there is none: a feature's station and approval live in its plan.yaml, its runs in its feature.json,
+each with one writer per feature. The trade the operator accepted: no single file answers "what is
+happening right now" — the main session lists in-flight features from features/*/feature.json, which
+is cheap because the index is small.
 
 ### Entry — two doors, deliberately
 
@@ -2905,16 +2900,23 @@ under task 14.
 
 The first smoke flow wrote `.harness/BRIEF.md` and `.harness/PLAN.md` at the root — where a second
 feature would overwrite them. The user's call: **a folder named for the feature holds generically
-named files**, not derived filenames at the root. `BRIEF.md`, `PLAN.md` and `DESIGN.md` join
-`STATE.md`/`feature.json` in `.harness/features/<FEAT>/` — one dir is one feature's whole world,
-templates stay generic, and the namespace already existed (DEC-120). "Decisions" needs no file:
+named files**, not derived filenames at the root. `BRIEF.md`, `plan.yaml` (legacy `PLAN.md`) and
+`DESIGN.md` join `feature.json` in `.harness/features/<FEAT>/` — one dir is one feature's whole world,
+templates stay generic, and the namespace already existed (DEC-120). The directory holds no status
+file: live state is the plan.yaml station and approval, the feature.json runs and the latest
+accepted run digest's open_questions; a second copy drifted from them and was retired. The latest
+accepted run digest is runs/<run-id>/digest.md of the last feature.json runs entry that is closed
+(its verdict is not PENDING) and not refused (it carries no refusal mapping and no legacy
+return_disposition: refused); a BLOCKED verdict without either marker is accepted. When no entry
+qualifies, no digest has been accepted: record that as none accepted, never as an accepted digest
+with no open questions. "Decisions" needs no file:
 `D-NN` is PLAN's `## Decisions` section. `notes/` keeps its FEAT-in-filename convention because runs
 prune while notes persist — and it is now **enforced by domain glob** (`research-FEAT-*.md`), since
 the smoke's pm promptly wrote `research-verdict-shadowing.md` with no id.
 
 Onboarding's signal moves accordingly: not "BRIEF.md exists" (a fresh project has zero features)
-but `harness.json` + `team-config.yaml` exist. INV-1..5 are per-feature now, and INV-4/5 accept
-both task formats after the smoke showed heading-style tasks made INV-4 silently vacuous — plus a
+but `harness.json` + `team-config.yaml` exist. INV-1, INV-3 and INV-4 are per-feature, and INV-4
+accepts both task formats after the smoke showed heading-style tasks made it silently vacuous — plus a
 guard: T-NN ids present but none parsing is itself a violation, so a third format cannot re-open
 the hole.
 
@@ -3149,7 +3151,7 @@ wide: the line is PROVENANCE, not which skill is asking.
 | a wayfinding ticket's resolution comment | the user's own answer, captured live | **allowed** — it IS the decision record (DEC-166/167) |
 | an abandonment reason on a closed issue | a line from the ship-review the user signed, posted **verbatim** | **allowed** |
 | a ship summary on the parent issue at acceptance | same — signed artifact, verbatim | **allowed** |
-| a dev / reviewer / qa / lead commenting mid-build | unreviewed agent prose | **forbidden** — they return digests; a second status channel competes with `STATE.md` and drifts from it |
+| a dev / reviewer / qa / lead commenting mid-build | unreviewed agent prose | **forbidden** — they return digests; a second status channel competes with the run digests and plan.yaml and drifts from them |
 | the mirror composing its own text at post time | agent prose, however brief | **forbidden** — mirror what was signed, never author |
 
 The mechanism follows from the rule: any subcommand that posts takes its body from a **file path**,
@@ -3535,19 +3537,18 @@ handoff's "read all state from disk first: {BRIEF,PLAN,feature.yaml,notes/,runs/
 YAML comments — the orchestrator's memory dump, paid for by every successor. FEAT-02's copy showed
 the same disease early (a cost figure stored as a paragraph-long string).
 
-The spec was already right — STATE.md is `## Current` + `## Open Questions`, "holds no history at
-all" (§2), feature.yaml is data a script parses — but nothing enforced it, and the playbook itself
-taught the opposite: step 5 said "APPEND the per-member roll-up to STATE.md."
+The spec was already right — feature.yaml is data a script parses — but nothing enforced it, and the
+playbook itself taught the opposite: it told the orchestrator to append per-member roll-ups to a
+status file.
 
 
 Three changes. **A shape gate in check-domain.py** (stage two, after the domain check): a `Write`
 to `.harness/features/*/feature.json` over its line budget (200 lines or 20 comment lines while it
-was `feature.yaml`; 300 lines since FEAT-14, `feature_record/schema.py`), or to `STATE.md` over
-120 lines or carrying any section besides the two legal ones, is DENIED with the routing table as
-the reason — current truth replaces `## Current`, per-run findings go to that run's digest,
-rationale to notes/. Accretion is impossible: the governed writers hold Write not Edit, so every
-increment re-passes the whole file through the gate. Eight proof shapes green (clean/oversized/
-comment-heavy feature.yaml, legal/illegal STATE.md, Edit skipped, main session ungoverned, domain
+was `feature.yaml`; 300 lines since FEAT-14, `feature_record/schema.py`), is DENIED with the
+routing table as the reason — the station lives in plan.yaml, per-run findings and open questions
+go to that run's digest, rationale to notes/. Accretion is impossible: the governed writers hold
+Write not Edit, so every increment re-passes the whole file through the gate. Proof shapes green
+(clean/oversized/comment-heavy feature.yaml, Edit skipped, main session ungoverned, domain
 block intact). Known side door: Bash writes (DEC-85) — guardrail evasion by constitution, caught
 after the fact by the context watchdog. One found-bug recorded for script authors: `python3 -`
 takes its PROGRAM from stdin, so piping data alongside a heredoc silently loses the data — the
@@ -3555,8 +3556,8 @@ gate's first draft passed everything; payload now rides an env var.
 
 **The playbook's reading and writing rules corrected:** step 1 scopes reads (Grep BRIEF/PLAN by
 task id; on resume the handoff prompt IS the working set; runs/ and notes/ are local working files
-read by pointer, never a startup sweep); step 5 now says REPLACE `## Current`, data-not-narrative for
-feature.json; the DEC-148 relay text names the three correct homes instead of "STATE.md" loosely.
+read by pointer, never a startup sweep); step 5 now says data-not-narrative for feature.json; the
+DEC-148 relay text names the correct homes.
 
 **Enforcement honestly labeled:** the reading rule is advisory (reads cannot be gated); the write
 gate is physics; the context watchdog names whoever ignores the advisory part. The pilot host's existing
@@ -3913,7 +3914,7 @@ once found half the requested work already done.
 validate → ship); ending at the boundary is normal termination, continuing is the exception.
 Exit predicates are disk-checkable: plan and ship end at user gates (those seams were always
 free); build exits when every planned T-NN has a PASS run in feature.yaml. `feature.yaml` gains a
-`phase:` field; transitions are STATE.md log entries. The fix loop is the sanctioned exception —
+`phase:` field; transitions are recorded by the plan.yaml station write. The fix loop is the sanctioned exception —
 validator FAILs are worked inside the validate-phase orchestrator, not relayed per cycle; a fix
 loop that runs long is what monitoring is for, and a mid-phase relay is the bounded escape.
 Small features collapse naturally: short phases mean cheap sessions, and a feature small enough
@@ -3937,9 +3938,9 @@ superseded never appended) has exactly five sections:
   resolve when the note is written or edited; the persisted-corpus check does not re-resolve it
   afterwards (D-10). There is no per-section cap.
 
-The successor's step zero is validating `## Next` against PLAN/STATE (one grep) — the note never
-grants trust, it prices it. STATE.md remains the single durable truth per feature, `## Current`
-replaced across every orchestrator that ever serves it; the note is ephemeral and dead once
+The successor's step zero is validating `## Next` against plan.yaml and feature.json (one grep) —
+the note never grants trust, it prices it. plan.yaml and feature.json remain the durable truth per
+feature across every orchestrator that ever serves it; the note is ephemeral and dead once
 validated. **Disk-only reconstruction stays fully supported** — the note is an accelerator, and
 nothing may ever require it, or a crash becomes unrecoverable.
 
@@ -3984,8 +3985,8 @@ runs they should have preceded. Of its 235 Bash calls, 214 were the close-out se
 the digest, `run-end`, `set-task-station`, `judgement`, `spend`, at ~11 calls per dispatch.
 (1) **One close-out verb.** `feature-record.py close-run` composes those five authorities in that
 order as subprocesses — each keeps its own validation, lock and refusal — stops at the first
-refusal naming its stage, keeps every earlier durable write, and prints one line. `STATE.md`, the
-handoff note and the commit stay the orchestrator's separate writes; quarantine stays a wake-time
+refusal naming its stage, keeps every earlier durable write, and prints one line. The handoff note
+and the commit stay the orchestrator's separate writes; quarantine stays a wake-time
 act (DEC-204). (2) **The seam is graded at runtime.** `feature-record.py run-start` refuses a
 successor run whose handoff at `seq-N` has no recorded `succession`, so the judgement is recorded
 before run N+1 starts; the former check-state INV-43 sweep, which graded the same seam after the
@@ -5028,7 +5029,7 @@ and the resolver copy keys off that base rather than a hard-coded `SafeLoader` �
 C loader would silently restore the timestamp resolution D-08 removed on purpose. This weakens the
 sweep's own performance argument by 7.7x, which is a reason to record it plainly rather than bury it.
 
-**INV-23 sweeps the same budgets from disk at `/harness` entry, at WARN level, and the level is
+**INV-23 sweeps the `feature.json` and `CLAUDE.md` budgets from disk at `/harness` entry, at WARN level, and the level is
 measured rather than tidy.** It is the backstop for a session where the `PostToolUse` half was never
 registered — which INV-9 now asserts against separately, because the pre-existing check passes on a
 tree carrying only the `PreToolUse` half. Run against this tree the day it landed, INV-23 found
@@ -5037,8 +5038,10 @@ with five more, both predating the gate. Making those halt `/harness` entry woul
 backstop into an unrelated cleanup that has to land first. The write-time gate is the one with teeth.
 
 **The duplication this creates now has a drift detector, because it doubled.** Before this change one
-number — the handoff cap of 60 — appeared in both `check-domain.py` and `check-state.py`. Now 200, 120,
-20 and 60 do, alongside the checkpoint vocabulary and the four handoff headings. The mechanisms stay
+number — the handoff cap of 60 — appeared in both `check-domain.py` and `check-state.py`. At that
+change 200, 120, 20 and 60 did, alongside the checkpoint vocabulary and the four handoff headings;
+since feature.json's budget moved to one constant (FEAT-54) and the status file was retired, the
+drift detector in tests/integration/test-check-state-entry.py pairs only the CLAUDE.md line budget. The mechanisms stay
 separate by D-02 (one measures a payload, the other a file); what is not deliberate is the two drifting
 apart in silence, where one blocks at 201 and the other warns at 251 and no reader can tell which is
 the budget. `test-check-state.py` case (o) reads both files plus `templates/HANDOFF.md` and asserts
@@ -5072,7 +5075,7 @@ is in no propagation checker's scan roots: no propagation checker exists (DEC-18
 
 `CLAUDE.md` is read at **every session start** — the widest blast radius of any file in this repo,
 wider than SPEC.md or any agent file. It was the only file of its class with no mechanical budget.
-Its peers all have one: expertise 150, `feature.json` 300, handoff notes 60, STATE.md 120.
+Its peers all have one: expertise 150, `feature.json` 300, handoff notes 60.
 
 **80 was re-derived at `a5edb13`, not inherited from issue #139, and it comes from the file's own history, and that history STARTS AT A CLEANUP.** The file was
 208-214 lines from April through 2026-07-27; DEC-135 then cut it to 50. That blow-out is why issue #139
@@ -5102,8 +5105,8 @@ pre gate read the file it is about to overwrite, adding file I/O and a TOCTOU wi
 And a `CLAUDE.md` nested in a subdirectory or a monorepo package is ungoverned on every route; the
 pattern is anchored `^CLAUDE\.md$` and this tree has exactly one.
 
-INV-23 sweeps it from disk at `/harness` entry as the backstop, at warn level, exactly as for the four
-state files. That makes `CLAUDE.md`'s budget the **fourth** number duplicated across `check-domain.py`
+INV-23 sweeps it from disk at `/harness` entry as the backstop, at warn level, as it does
+`feature.json`. That made `CLAUDE.md`'s budget the **fourth** number duplicated across `check-domain.py`
 and `check-state.py`, so it joins `test-check-state.py` case (o) — the drift detector — in the same
 commit that duplicates it, rather than in a later one nobody writes.
 
@@ -5170,7 +5173,7 @@ CHECKED, never skipped.
 
 **The `PLAN.md` reader is a migration-window reader, not a permanent one.** An earlier draft of this
 entry said permanent; that was wrong and untested. Four live features still carry `PLAN.md` and
-INV-3/4/5 must keep working for them. Once they ship it can go, and shipped plans stop being parsed
+INV-3 and INV-4 must keep working for them. Once they ship it can go, and shipped plans stop being parsed
 at all — verified: INV-3/4/5 report 0 findings across the five shipped features today.
 
 **The budget is PER TASK, 30 machine-field lines, and the asymmetry against every peer is
@@ -5184,8 +5187,8 @@ budget's clothes. `intent:` is excluded from the count because it is READ. Enfor
 
 **`plan.yaml` is deliberately absent from `check-domain.py`'s shape gate.** Shape is not budget —
 that conflation was mine and the user caught it. `feature.yaml` 200/20 and `CLAUDE.md` 80 are
-budgets; `state.yaml`'s 23-key whitelist is a VOCABULARY with no cap at all; `STATE.md` and the
-handoff note are both. A `plan.yaml` check there would be a PARSE check, a third thing — and
+budgets; `state.yaml`'s 23-key whitelist is a VOCABULARY with no cap at all; the handoff note is
+both. A `plan.yaml` check there would be a PARSE check, a third thing — and
 `check-plan-routes.py` already refuses a malformed plan BEFORE signature, with `check-state.py`
 refusing it again at entry. A third enforcement point bought nothing and cost two entries in two
 pattern lists that had already drifted once during this very change.
@@ -6085,8 +6088,8 @@ only PASS, FAIL, ESCALATE and BLOCKED (`.claude/skills/harness/bin/validate-dige
 grade a child it cannot see is REJECTED and the lead must state a verdict on work it has not seen. Seven measured that
 the mechanism PERMITS a false verdict; eight measures that it DEMANDS one. #551's harm is false reporting.
 
-**One deliberate disagreement, not rot.** Run directories are gitignored, so this entry and the feature's `STATE.md` are
-the durable record and the run directory is not. `BRIEF.md` line 16 still reads "seven measured occurrences" and STAYS
+**One deliberate disagreement, not rot.** When this entry was written, run directories were gitignored, so this entry and the feature's status file of that time were
+the durable record and its run directory was not; DEC-257 has since made retained run digests tracked. `BRIEF.md` line 16 still reads "seven measured occurrences" and STAYS
 at seven, the operator having declined to reset the brief's approval for a prose change: the plan is the current
 authority on the count, the brief the signed one, and neither is edited to match the other.
 
@@ -6123,7 +6126,7 @@ the operator confirmed from the pull request titles, their branch being shared o
 dispatched a member ends its turn, and the member's completion is what wakes it; an orchestrator
 ends its turn at every dispatch on the same terms. Neither tier polls, sleeps, or invents activity
 to stay alive. The platform resumes the caller when the child completes, and on waking an
-orchestrator (a) re-reads `STATE.md` and `feature.json` from disk, because its context may have reset,
+orchestrator (a) re-reads `plan.yaml` and `feature.json` from disk, because its context may have reset,
 (b) treats a reported completion as a CLAIM until an artifact on disk confirms it, and (c) weighs its
 own context against `budgets.orchestrator_context_warn_tokens` to decide whether to finish this phase
 or hand it to a fresh orchestrator. That threshold ADVISES and never refuses (DEC-198).

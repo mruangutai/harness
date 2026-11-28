@@ -310,8 +310,6 @@ def case_o():
         # The comment-line budget pair is GONE, not relaxed. T-06 removed the check from
         # both files because JSON has no comments, so it could never fire — and a pair of
         # numbers that can never be printed is a duplicate this case cannot police.
-        ("STATE.md lines",      r"STATE\.md is \{len\(lines\)\} lines — budget is (\d+)",
-                                r"STATE\.md'\)\} is \{len\(sl\)\} lines — budget is (\d+)"),
         # Issue #139 made this the fourth number in both files, so it joins the detector in
         # the same commit that duplicates it — not in a later one nobody writes.
         ("CLAUDE.md lines",     r"CLAUDE\.md is \{len\(lines\)\} lines — budget is (\d+)",

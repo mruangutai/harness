@@ -65,20 +65,21 @@ tasks:
 """
 
 
+NO_APPROVAL = "has no '## Approval' section"
+
+
 def two_feature_tree(tmp):
     """FEAT-B and FEAT-A, created in REVERSE name order so a filesystem-order walk and a
-    sorted walk can disagree; each has a pending plan (INV-3 notes it) and a STATE.md naming
-    a task the plan does not carry (INV-5 violation)."""
+    sorted walk can disagree; each has a pending plan (INV-3 notes it) and a BRIEF.md with no
+    '## Approval' section (INV-1 violation)."""
     h = os.path.join(tmp, ".harness")
     for feat in ("FEAT-B-second", "FEAT-A-first"):
         d = feature_dir(tmp, feat)
         os.makedirs(d)
         with open(os.path.join(d, "plan.yaml"), "w") as f:
             f.write(PLAN_PENDING.format(feat=feat))
-        with open(os.path.join(d, "STATE.md"), "w") as f:
-            f.write("## Current\n\nT-09 is in flight.\n")
         with open(os.path.join(d, "BRIEF.md"), "w") as f:
-            f.write(f"# {feat}\n\n## Approval\n\nstatus: approved\n")
+            f.write(f"# {feat}\n\n## Problem\n\nx\n")
         with open(os.path.join(d, "feature.json"), "w") as f:
             json.dump({"feature_id": feat, "branch": "none", "pr": None, "review_sha": "none",
                        "cycles_used": 0, "max_total_cycles": 10, "runs": [], "mission": "plan",
@@ -99,9 +100,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("--list exits 0 and executes nothing (no VIOLATION or note rows)",
           code == 0 and "VIOLATION" not in out and "note " not in out and not err.strip(),
           f"code={code} err={err[-200:]!r}")
-    retired = ["INV-9", "INV-10", "INV-13", "INV-28", "INV-30", "INV-8", "INV-12", "INV-15",
-               "INV-16", "INV-17", "INV-18", "INV-36", "INV-43", "INV-46", "INV-47", "INV-51",
-               "INV-44"]
+    retired = ["INV-2", "INV-5", "INV-9", "INV-10", "INV-13", "INV-28", "INV-30", "INV-8", "INV-12",
+               "INV-15", "INV-16", "INV-17", "INV-18", "INV-36", "INV-43", "INV-46", "INV-47",
+               "INV-51", "INV-44"]
     check("--list names every active row once, in table order, INV-35 first and INV-40 last "
           "(INV-44 and INV-51 are retired, listed among the retired rows)",
           rows and rows[0] == "INV-35" and rows[-(len(retired) + 1)] == "INV-40"
@@ -118,31 +119,54 @@ with tempfile.TemporaryDirectory() as tmp:
           re.search(r"^INV-26\s+repo\s+.*gh:board", out, re.M) is not None
           and re.search(r"^\s+DEC-203\s+the board agrees", out, re.M) is not None,
           out[:600])
+    inv23 = next((l.split()[2:] for l in out.splitlines() if l.startswith("INV-23 ")), [])
+    check("--list INV-23 reads exactly the feature.json glob and CLAUDE.md",
+          set(inv23) == {"path:.harness/*/features/*/feature.json", "path:CLAUDE.md"}, f"{inv23}")
+
+
+def case_retired_numbers(out):
+    """FEAT-2423 D-02: INV-2 and INV-5 are retired citing DEC-129, never runnable, and no name
+    is both a row and a retired key or listed twice across the two."""
+    lines = {l.split()[0]: l for l in out.splitlines() if re.match(r"^INV-\d+\s", l)}
+    for name in ("INV-2", "INV-5"):
+        line = lines.get(name, "")
+        check(f"{name} is listed retired and cites DEC-129",
+              line.split()[1:2] == ["retired"] and "DEC-129" in line, line)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(SCRIPT)))
+    from check_state import table
+    names = [row.name for group in table.INVARIANTS for row in group.rows] + list(table.RETIRED)
+    check("no name is both an INVARIANTS row and a RETIRED key, and none occurs twice",
+          len(names) == len(set(names)), f"{sorted(n for n in names if names.count(n) > 1)}")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    two_feature_tree(tmp)
+    case_retired_numbers(run(tmp, "--list")[1])
 
 # --- no arguments: the full ordered contract, features in SORTED order -------------------------
 with tempfile.TemporaryDirectory() as tmp:
     two_feature_tree(tmp)
     code, out, err = run(tmp)
-    inv5 = [l for l in out.splitlines() if "references T-09" in l]
-    check("no arguments runs the full table: exit 1 with INV-5 violations for both features",
-          code == 1 and len(inv5) == 2, f"code={code}\n{out}")
+    inv1 = [l for l in out.splitlines() if NO_APPROVAL in l]
+    check("no arguments runs the full table: exit 1 with INV-1 violations for both features",
+          code == 1 and len(inv1) == 2, f"code={code}\n{out}")
     check("features are iterated in SORTED order, not filesystem order",
-          len(inv5) == 2 and "FEAT-A-first" in inv5[0] and "FEAT-B-second" in inv5[1], "\n".join(inv5))
+          len(inv1) == 2 and "FEAT-A-first" in inv1[0] and "FEAT-B-second" in inv1[1], "\n".join(inv1))
     check("the report tail is unchanged: rows then exit, no verb-mode chatter",
           not err.strip() and "all state invariants hold" not in out, err[-200:])
 
 # --- --only -------------------------------------------------------------------------------------
 with tempfile.TemporaryDirectory() as tmp:
     two_feature_tree(tmp)
-    code, out, err = run(tmp, "--only", "INV-5")
-    check("--only INV-5 runs exactly that invariant: its two violations and nothing else",
-          code == 1 and out.count("VIOLATION") == 2 and "references T-09" in out
+    code, out, err = run(tmp, "--only", "INV-1")
+    check("--only INV-1 runs exactly that invariant: its two violations and nothing else",
+          code == 1 and out.count("VIOLATION") == 2 and NO_APPROVAL in out
           and "approval is pending" not in out, out)
     code, out, err = run(tmp, "--only", "INV-3")
     check("--only INV-3 reports only notes and exits 0",
           code == 0 and "VIOLATION" not in out and out.count("approval is pending") == 2, out)
-    code, out, err = run(tmp, "--only", "INV-3,INV-5")
-    check("--only takes a comma list and keeps table order (INV-3's notes print after INV-5's violations, as the report always did)",
+    code, out, err = run(tmp, "--only", "INV-1,INV-3")
+    check("--only takes a comma list and keeps table order (INV-3's notes print after INV-1's violations, as the report always did)",
           code == 1 and out.count("VIOLATION") == 2 and out.count("note") == 2
           and out.index("VIOLATION") < out.index("note "), out)
     code, out, err = run(tmp, "--only", "INV-9")
@@ -156,15 +180,15 @@ with tempfile.TemporaryDirectory() as tmp:
 with tempfile.TemporaryDirectory() as tmp:
     two_feature_tree(tmp)
     code, out, err = run(tmp, "--feature", "FEAT-B-second")
-    inv5 = [l for l in out.splitlines() if "references T-09" in l]
+    inv1 = [l for l in out.splitlines() if NO_APPROVAL in l]
     check("--feature limits feature-scoped rows to that feature",
-          code == 1 and len(inv5) == 1 and "FEAT-B-second" in inv5[0], out)
-    code, out, err = run(tmp, "--feature", "FEAT-B-second", "--only", "INV-5")
+          code == 1 and len(inv1) == 1 and "FEAT-B-second" in inv1[0], out)
+    code, out, err = run(tmp, "--feature", "FEAT-B-second", "--only", "INV-1")
     check("--feature and --only INTERSECT",
           code == 1 and out.count("VIOLATION") == 1 and "FEAT-B-second" in out and "note" not in out, out)
     code, out, err = run(tmp, "--feature", "FEAT-NOPE")
     check("--feature naming no feature runs no feature-scoped row (repo rows still speak)",
-          "references T-09" not in out and "approval is pending" not in out, f"code={code} {out}")
+          NO_APPROVAL not in out and "approval is pending" not in out, f"code={code} {out}")
 
 # --- --changed ----------------------------------------------------------------------------------
 def quiet_repo(tmp):
@@ -189,21 +213,32 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out, err = run(tmp, "--changed")
     check("--changed on a clean tree runs nothing path-mapped and is SILENT (exit 0, no output)",
           code == 0 and out == "" and err == "", f"code={code} out={out!r} err={err!r}")
-    with open(os.path.join(feature_dir(tmp, "FEAT-B-second"), "STATE.md"), "a") as f:
+    with open(os.path.join(feature_dir(tmp, "FEAT-B-second"), "BRIEF.md"), "a") as f:
         f.write("\nmore\n")
     code, out, err = run(tmp, "--changed")
-    check("--changed maps a dirty STATE.md to the rows that read it, scoped to that feature",
-          code == 1 and out.count("references T-09") == 1 and "FEAT-B-second" in out
+    check("--changed maps a dirty BRIEF.md to the rows that read it, scoped to that feature",
+          code == 1 and out.count(NO_APPROVAL) == 1 and "FEAT-B-second" in out
           and "FEAT-A-first" not in out and "approval is pending" not in out, out)
-    commit_all(tmp, "state", git=checked_git)
-    rel = os.path.relpath(feature_dir(tmp, "FEAT-A-first"), tmp)
-    git(tmp, "mv", os.path.join(rel, "STATE.md"), os.path.join(rel, "STATE.old.md"))
-    code, out, err = run(tmp, "--changed", "--only", "INV-2")
-    check("--changed handles a RENAME pair: both sides count as dirty, INV-2 runs for that feature and is clean",
-          code == 0 and out == "" and err == "", f"code={code} out={out!r} err={err!r}")
     code, out, err = run(tmp, "--changed", "--only", "INV-19")
     check("--changed intersects with --only: a selected row that reads nothing dirty runs nothing (silent)",
           code == 0 and out == "", f"code={code} out={out!r}")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    two_feature_tree(tmp)
+    # FEAT-B-second's plan.yaml lives in FEAT-A-first until the rename moves it home.
+    os.remove(os.path.join(feature_dir(tmp, "FEAT-B-second"), "plan.yaml"))
+    with open(os.path.join(feature_dir(tmp, "FEAT-A-first"), "plan.yaml"), "w") as f:
+        f.write(PLAN_PENDING.format(feat="FEAT-B-second"))
+    quiet_repo(tmp)
+    git(tmp, "mv", os.path.relpath(os.path.join(feature_dir(tmp, "FEAT-A-first"), "plan.yaml"), tmp),
+        os.path.relpath(os.path.join(feature_dir(tmp, "FEAT-B-second"), "plan.yaml"), tmp))
+    code, out, err = run(tmp, "--changed", "--only", "INV-34")
+    check("--changed handles a RENAME pair: the source side selects FEAT-A-first (its plan.yaml is gone)",
+          code == 1 and "FEAT-A-first" in out and "FEAT-B-second" not in out, f"code={code} {out} {err}")
+    code, out, err = run(tmp, "--changed", "--only", "INV-3")
+    check("--changed handles a RENAME pair: the destination side selects FEAT-B-second (its plan is pending)",
+          "FEAT-B-second" in out and "approval is pending" in out, f"code={code} {out} {err}")
 
 with tempfile.TemporaryDirectory() as tmp:
     two_feature_tree(tmp)

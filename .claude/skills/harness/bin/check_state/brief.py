@@ -120,22 +120,22 @@ def _inv41_scoped(text, feat):
 
 # INV-38 (SC-10): in a by-perspective BRIEF, every declared perspective is discharged by at
 # least one SC tagged with it, and every SC is tagged with a declared perspective. The old
-# shape is untouched; an abandoned feature's BRIEF is skipped for INV-1/2's reason.
+# shape is untouched; an abandoned feature's BRIEF is skipped for INV-1's reason.
 #
 # NO `## Requirements`/REQ-NN GRADING EXISTS IN THIS SCRIPT TO SCOPE. The brief asked that a
 # by-perspective BRIEF not be graded for a missing Requirements section; the only BRIEF
-# checks here are INV-1/2 (the `## Approval` block), which apply to both shapes unchanged.
+# checks here are INV-1 (the `## Approval` block), which apply to both shapes unchanged.
 # Said here so nobody goes looking for a REQ check that was never written.
 # INV-41 (SC-16) runs in the same loop because it reads the same SC list: an SC whose text
 # invokes check-state.py or check-domain.py with no feature-scoped argument grades the whole
 # repository -- other features' debris reddens it (FEAT-54 SC-04, three of six review cycles).
 # INV-38 (SC-10): in a by-perspective BRIEF, every declared perspective is discharged by at
 # least one SC tagged with it, and every SC is tagged with a declared perspective. The old
-# shape is untouched; an abandoned feature's BRIEF is skipped for INV-1/2's reason.
+# shape is untouched; an abandoned feature's BRIEF is skipped for INV-1's reason.
 #
 # NO `## Requirements`/REQ-NN GRADING EXISTS IN THIS SCRIPT TO SCOPE. The brief asked that a
 # by-perspective BRIEF not be graded for a missing Requirements section; the only BRIEF
-# checks here are INV-1/2 (the `## Approval` block), which apply to both shapes unchanged.
+# checks here are INV-1 (the `## Approval` block), which apply to both shapes unchanged.
 # Said here so nobody goes looking for a REQ check that was never written.
 # INV-41 (SC-16) runs in the same loop because it reads the same SC list: an SC whose text
 # invokes check-state.py or check-domain.py with no feature-scoped argument grades the whole
@@ -203,7 +203,7 @@ def inv_41(ctx, feat):
 # `MANUAL --`, is a promise nothing proves -- DEC-163 requires that gap named in prose, at the
 # signature, or it is silently absorbed exactly as #1033's config-shape gap was. Runs in the same
 # by-perspective SC loop as INV-38/41 and shares their scope: an old-shape or abandoned feature's
-# BRIEF is skipped for INV-1/2's reason. Violation-class, matching INV-41's own posture.
+# BRIEF is skipped for INV-1's reason. Violation-class, matching INV-41's own posture.
 _INV49_VERIFY_RE = re.compile(r"\bverify:\s*([A-Za-z][A-Za-z0-9_-]*)")
 _INV49_EVIDENCE_RE = re.compile(r"\bevidence:\s*([A-Za-z0-9_]+(?:\s*,\s*[A-Za-z0-9_]+)*)", re.I)
 _INV49_MANUAL_DASH_RE = re.compile(r"MANUAL\s*[—–-]")

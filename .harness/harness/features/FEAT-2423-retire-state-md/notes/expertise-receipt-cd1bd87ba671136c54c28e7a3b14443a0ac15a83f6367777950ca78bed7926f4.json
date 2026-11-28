@@ -1,0 +1,45 @@
+{
+  "batches": [
+    {
+      "after_sha256": "2d711947883e7c1116feb6a061eb6c9873e940da9375b0608921160c56ef177b",
+      "before_sha256": "67e523d2c322fecfbed8083788ae14b79bcebb16e4034ff9fc97a0de4a6fc05f",
+      "destination": ".harness/harness/expertise/harness-validator-lead.md",
+      "id": "80d94cbd6d47654079de0bd2f6ca640d1e4e0d8b09b73c9fb7c2995a36112399",
+      "ops": [
+        {
+          "op": "drop",
+          "section": "Gotchas",
+          "target": "G-01",
+          "why": "Names a retired file (ship condition SC-11): the live record is plan.yaml station/approval, feature.json runs and the latest accepted run digest. No unverified live-record replacement is written; the surviving pin-drift lesson is not evidenced on the new records."
+        },
+        {
+          "entry": "WHEN validating a feature that retires a file, record or rule here DO grep both Expertise tiers of every persona for its name and route each hit to its owner's distillation — Expertise sits in no task's files, so a stale entry keeps steering spawns after the retirement ships.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-03",
+          "why": "This feature's retirement shipped with two repository-tier entries (mine and code-reviewer's) still naming the retired file; no task's files covered them and only a ship condition caught them. The validator is the one tier that sees every persona's surface at close."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a feature's SHA or status is re-pinned here DO check `STATE.md` against `feature.json` — `feature.json` is the machine record and `STATE.md` the live human pointer a resuming context reads, and a re-pin applied to one and not the other sends the next run at a stale SHA.",
+          "section": "Gotchas",
+          "target": "G-01"
+        },
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-03"
+        }
+      ],
+      "recorded_at_ns": 1795895173485033000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2423-retire-state-md",
+  "parent_id": "Main",
+  "persona": "harness-validator-lead",
+  "runtime_id": "DistillValidator2423",
+  "schema": 1
+}

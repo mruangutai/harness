@@ -35,7 +35,7 @@ orchestrator:
   skill: .agents/skills/harness/SKILL.md   # the provider-neutral playbook it runs
   color: blue
   domain:
-    - { path: .harness/features/**, upsert: true }   # its feature's STATE.md, feature.json, runs/
+    - { path: .harness/features/**, upsert: true }   # its feature's feature.json and runs/
     - { path: .harness/features/*/notes/answers-*.md, upsert: true }
     - { path: .harness/features/*/notes/ship-review-*.md, upsert: true }   # the briefing
     - { path: .harness/expertise/harness-orchestrator.md, upsert: true }

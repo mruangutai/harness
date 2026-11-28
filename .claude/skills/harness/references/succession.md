@@ -14,8 +14,7 @@ planned T-NN has a PASS run in `feature.json`; **validate** exits at a `validate
 `must_fix` resolved. The **fix loop is the exception** — `fix` rounds are worked inside your
 validate session and inside the rework ruling, never relayed per cycle.
 
-Record each station transition as a STATE.md log entry; the station write itself is the playbook's
-verb rule.
+A station transition is recorded by the station write itself, the playbook's verb rule.
 
 ## The handoff
 
@@ -46,9 +45,9 @@ Your first act after reading the handoff is a `succession` judgement (SC-20), re
 — `run-start` refuses to open a successor run without it;
 decided from the feature's cumulative spend (`feature-record.py spend`) and the note's `## Next`,
 and reported in your first return. You do not ask; the operator overrules from the return. Then
-validate `## Next` against PLAN and STATE. The note prices trust, it never grants it — anything
+validate `## Next` against `plan.yaml` and `feature.json`. The note prices trust, it never grants it — anything
 UNVERIFIED gets re-checked first. No note on disk (crash)? The disk-only path is fully supported:
-STATE.md `## Current`, feature.json and the cited run digests, read by the loop's step-1 scoping
+`plan.yaml` (station and approval), `feature.json` (runs and the open run) and the cited run digests' `open_questions`, read by the loop's step-1 scoping
 — and the succession judgement is still your first write.
 
 ## The worktree (DEC-95, DEC-193)

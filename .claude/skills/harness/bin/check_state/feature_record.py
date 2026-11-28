@@ -1,4 +1,4 @@
-"""feature.json is internally consistent and matches disk: INV-1/2/6/7/22/23/33 and the ledger INV-39/40. (FEAT-69)"""
+"""feature.json is internally consistent and matches disk: INV-1/6/7/22/23/33 and the ledger INV-39/40. (FEAT-69)"""
 import os
 import harness_boundary
 import harness_yaml
@@ -15,14 +15,6 @@ def inv_1(ctx, feat):
         bad.append(f"{fpath(feat, 'BRIEF.md')} has no '## Approval' section — cannot tell if the goal is signed.")
     elif not approved(brief):
         bad.append(f"{fpath(feat, 'BRIEF.md')} is NOT approved — halt that flow and surface to the user.")
-    return bad, warn
-
-
-def inv_2(ctx, feat):
-    """INV-2: a flow with a STATE.md has a BRIEF.md — no flow runs with no goal of record."""
-    bad, warn = [], []
-    if feat in ctx.states and feat not in ctx.briefs:
-        bad.append(f"{feat} has STATE.md but no BRIEF.md — a flow is running with no goal of record.")
     return bad, warn
 
 
@@ -316,17 +308,14 @@ def inv_22(ctx, feat):
     warn.extend(_inv22_count(feat, runs, val, _budget, _why))
     return bad, warn
 
-# --- INV-23 (DEC-150, mechanized — issue #132): the feature.json and STATE.md budgets,
+# --- INV-23 (DEC-150, mechanized — issue #132): the feature.json and CLAUDE.md budgets,
 # swept from DISK. check-domain.py enforces the same numbers on a WRITE payload, which is
 # where they can still be prevented; this reads the file as it actually is, so no tool and
 # no author identity can route around it.
 #
-# WARN, not bad, and the reason is measured rather than tidy: run against this tree the
-# day it landed, it found FEAT-05/STATE.md at 165 lines against a 120 budget and five
-# illegal sections, and FEAT-02/STATE.md with five more — both predating the gate. Making
-# them halt /harness entry would convert a reporting backstop into an unrelated cleanup
-# that has to land first. The write-time gate is the one with teeth; this one's job is
-# that the drift reaches a human.
+# WARN, not bad: a file that predates the write-time gate would otherwise halt /harness
+# entry until an unrelated cleanup lands. The write-time gate is the one with teeth; this
+# one's job is that the drift reaches a human.
 #
 # VOCABULARY stays in sync with check-domain.py; the MECHANISM deliberately does not
 # (D-02) — that one measures a payload, this one measures a file.
@@ -364,9 +353,9 @@ def _inv23_feature_json(ctx, feat):
 
 def _inv23_claude_md(root):
     """The finding for a CLAUDE.md over its line budget, if any."""
-    # CLAUDE.md (issue #139), swept from disk like its peers. The write-time gate in
+    # CLAUDE.md (issue #139), swept from disk like feature.json. The write-time gate in
     # check-domain.py is the one with teeth; this is the backstop for a session where the
-    # PostToolUse half was never registered, exactly as for the four state files below.
+    # PostToolUse half was never registered.
     _cm = os.path.join(root, "CLAUDE.md")
     _cml = (read(_cm) or "").splitlines()
     if _cml and len(_cml) > 80:
@@ -376,26 +365,6 @@ def _inv23_claude_md(root):
     return []
 
 
-def _inv23_state_md(ctx, feat):
-    """The findings for one feature's STATE.md — over its line budget, and carrying sections
-    other than the two it may hold. A feature with no STATE.md contributes nothing."""
-    warn = []
-    fpath = ctx.fpath
-    sm = ctx.path(feat, 'STATE.md')
-    if not os.path.isfile(sm):
-        return warn
-    sl = (read(sm) or "").splitlines()
-    if len(sl) > 120:
-        warn.append(f"INV-23 {fpath(feat, 'STATE.md')} is {len(sl)} lines — budget is 120. It holds no "
-                    f"history: ## Current is replaced, never appended (DEC-150).")
-    illegal = [l.strip() for l in sl
-               if l.startswith("## ") and l.strip() not in ("## Current", "## Open Questions")]
-    if illegal:
-        warn.append(f"INV-23 {fpath(feat, 'STATE.md')} has illegal section(s) {illegal} — STATE.md is "
-                    f"`## Current` + `## Open Questions` and nothing else (SPEC §2).")
-    return warn
-
-
 def inv_23(ctx):
     bad, warn = [], []
     H, root, fpath = ctx.H, ctx.root, ctx.fpath
@@ -403,8 +372,6 @@ def inv_23(ctx):
     for feat in ctx.features:
         warn.extend(_inv23_feature_json(ctx, feat))
     warn.extend(_inv23_claude_md(root))
-    for feat in ctx.features:
-        warn.extend(_inv23_state_md(ctx, feat))
     return bad, warn
 
 # INV-39 (SC-15, DEC-157): the cycle budget is a bound, and a raise is a recorded decision.

@@ -62,8 +62,8 @@ def _write(path, data):
 
 
 def _tree(root, plans=PLANS, feature_json=None):
-    """One feature directory per plan; every one also carries an UNSIGNED BRIEF, a STATE.md and
-    a feature.json, so a pass that opened a shipped directory would have something to open."""
+    """One feature directory per plan; every one also carries an UNSIGNED BRIEF and a
+    feature.json, so a pass that opened a shipped directory would have something to open."""
     write_config(os.path.join(root, ".harness", "harness.json"))
     for fid, plan in plans.items():
         d = os.path.join(root, ".harness", "harness", "features", fid)
@@ -71,7 +71,6 @@ def _tree(root, plans=PLANS, feature_json=None):
             _write(os.path.join(d, "plan.yaml"),
                    plan.replace("{fid}", fid) if isinstance(plan, str) else plan)
         _write(os.path.join(d, "BRIEF.md"), f"# BRIEF {fid}\n")
-        _write(os.path.join(d, "STATE.md"), "# STATE\n")
         doc = (feature_json or {}).get(fid, {"feature_id": fid, "branch": "none"})
         _write(os.path.join(d, "feature.json"), doc if isinstance(doc, str) else json.dumps(doc))
     _land_on_main(root)
