@@ -224,17 +224,21 @@ def _add_wt(repo, worktree_id, repo_segment="harness", ref="HEAD", new_branch=No
                         new_branch or f"wt-{worktree_id}-{repo_segment}", ref)
 
 
-def _stub_gh(tmp, fail_milestones=()):
+def _stub_gh(tmp, fail_milestones=(), fail_patterns=()):
     """A `gh` on PATH that logs every invocation and never makes a network call — so a bug
     that skips the SKIP()-gate and calls `gh` for real would be caught by the log, not by a
     network error masquerading as a pass. `fail_milestones` makes the stub exit non-zero for
-    exactly the milestone-close call naming one of those numbers, aimed at one feature only."""
+    exactly the milestone-close call naming one of those numbers, aimed at one feature only;
+    `fail_patterns` does the same for any call whose argv contains one of those substrings."""
     log = os.path.join(tmp, "gh-calls.log")
     stub = os.path.join(tmp, "gh")
     fail_clauses = "".join(
         f'case "$*" in *"milestones/{n}"*) echo "stub: forced failure for milestone {n}" '
         f'>&2; exit 9 ;; esac\n'
         for n in fail_milestones
+    ) + "".join(
+        f'case "$*" in *"{p}"*) echo "stub: forced failure for {p}" >&2; exit 9 ;; esac\n'
+        for p in fail_patterns
     )
     with open(stub, "w") as f:
         f.write("#!/bin/sh\n")
@@ -1270,6 +1274,308 @@ def case_shape_stamps():
     return results
 
 
+# ---------------------------------------------------------------------------------------------
+# FEAT-2643: the final records land with the merge (SC-04), a landed abandoned feature is not
+# shipped (SC-18, SC-22), and a pre-signature abandon discards its worktree (SC-25, SC-29).
+# ---------------------------------------------------------------------------------------------
+
+_NOTE = "## next\n## trust\n## dead ends\n## working set\n## done when\n"
+_GH_MUTATIONS = ("issue comment", "issue edit", "issue close", "label create", "-X PATCH",
+                 "-X POST", "-X DELETE", "item-edit")
+
+
+def _commit_branch_feature(repo, feature, station, build_entry, sources, extra):
+    """Commit the feature on main: feature.json recording feat/<feature>, a station-only plan,
+    the validate note, and a .gitignore matching the real checkout's merge-lock rule."""
+    github = {"repo": "acme/repo-x", "milestone": 9}
+    if build_entry:
+        github["build_entry"] = build_entry
+    plan = (f"schema: plan/1\nfeature: {feature}\nstatus: {station}\n"
+            f"source_issues: [{', '.join(str(n) for n in sources)}]\n"
+            "station_only: true\ntasks: []\n")
+    files = {".gitignore": ".harness/**/*.lock\n",
+             feature_rel("harness", feature, "plan.yaml"): plan,
+             feature_rel("harness", feature, "notes", "handoff-validate.md"): _NOTE}
+    files.update(extra or {})
+    commit_feature(repo, feature,
+                   {"feature_id": feature, "branch": f"feat/{feature}", "github": github},
+                   "harness", f"add {feature}", extra_files=files)
+
+
+def _publish_origin(tmp, repo):
+    origin = os.path.join(tmp, "origin.git")
+    subprocess.run(["git", "clone", "-q", "--bare", repo, origin], capture_output=True)
+    subprocess.run(["git", "remote", "add", "origin", origin], cwd=repo, capture_output=True)
+    subprocess.run(["git", "fetch", "-q", "origin"], cwd=repo, capture_output=True)
+
+
+def _branch_feature(tmp, feature, station, build_entry="opened", sources=(), extra=None,
+                    fail_patterns=()):
+    """A repository with an origin, the feature committed on main with feature.json recording
+    feat/<feature>, and its linked worktree on that branch. Returns a dict of the paths, the gh
+    stub log and the environment every gh-sync and sweep call uses."""
+    repo = _bootstrap_repo(os.path.join(tmp, "R"))
+    sweep = _install_fixture_bin(repo)
+    _commit_branch_feature(repo, feature, station, build_entry, sources, extra)
+    _publish_origin(tmp, repo)
+    dest = _add_wt(repo, feature, new_branch=f"feat/{feature}")
+    log, gh_env = _stub_gh(tmp, fail_patterns=fail_patterns)
+    reason = os.path.join(tmp, "reason.txt")
+    with open(reason, "w") as f:
+        f.write("dropped\n")
+    return {"repo": repo, "sweep": sweep, "dest": dest, "branch": f"feat/{feature}", "log": log,
+            "feat": os.path.join(dest, feature_rel("harness", feature)), "reason": reason,
+            "ghsync": os.path.join(os.path.dirname(sweep), "gh-sync.py"),
+            "env": _sweep_env(repo, gh_env)}
+
+
+def _ghsync(fx, args, script=None, feat=None):
+    return subprocess.run([script or fx["ghsync"], args[0], feat or fx["feat"]] + args[1:],
+                          cwd=fx["repo"], capture_output=True, text=True, env=fx["env"])
+
+
+def _squash_land(fx):
+    """Squash-merge the feature branch into main in the main checkout, then publish main to
+    origin, as a merged pull request followed by a pull would."""
+    for args in (["merge", "--squash", fx["branch"]], ["commit", "-qm", "squash"],
+                 ["push", "-q", "origin", "main"], ["fetch", "-q", "origin"]):
+        subprocess.run(["git", *args], cwd=fx["repo"], capture_output=True)
+
+
+def _sweep(fx):
+    return subprocess.run([fx["sweep"]], cwd=fx["repo"], capture_output=True, text=True,
+                          env=fx["env"])
+
+
+def _gh_mutations(fx):
+    if not os.path.exists(fx["log"]):
+        return []
+    return [l for l in open(fx["log"]).read().splitlines()
+            if any(m in l for m in _GH_MUTATIONS)]
+
+
+def _branch_alive(fx):
+    return subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/heads/{fx['branch']}"],
+                          cwd=fx["repo"], capture_output=True).returncode == 0
+
+
+def _intact(fx):
+    return os.path.isdir(fx["dest"]) and _branch_alive(fx)
+
+
+def _log_ghsync_argv(fx, argv_log):
+    """Swap the fixture's gh-sync.py symlink for a shim that logs its argv, then runs the real
+    one, so the case can see the --body-file the sweep passed."""
+    path = fx["ghsync"]
+    real = os.path.realpath(path)
+    os.remove(path)
+    with open(path, "w") as f:
+        f.write("#!/usr/bin/env python3\nimport os, sys\n"
+                f"open({argv_log!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+                f"os.execv(sys.executable, [sys.executable, {real!r}] + sys.argv[1:])\n")
+    os.chmod(path, 0o755)
+
+
+def case_sc04_finalize_then_merge():
+    results = []
+    with tempfile.TemporaryDirectory() as tmp:
+        feature = "FEAT-940-finalized"
+        note = feature_rel("harness", feature, "notes", "ship-review-2026-11-28.md")
+        fx = _branch_feature(tmp, feature, "review")
+        with open(os.path.join(fx["dest"], note), "w") as f:
+            f.write("ship review\n")
+        subprocess.run(["git", "add", "-A"], cwd=fx["dest"], capture_output=True)
+        subprocess.run(["git", "commit", "-qm", "ship review"], cwd=fx["dest"], capture_output=True)
+        fin = _ghsync(fx, ["finalize"])
+        _squash_land(fx)
+        argv_log = os.path.join(tmp, "ghsync-argv.log")
+        _log_ghsync_argv(fx, argv_log)
+        r = _sweep(fx)
+        argv = open(argv_log).read() if os.path.exists(argv_log) else ""
+        results.append(("SC-04: finalize on the branch, squash merge, sweep: ship received the "
+                        "ship-review note as --body-file",
+                        fin.returncode == 0
+                        and f"--body-file {os.path.realpath(os.path.join(fx['repo'], note))}"
+                        in argv, f"finalize={fin.stdout + fin.stderr!r} argv={argv!r}"))
+        results.append(("SC-04: feature-worktree.py remove exited 0 and the worktree is gone",
+                        f"removed {os.path.realpath(fx['dest'])}" in r.stdout
+                        and not os.path.isdir(fx["dest"]),
+                        r.stdout + r.stderr))
+    return results
+
+
+def case_sc18_landed_abandoned_not_shipped():
+    results = []
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _branch_feature(tmp, "FEAT-941-abandoned", "abandoned")
+        _stub_ship(os.path.dirname(fx["sweep"]), "SHIP-RAN")
+        r = _sweep(fx)
+        results.append(("SC-18: a landed abandoned feature is not passed to ship",
+                        "no GitHub-side ship step" in r.stdout and "SHIP-RAN" not in r.stdout,
+                        r.stdout + r.stderr))
+        results.append(("SC-18: it still reaches the receipt gate and removal",
+                        not os.path.isdir(fx["dest"]), r.stdout + r.stderr))
+    return results
+
+
+def case_sc22_abandon_on_branch_then_merge():
+    results = []
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _branch_feature(tmp, "FEAT-942-abandoned-later", "building")
+        ab = _ghsync(fx, ["abandon", "--reason-file", fx["reason"], "--yes"])
+        _squash_land(fx)
+        r = _sweep(fx)
+        results.append(("SC-22: abandon on the branch, squash merge, sweep: no ship output, "
+                        "remove exits 0 and the worktree is gone",
+                        ab.returncode == 0 and "no GitHub-side ship step" in r.stdout
+                        and "milestone #9 closed" not in r.stdout
+                        and f"removed {os.path.realpath(fx['dest'])}" in r.stdout
+                        and not os.path.isdir(fx["dest"]),
+                        f"abandon={ab.stdout + ab.stderr!r} sweep={r.stdout + r.stderr!r}"))
+    return results
+
+
+def _worktree_listed(fx):
+    out = subprocess.run(["git", "worktree", "list"], cwd=fx["repo"], capture_output=True,
+                         text=True).stdout
+    return os.path.realpath(fx["dest"]) in out or fx["dest"] in out
+
+
+def _unsigned(tmp, feature, **kw):
+    """A pre-signature record (no Build-entry receipt) with one plan.yaml source, #51."""
+    return _branch_feature(tmp, feature, "plan", build_entry=None, sources=[51], **kw)
+
+
+def _abandon_sources(fx, extra=(), yes=True, **kw):
+    args = ["abandon", "--reason-file", fx["reason"], "--close-sources", *extra]
+    return _ghsync(fx, args + (["--yes"] if yes else []), **kw)
+
+
+def _discarded(fx):
+    return not os.path.isdir(fx["dest"]) and not _branch_alive(fx)
+
+
+def _sc25_discards():
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, "FEAT-943-unsigned")
+        r = _abandon_sources(fx)
+        closed = "issues/51 -f state=closed" in open(fx["log"]).read()
+        return [("SC-25: unsigned abandon --yes closes the source, then the worktree and branch "
+                 "are deleted",
+                 r.returncode == 0 and closed and _discarded(fx) and not _worktree_listed(fx),
+                 r.stdout + r.stderr)]
+
+
+def _sc25_untracked():
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, "FEAT-943-unsigned")
+        open(os.path.join(fx["dest"], "scratch.txt"), "w").write("x\n")
+        r = _abandon_sources(fx)
+        refused = (r.returncode == 1 and "scratch.txt" in r.stdout + r.stderr
+                   and _gh_mutations(fx) == [] and _intact(fx))
+        r2 = _abandon_sources(fx, ["--discard-uncommitted"])
+        return [("SC-25: an untracked file without --discard-uncommitted exits 1 before any gh "
+                 "mutation, naming the file", refused, r.stdout + r.stderr),
+                ("SC-25: with --discard-uncommitted the same fixture is discarded",
+                 r2.returncode == 0 and _discarded(fx), r2.stdout + r2.stderr)]
+
+
+def _sc25_close_fails():
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, "FEAT-943-unsigned", fail_patterns=("issues/51 -f state=closed",))
+        r = _abandon_sources(fx)
+        return [("SC-25: a failed source close exits 1 with the FAILED kept line, worktree and "
+                 "branch intact",
+                 r.returncode == 1 and "gh-sync: FAILED" in r.stdout and "kept" in r.stdout
+                 and _intact(fx), r.stdout + r.stderr)]
+
+
+def _sc25_dry_run():
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, "FEAT-943-unsigned")
+        r = _abandon_sources(fx, yes=False)
+        named = ("WOULD DISCARD WORKTREE" in r.stdout
+                 and f"WOULD DELETE BRANCH {fx['branch']}" in r.stdout)
+        return [("SC-25: the dry run names the worktree and branch and deletes nothing",
+                 r.returncode == 0 and named and _intact(fx), r.stdout + r.stderr)]
+
+
+def _sc25_copy_inside_worktree():
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, "FEAT-943-unsigned")
+        inner = os.path.join(fx["dest"], ".claude", "skills", "harness")
+        shutil.copytree(os.path.dirname(os.path.dirname(fx["ghsync"])), inner)
+        r = _abandon_sources(fx, script=os.path.join(inner, "bin", "gh-sync.py"))
+        return [("SC-25: a gh-sync.py copy inside the worktree exits 1 before any gh mutation",
+                 r.returncode == 1 and _gh_mutations(fx) == [] and _intact(fx),
+                 r.stdout + r.stderr)]
+
+
+def case_sc25_unsigned_abandon_discards():
+    return (_sc25_discards() + _sc25_untracked() + _sc25_close_fails() + _sc25_dry_run()
+            + _sc25_copy_inside_worktree())
+
+
+_SC29 = "FEAT-944-guarded"
+
+
+def _sc29_same_named_clone():
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, _SC29)
+        clone = os.path.join(tmp, "elsewhere", _SC29)
+        subprocess.run(["git", "clone", "-q", fx["repo"], clone], capture_output=True)
+        subprocess.run(["git", "checkout", "-q", fx["branch"]], cwd=clone, capture_output=True)
+        r = _abandon_sources(fx, feat=os.path.join(clone, feature_rel("harness", _SC29)))
+        out = r.stdout + r.stderr
+        untouched = _gh_mutations(fx) == [] and _intact(fx) and os.path.isdir(clone)
+        return [("SC-29 (a): a same-named clone on the recorded branch is refused as an "
+                 "ineligible target, never offered --discard-uncommitted",
+                 r.returncode == 1 and "not eligible" in out
+                 and "--discard-uncommitted" not in out and untouched, out)]
+
+
+def _sc29_no_comment():
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, _SC29)
+        r = _ghsync(fx, ["abandon", "--reason-file", fx["reason"], "--yes"])
+        out = r.stdout + r.stderr
+        return [("SC-29 (b): no parent and no --close-sources names --close-sources and deletes "
+                 "nothing",
+                 r.returncode == 1 and "--close-sources" in out and _gh_mutations(fx) == []
+                 and _intact(fx), out)]
+
+
+def _sc29_hidden_untracked():
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, _SC29)
+        subprocess.run(["git", "config", "status.showUntrackedFiles", "no"], cwd=fx["repo"],
+                       capture_output=True)
+        open(os.path.join(fx["dest"], "hidden.txt"), "w").write("x\n")
+        r = _abandon_sources(fx)
+        out = r.stdout + r.stderr
+        return [("SC-29 (c): a hidden untracked file is named and the remedy offers "
+                 "--discard-uncommitted",
+                 r.returncode == 1 and "hidden.txt" in out and "--discard-uncommitted" in out
+                 and _gh_mutations(fx) == [] and _intact(fx), out)]
+
+
+def _sc29_comment_fails():
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = _unsigned(tmp, _SC29, fail_patterns=("issue comment",))
+        r = _abandon_sources(fx)
+        out = r.stdout + r.stderr
+        closed = "issues/51 -f state=closed" in open(fx["log"]).read()
+        return [("SC-29 (d): a failed comment with a landed close keeps worktree and branch, "
+                 "naming the comment on the FAILED line",
+                 r.returncode == 1 and closed and "gh-sync: FAILED" in out
+                 and "comment #51" in out and _intact(fx), out)]
+
+
+def case_sc29_discard_never_hits_the_wrong_checkout():
+    return (_sc29_same_named_clone() + _sc29_no_comment() + _sc29_hidden_untracked()
+            + _sc29_comment_fails())
+
+
 # Every job builds its own tempdir fixture and never touches cwd or os.environ, so jobs run in a
 # pool of fresh interpreters; map() yields them in this order, so the report is unchanged.
 JOBS = (
@@ -1291,7 +1597,12 @@ JOBS = (
        case_duplicate_receipt_inputs,
        case_unproven_mirror_retention,
        case_prototype_node_modules,
-       case_shape_stamps]
+       case_shape_stamps,
+       case_sc04_finalize_then_merge,
+       case_sc18_landed_abandoned_not_shipped,
+       case_sc22_abandon_on_branch_then_merge,
+       case_sc25_unsigned_abandon_discards,
+       case_sc29_discard_never_hits_the_wrong_checkout]
 )
 
 

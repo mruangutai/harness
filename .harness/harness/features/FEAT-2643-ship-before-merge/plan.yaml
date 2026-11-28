@@ -606,7 +606,7 @@ tasks:
     execution_mode: main-session-direct
     execution_reason: DEC-174 assigns gh-sync and post-merge-sweep, which gate worktree removal and terminal GitHub state, with their owning tests directly to the main session.
     depends_on: [T-01]
-    status: ready
+    status: done
     files:
     - .claude/skills/harness/bin/gh-sync.py#cmd_ship
     - .claude/skills/harness/bin/feature-worktree.py#cmd_remove
@@ -624,6 +624,8 @@ tasks:
     - tests/integration/test-post-merge-sweep.py
     - tests/integration/canonical-reader-classification.json
     - tests/integration/test-feature-worktree.py
+    - tests/integration/test-hooks-install.py
+    - tests/integration/test-gh-sync-start-task.py
     verify: |
       python3 -c 'import subprocess,sys;r=subprocess.run([sys.executable,".claude/skills/harness/bin/gh-sync.py"],capture_output=True,text=True);o=r.stdout+r.stderr;ok="finalize" in o and "record-pr" not in o and "--pr" not in o and "reject" not in o and "--superseded-by" in o and "--discard-uncommitted" in o;sys.exit("FAIL usage: "+o) if not ok else print("usage names finalize, --superseded-by and --discard-uncommitted, not reject, record-pr or --pr")'
       python3 -c 'import os,subprocess as s,sys;e=dict(os.environ);e.pop("HARNESS_AGENT_TYPE",None);[sys.exit("FAIL "+t) for t in ("tests/integration/test-gh-sync-ship.py","tests/integration/test-gh-sync-record.py","tests/integration/test-gh-sync-open.py","tests/integration/test-gh-sync-abandon.py","tests/unit/test-gh-sync-abandon-sources.py","tests/integration/test-post-merge-sweep.py","tests/integration/test-feature-worktree.py") if s.run([sys.executable,t],env=e).returncode];print("all T-02 test files passed")'

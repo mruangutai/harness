@@ -314,6 +314,14 @@ def main():
         install_gh(tmpQ1, FAKE_GH_SHIP)
         featQ1 = stage_ship(tmpQ1, "FEAT-89-loud-item-edit-fails", {"T-01": 41, "T-02": 42},
                              parent=40)
+        # stage_ship lands the feature at done (FEAT-2643); this case models a feature still in
+        # flight, the station stage_ship left before, so the terminal exemption must not apply.
+        # Only the top-level station line moves; the task lines are indented.
+        planQ1 = os.path.join(featQ1, "plan.yaml")
+        with open(planQ1, encoding="utf-8") as f:
+            textQ1 = f.read()
+        with open(planQ1, "w", encoding="utf-8") as f:
+            f.write(textQ1.replace("\nstatus: done\n", "\nstatus: building\n", 1))
         r = run(["start-task", featQ1, "T-02"], tmpQ1,
                 ship_env(tmpQ1, "40=Building 41=Building 42=Backlog", SHIP_EDIT_FAIL="ITEM_42"))
         logQ1 = calls(tmpQ1)

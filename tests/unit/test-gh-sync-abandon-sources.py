@@ -3,9 +3,11 @@
 
 Drives the REAL planner (`_abandon_plan`), executor (`_apply_abandon_plan`) and `cmd_abandon`
 in-process. Every external write is intercepted at the module's own seams — `gh_try`, `_place`,
-`ensure_labels`, `_record_station`, `_prune_abandoned_runs` — and appended to ONE ordered event
-list, so a case asserts what was written, in what order, with which arguments. No corpus lookup
-is modelled: confirmation, not discovery, is the guard (BUG-2161 D-01).
+`ensure_labels`, `_record_station`, `_prune_abandoned_runs`, and FEAT-2643's
+`_require_feature_branch`, `_commit_feature_records`, `_discard_target`, `_discard_worktree` —
+and appended to ONE ordered event list, so a case asserts what was written, in what order, with
+which arguments. No corpus lookup is modelled: confirmation, not discovery, is the guard
+(BUG-2161 D-01).
 
 python3 stdlib only. importlib loading and reporting follow tests/unit/test-gh-sync-build-entry.py.
 End-to-end subprocess coverage with the fake gh lives in tests/integration/test-gh-sync-abandon.py.
@@ -62,12 +64,21 @@ def write_feature(d, name, github):
 
 
 def opened_github(mirror=()):
+    """A signed, opened record (FEAT-2643 D-06: the post-signature path)."""
     return {"milestone": 7, "parent": 40, "attached": ["T-01"], "issues": {"T-01": 41},
-            "source_issues": list(mirror)}
+            "source_issues": list(mirror), "build_entry": "opened"}
 
 
 def unopened_github(mirror=()):
+    """A signed record whose open failed: nothing on GitHub, still post-signature."""
     return {"milestone": None, "parent": None, "attached": [], "issues": {},
+            "source_issues": list(mirror), "build_entry": "recovery-required"}
+
+
+def unsigned_github(mirror=(), parent=40):
+    """A record with no Build-entry receipt: the pre-signature path."""
+    return {"milestone": 7 if parent else None, "parent": parent,
+            "attached": ["T-01"] if parent else [], "issues": {"T-01": 41} if parent else {},
             "source_issues": list(mirror)}
 
 
@@ -83,7 +94,9 @@ class Seams:
     `fail` is a list of substrings: a `gh_try` call whose joined argv contains one returns
     (False, 'boom'), so a write failure is observable without a subprocess."""
 
-    NAMES = ("gh_try", "_place", "ensure_labels", "_record_station", "_prune_abandoned_runs")
+    NAMES = ("gh_try", "_place", "ensure_labels", "_record_station", "_prune_abandoned_runs",
+             "_require_feature_branch", "_commit_feature_records", "_discard_target",
+             "_discard_worktree")
 
     def __init__(self, fail=(), station_ok=True):
         self.events = []
@@ -107,6 +120,12 @@ class Seams:
             self.events.append(("station", station)) or self.station_ok)
         gh_sync._prune_abandoned_runs = lambda d, dry_run=False: self.events.append(
             ("prune", dry_run))
+        gh_sync._require_feature_branch = lambda d, verb: self.events.append(("branch", verb))
+        gh_sync._commit_feature_records = lambda d, names, message: self.events.append(
+            ("commit", list(names)))
+        gh_sync._discard_target = lambda d: (("harness", "FEAT-X", "/wt", "feat/FEAT-X"), None)
+        gh_sync._discard_worktree = lambda target, uncommitted, dry_run: (
+            self.events.append(("discard", dry_run)) or 0)
         return self
 
     def __exit__(self, *exc):
@@ -152,6 +171,12 @@ def call_abandon(d, reason, **kw):
         except TypeError as e:
             type_error = e
     return out.getvalue(), err.getvalue(), code, type_error
+
+
+def legacy(s):
+    """The events minus FEAT-2643's branch, commit and discard seams, which the D-06 cases
+    below assert directly; the BUG-2161 cases keep their original expected lists."""
+    return [e for e in s.events if e[0] not in ("branch", "commit", "discard")]
 
 
 def opt_note(type_error):
@@ -201,7 +226,7 @@ with tempfile.TemporaryDirectory() as tmp:
         try:
             plan = gh_sync._abandon_plan(REC, [51, 52])
             gh_sync._apply_abandon_plan(plan, REC, REPO, reason, lambda n, w: s.events.append(
-                ("close", n, w)))
+                ("close", n, w)), [])
             exec_err = None
         except TypeError as e:
             exec_err = e
@@ -384,7 +409,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("AS-13 unopened, no sources, --yes: no SKIP; records abandoned THEN prunes, with no "
           "remote write and no label creation",
           te is None and code is None and "SKIP" not in out
-          and s.events == [("station", "abandoned"), ("prune", False)],
+          and legacy(s) == [("station", "abandoned"), ("prune", False)],
           opt_note(te) or f"code={code} out={out!r} events={s.events}")
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -430,7 +455,7 @@ with tempfile.TemporaryDirectory() as tmp:
           te is None and "could not close source #51" in err and "#51 did not close" in out
           and 52 in s.targets("close") and ("place", 52, "backlog") in s.events
           and ("place", 51, "backlog") not in s.events
-          and s.events[-2:] == [("station", "abandoned"), ("prune", False)],
+          and legacy(s)[-2:] == [("station", "abandoned"), ("prune", False)],
           opt_note(te) or f"err={err!r} out={out!r}")
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -482,6 +507,62 @@ with tempfile.TemporaryDirectory() as tmp:
           "task and touches no source",
           te is None and {40, 41} <= set(s.targets("close")) and 51 not in s.targets("close"),
           repr(s.events))
+
+
+def kinds(s):
+    return [e[0] for e in s.events]
+
+
+# --- FEAT-2643 D-06: the post-signature tail, and the pre-signature discard -----------------------
+with tempfile.TemporaryDirectory() as tmp:
+    d = feat_dir(tmp, "FEAT-2643-signed")
+    write_plan(d, "FEAT-2643-signed")
+    write_feature(d, "FEAT-2643-signed", opened_github())
+    with Seams() as s:
+        call_abandon(d, reason_file(tmp), yes=True)
+    check("D-06 signed --yes: the events end with the station, then the prune, then the commit",
+          kinds(s)[-3:] == ["station", "prune", "commit"]
+          and s.events[-1] == ("commit", ["plan.yaml", "runs"]), repr(s.events))
+    with Seams(station_ok=False) as s:
+        call_abandon(d, reason_file(tmp), yes=True)
+    check("D-06 signed --yes, station refused: no commit event", "commit" not in kinds(s),
+          repr(s.events))
+
+with tempfile.TemporaryDirectory() as tmp:
+    d = feat_dir(tmp, "FEAT-2643-unsigned")
+    write_plan(d, "FEAT-2643-unsigned", sources=[51])
+    write_feature(d, "FEAT-2643-unsigned", unsigned_github())
+    with Seams() as s:
+        out, err, code, te = call_abandon(d, reason_file(tmp), yes=True, close_sources=True)
+    k = kinds(s)
+    gh_at = [i for i, x in enumerate(k) if x == "gh"]
+    check("D-06 unsigned --yes --close-sources: branch check, discard dry run, GitHub writes, one "
+          "discard; no station, prune or commit",
+          code == 0 and k[0] == "branch" and s.events[1] == ("discard", True)
+          and gh_at and gh_at[0] > 1 and s.events[-1] == ("discard", False)
+          and k.count("discard") == 2 and not {"station", "prune", "commit"} & set(k),
+          f"code={code} {s.events!r} {out}{err}")
+
+with tempfile.TemporaryDirectory() as tmp:
+    d = feat_dir(tmp, "FEAT-2643-unsigned-silent")
+    write_plan(d, "FEAT-2643-unsigned-silent")
+    write_feature(d, "FEAT-2643-unsigned-silent", unsigned_github(parent=None))
+    with Seams() as s:
+        out, err, code, te = call_abandon(d, reason_file(tmp), yes=True)
+    check("D-06 unsigned --yes with no reason comment planned: no discard, no gh event, exit 1",
+          code == 1 and "discard" not in kinds(s) and "gh" not in kinds(s),
+          f"code={code} {s.events!r}")
+
+for label, fail in (("comment", "issue comment"), ("source close", "issues/51")):
+    with tempfile.TemporaryDirectory() as tmp:
+        d = feat_dir(tmp, "FEAT-2643-unsigned-fails")
+        write_plan(d, "FEAT-2643-unsigned-fails", sources=[51])
+        write_feature(d, "FEAT-2643-unsigned-fails", unsigned_github())
+        with Seams(fail=[fail]) as s:
+            out, err, code, te = call_abandon(d, reason_file(tmp), yes=True, close_sources=True)
+        check(f"D-06 unsigned --yes, {label} fails: the dry-run discard only, and exit 1",
+              code == 1 and [e for e in s.events if e[0] == "discard"] == [("discard", True)],
+              f"code={code} {s.events!r} {out}")
 
 print(f"\n{len(failures)} FAILED" if failures else "\nALL PASSED")
 sys.exit(1 if failures else 0)

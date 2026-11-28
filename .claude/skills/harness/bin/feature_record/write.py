@@ -142,8 +142,8 @@ def write_feature_json(path, transform, timeout=None, tail_regex=None):
 
     NEVER-CREATE IS ALSO CALLER POLICY, and unchanged by this parameter: this function has
     never refused an absent base itself -- `transform(None)` decides what an absent file
-    means, and gh-sync.py's three call sites each raise before ever producing text for that
-    case (see gh-sync.py's save_recorded, _record_status, _record_pr). Nothing here special-
+    means, and gh-sync.py's call sites each raise before ever producing text for that
+    case (see gh-sync.py's save_recorded and _record_status). Nothing here special-
     cases `base is None`; it is just another value `transform` may receive.
 
     LOCK LIFETIME: the fcntl lock on `path`'s sibling `.lock` file (harness_merge.acquire) is

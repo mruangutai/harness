@@ -33,7 +33,7 @@ _GIT_TIMEOUT = 60
 _STATUS_KEY = re.compile(r"""^(['"]?)status\1[ \t]*:""", re.M)
 _STATUS_LINE = re.compile(r"^status:[ \t]*(['\"]?)([A-Za-z][\w-]*)\1[ \t]*(?:#.*)?$", re.M)
 
-_PLAN_PATH = re.compile(r"^\.harness/[^/]+/features/[^/]+/plan\.yaml$")
+_PLAN_PATH = re.compile(r"^\.harness/(?:[^/]+/)?features/[^/]+/plan\.yaml$")
 
 # (top level, ref) -> (commit, {repo-relative plan.yaml path: station}), or None when the ref
 # does not resolve. One ls-tree and one cat-file --batch per entry, whatever the feature count.

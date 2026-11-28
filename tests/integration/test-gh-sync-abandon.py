@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """`gh-sync.py abandon`: what it closes, what it labels, what it detaches, where the
-cards land, and the terminal station it records.
+cards land, the terminal station it records and commits on the feature branch, and
+`--superseded-by`'s prefixed reason and superseded label.
 
 Split out of test-gh-sync.py (issue #1527); the cases, their assertions and their
 subprocess invocations are unchanged. Shared fixtures live in gh_sync_support.py.
@@ -14,6 +15,7 @@ _anchor_bin = _anchor_os.path.join(_anchor_root, ".claude", "skills", "harness",
 _anchor_sys.path.insert(0, _anchor_bin)
 _anchor_sys.path.insert(0, _anchor_tests)
 import json
+import subprocess
 import os
 import re
 import sys
@@ -22,10 +24,256 @@ import tempfile
 import yaml
 
 from gh_sync_support import (
-    FAKE_GH, FAKE_GH_SHIP, FAKE_GH_STATIONS, add_plan_station, calls, check, edits_to,
-    install_gh, label_create_fails, read_feature_json, read_plan_station, report, run, ship_env,
-    stage, stage_ship, stage_station, write_feature_json, write_validate_handoff)
+    FAKE_GH, FAKE_GH_SHIP, FAKE_GH_STATIONS, add_plan_station, calls, check, edits_to, head,
+    install_gh, label_create_fails, land_on_main, on_feature_branch, read_feature_json,
+    read_plan_station, report, ship_env, stage, stage_ship, stage_station, write_feature_json,
+    write_validate_handoff)
+from gh_sync_support import run as _run
 from harness_config_support import write_config
+
+
+def run(args, tmp, env_extra=None):
+    """gh-sync, with every `abandon --yes` first staged on its feature's recorded branch when that
+    branch does not exist yet: under FEAT-2643 D-06 abandon refuses any other checkout and commits
+    there. A record with no parent, milestone or tasks (unopened) gets build_entry
+    recovery-required, a signed record whose open failed; every other record keeps the helper's
+    default receipt. A case that already made the branch is left as it set it up."""
+    if args[:1] == ["abandon"] and "--yes" in args:
+        feat = next(a for a in args[1:] if os.path.isdir(a))
+        github = read_feature_json(os.path.join(feat, "feature.json")).get("github") or {}
+        unopened = not (github.get("parent") or github.get("milestone") or github.get("issues"))
+        branch = "refs/heads/feat/" + os.path.basename(feat)
+        if subprocess.run(["git", "-C", tmp, "rev-parse", "-q", "--verify", branch],
+                          capture_output=True).returncode != 0:
+            on_feature_branch(tmp, feat, "recovery-required" if unopened else "opened")
+    return _run(args, tmp, env_extra)
+
+
+_MUTATIONS = ("issue create", "issue close", "issue edit", "issue comment", "label create",
+              "project item-", "api -X POST", "api -X PATCH", "api -X DELETE")
+
+
+def _mutations(tmp):
+    return [c for c in calls(tmp) if any(t in c for t in _MUTATIONS)]
+
+
+def _remote_writes(log):
+    return [line for line in log if "state=closed" in line or "issue comment" in line
+            or "issue edit" in line or "item-edit" in line or "label create" in line]
+
+
+def _git(tmp, *args):
+    return subprocess.run(["git", "-C", tmp, *args], capture_output=True, text=True).stdout
+
+
+def _feature_bytes(feat):
+    return {n: open(os.path.join(feat, n), "rb").read() for n in sorted(os.listdir(feat))
+            if os.path.isfile(os.path.join(feat, n))}
+
+
+def _signed(tmp, name, script=FAKE_GH_STATIONS, sources=None):
+    """A signed, opened record (parent 40, task 41, milestone 7) on its recorded branch."""
+    install_gh(tmp, script)
+    feat = stage_station(tmp, name, [("T-01", "pending")], issues={"T-01": 41}, parent=40,
+                         milestone=7, source_issues=sources)
+    reason = os.path.join(tmp, "reason.txt")
+    open(reason, "w").write("dropped\n")
+    on_feature_branch(tmp, feat)
+    return feat, reason
+
+
+def _sc19_runs_fixture(tmp):
+    """A signed record with tracked runs/ files, on its recorded branch."""
+    install_gh(tmp, FAKE_GH_STATIONS)
+    feat = stage_station(tmp, "FEAT-19-commit", [("T-01", "pending")], issues={"T-01": 41},
+                         parent=40, milestone=7)
+    os.makedirs(os.path.join(feat, "runs", "r1"))
+    open(os.path.join(feat, "runs", "r1", "shot.webp"), "wb").write(b"RIFF")
+    reason = os.path.join(tmp, "reason.txt")
+    open(reason, "w").write("dropped\n")
+    on_feature_branch(tmp, feat)
+    return feat, reason
+
+
+def _abandon_yes(tmp, feat, reason, extra=()):
+    return run(["abandon", feat, "--reason-file", reason, *extra, "--yes"], tmp,
+               {"FACTORY_GH": os.path.join(tmp, "gh")})
+
+
+def _sc19_one_commit():
+    with tempfile.TemporaryDirectory() as tmp:
+        feat, reason = _sc19_runs_fixture(tmp)
+        before = head(tmp)
+        r = _abandon_yes(tmp, feat, reason)
+        changed = sorted(_git(tmp, "diff", "--name-only", before, "HEAD").split())
+        rel = os.path.relpath(feat, tmp)
+        check("SC-19: abandon --yes leaves exactly one new commit holding plan.yaml and the "
+              "runs/ files",
+              r.returncode == 0 and _git(tmp, "rev-parse", "HEAD~1").strip() == before
+              and changed == [f"{rel}/plan.yaml", f"{rel}/runs/r1/shot.webp"],
+              f"rc={r.returncode} changed={changed} out={r.stdout[-400:]!r}")
+        check("SC-19: plan.yaml reads abandoned at HEAD and the feature directory is clean",
+              "status: abandoned" in _git(tmp, "show", f"HEAD:{rel}/plan.yaml")
+              and _git(tmp, "status", "--porcelain", "--", feat) == "", r.stdout[-300:])
+        after = head(tmp)
+        r2 = _abandon_yes(tmp, feat, reason)
+        check("SC-19: a second abandon --yes exits 0 and leaves HEAD unchanged",
+              r2.returncode == 0 and head(tmp) == after, r2.stdout + r2.stderr)
+
+
+def _sc19_refused_station():
+    with tempfile.TemporaryDirectory() as tmp:
+        feat, reason = _signed(tmp, "FEAT-19-refused")
+        os.remove(os.path.join(feat, "plan.yaml"))
+        before = head(tmp)
+        r = _abandon_yes(tmp, feat, reason)
+        check("SC-19: when the station write is refused (F1), HEAD is unchanged",
+              head(tmp) == before and "not pruned" in r.stdout, r.stdout + r.stderr)
+
+
+def sc19_commit_cases():
+    """SC-19: post-signature abandon commits plan.yaml and runs/ on the feature branch."""
+    _sc19_one_commit()
+    _sc19_refused_station()
+
+
+_BODY_LOGGER = ('for ((i=1;i<=$#;i++)); do if [ "${!i}" = "--body-file" ]; then '
+                'j=$((i+1)); cat "${!j}" >> "$BODY_LOG"; fi; done\n')
+_SUPERSEDED_77 = ["--superseded-by", "77", "--yes"]
+
+
+def _superseded_run(tmp, name, args, reason_bytes=b"dropped\n", script=FAKE_GH_STATIONS):
+    """abandon on a signed record with parent 40 and one plan.yaml source 51 under
+    --close-sources, through a stub that appends every --body-file's bytes to BODY_LOG."""
+    stub = script.replace("#!/bin/bash\n", "#!/bin/bash\n" + _BODY_LOGGER, 1)
+    feat, reason = _signed(tmp, name, stub, sources=[51])
+    open(reason, "wb").write(reason_bytes)
+    log = os.path.join(tmp, "body.log")
+    r = run(["abandon", feat, "--reason-file", reason, "--close-sources"] + args, tmp,
+            {"FACTORY_GH": os.path.join(tmp, "gh"), "BODY_LOG": log})
+    body = open(log, "rb").read() if os.path.exists(log) else b""
+    return feat, r, body
+
+
+def _labelled(log, num, label):
+    return any(f"issue edit {num} " in l and f"--add-label {label}" in l for l in log)
+
+
+def _sc20_numeric():
+    with tempfile.TemporaryDirectory() as tmp:
+        _feat, r, body = _superseded_run(tmp, "FEAT-20-numeric", _SUPERSEDED_77)
+        log = calls(tmp)
+        check("SC-20: --superseded-by 77 posts `Superseded by #77: ` + the reason's bytes on the "
+              "parent and on the source",
+              r.returncode == 0 and body == b"Superseded by #77: dropped\n" * 2,
+              f"rc={r.returncode} body={body!r} out={r.stdout + r.stderr}")
+        check("SC-20: the superseded label is created and attached on the parent and the source",
+              any(l.startswith("label create superseded") for l in log)
+              and _labelled(log, 40, "superseded") and _labelled(log, 51, "superseded"), str(log))
+
+
+def _sc20_body(name, args, expected, label, reason_bytes=b"dropped\n", no_label=False):
+    """One --superseded-by body case: BODY_LOG holds EXPECTED, byte for byte; with NO_LABEL,
+    no gh call names superseded."""
+    with tempfile.TemporaryDirectory() as tmp:
+        _feat, _r, body = _superseded_run(tmp, name, args, reason_bytes=reason_bytes)
+        labelled = any("superseded" in l for l in calls(tmp))
+        check(f"SC-20: {label}", body == expected and not (no_label and labelled),
+              f"body={body!r}")
+
+
+def _sc20_bad_value(bad):
+    with tempfile.TemporaryDirectory() as tmp:
+        _feat, r, _body = _superseded_run(tmp, "FEAT-20-bad", ["--superseded-by", bad, "--yes"])
+        check(f"SC-20: --superseded-by {bad} exits 1 with no gh call recorded",
+              r.returncode == 1 and calls(tmp) == [], f"rc={r.returncode} calls={calls(tmp)}")
+
+
+def _sc20_label_create_fails():
+    fails = FAKE_GH_STATIONS.replace(
+        'case "$1 $2" in',
+        'case "$*" in\n  *"label create superseded"*) echo "HTTP 403: nope" >&2; exit 1 ;;\n'
+        'esac\ncase "$1 $2" in', 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        feat, r, _body = _superseded_run(tmp, "FEAT-20-label-fails", _SUPERSEDED_77,
+                                         script=fails)
+        log = calls(tmp)
+        errors = [l for l in r.stderr.splitlines()
+                  if l.startswith("gh-sync: ERROR -") and "superseded" in l]
+        disposed = _closed_and_reseated(log, 40)
+        check("SC-20: a failed superseded label create still closes, reseats and records "
+              "abandoned, with one ERROR line naming superseded",
+              r.returncode == 0 and read_plan_station(feat) == "abandoned" and disposed
+              and len(errors) == 1, f"errors={errors} stderr={r.stderr}")
+
+
+def _sc20_dry_run():
+    with tempfile.TemporaryDirectory() as tmp:
+        feat, r, _body = _superseded_run(tmp, "FEAT-20-dry", ["--superseded-by", "77"])
+        listed = "Superseded by #77:" in r.stdout and "would label #40 superseded" in r.stdout
+        check("SC-20: the dry run lists the prefixed comment and the superseded label and writes "
+              "nothing",
+              r.returncode == 0 and listed and _mutations(tmp) == []
+              and read_plan_station(feat) != "abandoned", r.stdout)
+
+
+def sc20_superseded_cases():
+    """SC-20: --superseded-by prefixes every reason comment and labels each close superseded."""
+    _sc20_numeric()
+    _sc20_body("FEAT-20-crlf", _SUPERSEDED_77, b"Superseded by #77: line one\r\nline two\r\n" * 2,
+               "a CRLF reason is posted as the prefix bytes then the reason bytes, CRLF kept",
+               reason_bytes=b"line one\r\nline two\r\n")
+    _sc20_body("FEAT-20-none", ["--superseded-by", "none", "--yes"],
+               b"No successor was named: dropped\n" * 2,
+               "--superseded-by none posts `No successor was named: ` + the reason and attaches "
+               "no superseded label", no_label=True)
+    _sc20_body("FEAT-20-plain", ["--yes"], b"dropped\n" * 2,
+               "without the flag each body is the reason file's bytes alone")
+    for bad in ("0", "x"):
+        _sc20_bad_value(bad)
+    _sc20_label_create_fails()
+    _sc20_dry_run()
+
+
+_SC21_REFUSALS = (
+    ("on a detached HEAD", ["checkout", "-q", "--detach"], "detached HEAD"),
+    ("on main", ["checkout", "-q", "main"], "default branch"),
+    ("on another branch", ["checkout", "-q", "-b", "feat/other-feature"],
+     "not the branch feature.json records"),
+)
+
+
+def _sc21_refused(label, git_args, cause):
+    with tempfile.TemporaryDirectory() as tmp:
+        feat, reason = _signed(tmp, "FEAT-21-refused")
+        _git(tmp, *git_args)
+        before, head_before = _feature_bytes(feat), head(tmp)
+        r = _abandon_yes(tmp, feat, reason)
+        both = r.stdout + r.stderr
+        ordered = cause in both and "Remedy" in both and both.index(cause) < both.index("Remedy")
+        check(f"SC-21: abandon --yes {label} exits 1, cause before remedy, no mutation, "
+              f"files and HEAD unchanged",
+              r.returncode == 1 and ordered and _mutations(tmp) == []
+              and _feature_bytes(feat) == before and head(tmp) == head_before,
+              f"rc={r.returncode} out={both[-400:]!r} mutations={_mutations(tmp)}")
+
+
+def _sc21_dry_run(label, git_args):
+    with tempfile.TemporaryDirectory() as tmp:
+        feat, reason = _signed(tmp, "FEAT-21-dry")
+        _git(tmp, *git_args)
+        r = run(["abandon", feat, "--reason-file", reason], tmp,
+                {"FACTORY_GH": os.path.join(tmp, "gh")})
+        check(f"SC-21: the dry run {label} exits 0 with its would lines",
+              r.returncode == 0 and "gh-sync: would " in r.stdout, r.stdout + r.stderr)
+
+
+def sc21_branch_refusal_cases():
+    """SC-21: abandon --yes refuses every checkout but the recorded branch; the dry run never."""
+    for refusal in _SC21_REFUSALS:
+        _sc21_refused(*refusal)
+    _sc21_dry_run("on main", ["checkout", "-q", "main"])
+    _sc21_dry_run("on a detached HEAD", ["checkout", "-q", "--detach"])
 
 
 def _label_create_failure_run(tmp, feat_name, args):
@@ -80,34 +328,6 @@ def abandon_label_create_failure_case():
         _check_abandon_label_gap(case, r, log)
         check(f"{case}: the abandoned station is still recorded locally",
               read_plan_station(feat) == "abandoned", read_plan_station(feat))
-
-
-_REJECT_HALT_LINES = ("landed before the failure: close parent #40",
-                      "landed before the failure: post comment on parent #40",
-                      "NOT run: return parent #40 to backlog", "NOT run: close milestone #7",
-                      "station was NOT written")
-
-
-def _wrote_after_label(log):
-    """Any `--add-label`, milestone or backlog write: none may follow a failed label step."""
-    return any("--add-label" in l or "milestones/7" in l or ("ITEM_40" in l and "OPT_BACKLOG" in l)
-               for l in log)
-
-
-def reject_label_create_failure_case():
-    """H1: reject's caller policy survives a failed `superseded` label create. The label step
-    halts through _RejectHalt: report, exit 1, nothing after it, no station. At 15a240bc the
-    create failure SKIP-exits 0 and the report never prints."""
-    case = "reject, label create fails"
-    with tempfile.TemporaryDirectory() as tmp:
-        feat, r, log = _label_create_failure_run(tmp, "FEAT-REJECT-LABEL-CREATE-FAILS",
-                                                 ["reject", "--superseded-by", "88"])
-        _check_named_create_failure(case, r, 1, "ERROR - label superseded could not be created")
-        check(f"{case}: the halt report names what landed and what did not run",
-              all(line in r.stderr for line in _REJECT_HALT_LINES), r.stderr)
-        check(f"{case}: no --add-label, backlog or milestone write, and no station",
-              not _wrote_after_label(log) and read_plan_station(feat) != "rejected",
-              f"log={log} station={read_plan_station(feat)}")
 
 
 def main():
@@ -370,16 +590,19 @@ def main():
                     "attached": ["T-01"], "issues": {"T-01": issue_num}},
         )
 
-    # --- ship records feature.json status Done
+    # --- ship on a feature at review that is NOT shipped (FEAT-2643): it refuses and writes nothing
     with tempfile.TemporaryDirectory() as tmpS:
         install_gh(tmpS)
         featS = stage(tmpS, feat_name="FEAT-23-ship-status")
         fjS = os.path.join(featS, "feature.json")
         _full_fixture(fjS, "FEAT-23-ship-status", "Review", 900141)
+        planS = open(os.path.join(featS, "plan.yaml"), "rb").read()
         r = run(["ship", featS], tmpS)
-        check("ship records plan.yaml station done",
-              r.returncode == 0 and read_plan_station(featS) == "done",
-              f"rc={r.returncode} station={read_plan_station(featS)!r}")
+        check("ship on a feature at review that is not shipped exits 1, plan.yaml byte-identical, "
+              "no gh mutation",
+              r.returncode == 1 and open(os.path.join(featS, "plan.yaml"), "rb").read() == planS
+              and _mutations(tmpS) == [],
+              f"rc={r.returncode} mutations={_mutations(tmpS)}")
 
     # --- abandon records feature.json status Abandoned
     with tempfile.TemporaryDirectory() as tmpT:
@@ -400,7 +623,8 @@ def main():
         install_gh(tmpU)
         featU = stage(tmpU, feat_name="FEAT-23-ship-keys")
         fjU = os.path.join(featU, "feature.json")
-        _full_fixture(fjU, "FEAT-23-ship-keys", "Review", 900143)
+        _full_fixture(fjU, "FEAT-23-ship-keys", "done", 900143)
+        land_on_main(tmpU)
         before_docU = read_feature_json(fjU)
         r = run(["ship", featU], tmpU)
         after_docU = read_feature_json(fjU)
@@ -416,6 +640,7 @@ def main():
         featV = stage(tmpV, feat_name="FEAT-23-abandon-keys")
         fjV = os.path.join(featV, "feature.json")
         _full_fixture(fjV, "FEAT-23-abandon-keys", "Review", 900144)
+        on_feature_branch(tmpV, featV)
         before_docV = read_feature_json(fjV)
         reasonV = os.path.join(tmpV, "reason.txt")
         open(reasonV, "w").write("cutting scope")
@@ -438,7 +663,7 @@ def main():
         add_plan_station(feat, name, "review")
         write_feature_json(
             os.path.join(feat, "feature.json"), feature_id=name,
-            github={"milestone": milestone, "parent": parent,
+            github={"milestone": milestone, "parent": parent, "build_entry": "opened",
                     "attached": list((issues or {"T-01": 41, "T-02": 42}).keys()),
                     "issues": issues or {"T-01": 41, "T-02": 42}},
         )
@@ -732,198 +957,9 @@ def main():
         check("_record_status still runs — feature.json reaches Abandoned",
               read_plan_station(featAC) == "abandoned",
               open(os.path.join(featAC, "feature.json")).read())
-    # T-02 reject: report mode has no mutation; confirmed numeric and none dispositions
-    # close ONLY the parent and keep sub-issues and links untouched.
-    def _reject_fixture(tmp, name):
-        install_gh(tmp, FAKE_GH_STATIONS)
-        feat = stage_station(tmp, name, [("T-01", "ready")],
-                             issues={"T-01": 41}, parent=40, milestone=7)
-        reason = os.path.join(tmp, "reject-reason.txt")
-        open(reason, "w").write("source ticket is obsolete")
-        return feat, reason
-
-    with tempfile.TemporaryDirectory() as tmpR0:
-        featR0, reasonR0 = _reject_fixture(tmpR0, "FEAT-REJECT-INVALID")
-        open(reasonR0, "w").write("first line\nsecond line")
-        r = run(["reject", featR0, "--superseded-by", "0", "--reason-file", reasonR0, "--yes"],
-                tmpR0, {"FACTORY_GH": os.path.join(tmpR0, "gh")})
-        _invalid_writes = lambda: [line for line in calls(tmpR0)
-                                   if "state=closed" in line or "issue comment" in line
-                                   or "issue edit" in line or "item-edit" in line
-                                   or "label create" in line]
-        check("reject invalid successor refuses before any mutation",
-              r.returncode == 1 and _invalid_writes() == [],
-              f"rc={r.returncode} log={calls(tmpR0)}")
-        r = run(["reject", featR0, "--superseded-by", "none", "--reason-file", reasonR0, "--yes"],
-                tmpR0, {"FACTORY_GH": os.path.join(tmpR0, "gh")})
-        check("reject multiline reason refuses before any mutation",
-              r.returncode == 1 and _invalid_writes() == [],
-              f"rc={r.returncode} log={calls(tmpR0)}")
-
-    with tempfile.TemporaryDirectory() as tmpR1:
-        featR1, reasonR1 = _reject_fixture(tmpR1, "FEAT-REJECT-REPORT")
-        r = run(["reject", featR1, "--superseded-by", "88", "--reason-file", reasonR1], tmpR1,
-                {"FACTORY_GH": os.path.join(tmpR1, "gh")})
-        logR1 = calls(tmpR1)
-        writesR1 = [line for line in logR1 if "state=closed" in line or "issue comment" in line
-                    or "issue edit" in line or "item-edit" in line or "label create" in line]
-        check("reject numeric report: names parent, successor, comment, label, milestone, backlog and station",
-              r.returncode == 0 and all(token in r.stdout for token in
-              ("parent #40", "#88", "comment", "superseded", "milestone #7", "backlog", "rejected")),
-              r.stdout + r.stderr)
-        check("reject numeric report: makes no mutations", writesR1 == [], str(logR1))
-        check("reject numeric report: does not record the station",
-              read_plan_station(featR1) != "rejected", read_plan_station(featR1))
-
-    # QA-C1-02: the station is the LAST mutation, proven by sequence not by final state. This
-    # fake gh stamps the plan's station line onto every remote call it logs, so a station write
-    # that moved ahead of any remote write shows as `plan:status: rejected` on that call.
-    FAKE_GH_STATION_TRACE = FAKE_GH_STATIONS.replace(
-        'echo "$*" | tr', 'echo "$* plan:$(grep -m1 "^status:" "$FAKE_PLAN")" | tr', 1)
-
-    def _remote_writes(log):
-        return [line for line in log if "state=closed" in line or "issue comment" in line
-                or "issue edit" in line or "item-edit" in line or "label create" in line]
-
-    with tempfile.TemporaryDirectory() as tmpR2:
-        featR2, reasonR2 = _reject_fixture(tmpR2, "FEAT-REJECT-NUMERIC")
-        install_gh(tmpR2, FAKE_GH_STATION_TRACE)
-        r = run(["reject", featR2, "--superseded-by", "88", "--reason-file", reasonR2, "--yes"],
-                tmpR2, {"FACTORY_GH": os.path.join(tmpR2, "gh"),
-                        "FAKE_PLAN": os.path.join(featR2, "plan.yaml")})
-        logR2 = calls(tmpR2)
-        closeR2 = next((i for i, line in enumerate(logR2) if "issues/40" in line and "state=closed" in line), None)
-        backlogR2 = next((i for i, line in enumerate(logR2) if "ITEM_40" in line and "OPT_BACKLOG" in line), None)
-        check("reject numeric: closes only parent then reseats it, comments, labels, closes milestone, and records rejected",
-              r.returncode == 0 and closeR2 is not None and backlogR2 is not None and closeR2 < backlogR2
-              and read_plan_station(featR2) == "rejected"
-              and any(line.startswith("issue comment 40") and "--body-file" in line for line in logR2)
-              and any(line.startswith("issue edit 40") and "--add-label superseded" in line for line in logR2)
-              and any("milestones/7" in line and "state=closed" in line for line in logR2)
-              and not any("issues/41" in line or "sub_issue" in line for line in logR2),
-              f"rc={r.returncode} log={logR2}")
-        writesR2 = _remote_writes(logR2)
-        check("reject numeric: the station is still `building` at EVERY remote write — recorded last",
-              len(writesR2) >= 4 and all("plan:status: building" in line for line in writesR2),
-              str(writesR2))
-
-    with tempfile.TemporaryDirectory() as tmpR3:
-        featR3, reasonR3 = _reject_fixture(tmpR3, "FEAT-REJECT-NONE")
-        r = run(["reject", featR3, "--superseded-by", "none", "--reason-file", reasonR3, "--yes"],
-                tmpR3, {"FACTORY_GH": os.path.join(tmpR3, "gh")})
-        logR3 = calls(tmpR3)
-        check("reject none: closes only parent without label/link or station mutation",
-              r.returncode == 0 and any("issues/40" in line and "state=closed" in line for line in logR3)
-              and any(line.startswith("issue comment 40") and "--body-file" in line for line in logR3)
-              and not any("superseded" in line for line in logR3)
-              and not any("issues/41" in line or "sub_issue" in line for line in logR3)
-              and read_plan_station(featR3) != "rejected",
-              f"rc={r.returncode} log={logR3}")
-
-    # validate c0 F-01: a failed REQUIRED mutation after the close exits 1, names what landed
-    # and what did not, and writes NO station — the record never claims a disposition GitHub
-    # does not carry. The label is the failing write (FAKE_GH_STATIONS_LABEL_FAILS), the one
-    # that abandon treats as cosmetic; reject does not, because the label IS the supersession.
-    with tempfile.TemporaryDirectory() as tmpR4:
-        featR4, reasonR4 = _reject_fixture(tmpR4, "FEAT-REJECT-LABEL-FAILS")
-        install_gh(tmpR4, FAKE_GH_STATIONS_LABEL_FAILS)
-        r = run(["reject", featR4, "--superseded-by", "88", "--reason-file", reasonR4, "--yes"],
-                tmpR4, {"FACTORY_GH": os.path.join(tmpR4, "gh")})
-        logR4 = calls(tmpR4)
-        check("reject numeric, label fails: exits 1 naming the failed step",
-              r.returncode == 1 and "not labelled `superseded`" in r.stderr, f"rc={r.returncode} {r.stderr}")
-        check("reject numeric, label fails: reports the close and comment that landed and the steps not run",
-              "landed before the failure: close parent #40" in r.stderr
-              and "landed before the failure: post comment on parent #40" in r.stderr
-              and "NOT run: return parent #40 to backlog" in r.stderr
-              and "NOT run: close milestone #7" in r.stderr, r.stderr)
-        check("reject numeric, label fails: nothing after the label ran and the station is NOT rejected",
-              not any("milestones/7" in line for line in logR4)
-              and not any("ITEM_40" in line and "OPT_BACKLOG" in line for line in logR4)
-              and read_plan_station(featR4) != "rejected", f"log={logR4} station={read_plan_station(featR4)}")
-    reject_label_create_failure_case()
-
-    # validate c0 F-01 / SC-02 (VAL-06): the FIRST-SYNC record — no parent, no milestone,
-    # nothing harness-created on GitHub — is exactly where a first-run intake rejects. The
-    # disposition is the reason on each source ticket and its card back to backlog; the ticket
-    # is neither closed nor labelled (the harness closes only cards it created). The plan's
-    # source_issues and the drafted BRIEF survive byte for byte; the station lands last.
-    with tempfile.TemporaryDirectory() as tmpR5:
-        install_gh(tmpR5, FAKE_GH_STATION_TRACE)
-        featR5 = stage_station(tmpR5, "FEAT-REJECT-FIRST-SYNC", [], parent=None, milestone=None,
-                               plan_station="plan", source_issues=[1714])
-        plan_path = os.path.join(featR5, "plan.yaml")
-        brief_path = os.path.join(featR5, "BRIEF.md")
-        open(brief_path, "a").write("\n## Drafted\nA drafted paragraph the reject must keep.\n")
-        brief_before = open(brief_path).read()
-        plan_before = open(plan_path).read()
-        reasonR5 = os.path.join(tmpR5, "reject-reason.txt")
-        open(reasonR5, "w").write("already fixed by #1700")
-        envR5 = {"FACTORY_GH": os.path.join(tmpR5, "gh"), "FAKE_PLAN": plan_path}
-        r = run(["reject", featR5, "--superseded-by", "1700", "--reason-file", reasonR5], tmpR5, envR5)
-        check("reject first-sync report: names the source ticket, no parent, and the station",
-              r.returncode == 0 and "source ticket #1714" in r.stdout and "parent #" not in r.stdout
-              and "record feature station rejected" in r.stdout, r.stdout + r.stderr)
-        r = run(["reject", featR5, "--superseded-by", "1700", "--reason-file", reasonR5, "--yes"],
-                tmpR5, envR5)
-        logR5 = calls(tmpR5)
-        check("reject first-sync: comments on the source ticket, reseats it, closes and labels nothing",
-              r.returncode == 0
-              and any(line.startswith("issue comment 1714") and "--body-file" in line for line in logR5)
-              and any("ITEM_1714" in line and "OPT_BACKLOG" in line for line in logR5)
-              and not any("state=closed" in line for line in logR5)
-              and not any("--add-label" in line for line in logR5), f"rc={r.returncode} log={logR5}")
-        writesR5 = _remote_writes(logR5)
-        check("reject first-sync: the station is still `plan` at every remote write — recorded last",
-              len(writesR5) == 2 and all("plan:status: plan" in line for line in writesR5), str(writesR5))
-        # QA-C1-01: parsed, two-sided — the station transitioned AND source_issues is exactly
-        # what was signed off; a final-station write that dropped or rewrote it fails here.
-        plan_after = yaml.safe_load(open(plan_path))
-        check("reject first-sync: status is rejected and source_issues is exactly [1714]",
-              plan_after.get("status") == "rejected" and plan_after.get("source_issues") == [1714],
-              open(plan_path).read())
-        check("reject first-sync: byte-for-byte, the plan differs from its baseline only by the station line",
-              open(plan_path).read() == plan_before.replace("status: plan\n", "status: rejected\n"),
-              open(plan_path).read())
-        check("reject first-sync: the drafted BRIEF is byte-identical",
-              open(brief_path).read() == brief_before, open(brief_path).read())
-        r = run(["reject", featR5, "--superseded-by", "none", "--reason-file", reasonR5, "--yes"],
-                tmpR5, envR5)
-        check("reject first-sync none: exits 0 and leaves the station to the caller (already rejected here)",
-              r.returncode == 0, r.stderr)
-
-    # QA-C1-02, the `none` arm: a required write fails (the comment — with `none` it is the whole
-    # disposition) → exit 1, the later steps do not run, and the station stays as it was, so a
-    # caller that obeys "only after it exits 0" never writes `rejected`.
-    FAKE_GH_STATIONS_COMMENT_FAILS = _fail_on(['"issue comment"*'], "comment service unavailable")
-    with tempfile.TemporaryDirectory() as tmpR7:
-        featR7, reasonR7 = _reject_fixture(tmpR7, "FEAT-REJECT-NONE-COMMENT-FAILS")
-        install_gh(tmpR7, FAKE_GH_STATIONS_COMMENT_FAILS)
-        r = run(["reject", featR7, "--superseded-by", "none", "--reason-file", reasonR7, "--yes"],
-                tmpR7, {"FACTORY_GH": os.path.join(tmpR7, "gh")})
-        logR7 = calls(tmpR7)
-        check("reject none, comment fails: exits 1 naming the failed step and the close that landed",
-              r.returncode == 1 and "reason not posted on #40" in r.stderr
-              and "landed before the failure: close parent #40" in r.stderr, f"rc={r.returncode} {r.stderr}")
-        check("reject none, comment fails: backlog and milestone did NOT run",
-              "NOT run: return parent #40 to backlog" in r.stderr and "NOT run: close milestone #7" in r.stderr
-              and not any("ITEM_40" in line and "OPT_BACKLOG" in line for line in logR7)
-              and not any("milestones/7" in line for line in logR7), f"{r.stderr} log={logR7}")
-        check("reject none, comment fails: the station is untouched",
-              read_plan_station(featR7) == "building", read_plan_station(featR7))
-
-    # No parent AND no source_issues: nothing on GitHub names the feature — refused, no station.
-    with tempfile.TemporaryDirectory() as tmpR6:
-        install_gh(tmpR6, FAKE_GH_STATIONS)
-        featR6 = stage_station(tmpR6, "FEAT-REJECT-NOTHING", [], parent=None, milestone=None,
-                               plan_station="plan")
-        reasonR6 = os.path.join(tmpR6, "reject-reason.txt")
-        open(reasonR6, "w").write("nothing to dispose")
-        r = run(["reject", featR6, "--superseded-by", "88", "--reason-file", reasonR6, "--yes"],
-                tmpR6, {"FACTORY_GH": os.path.join(tmpR6, "gh")})
-        check("reject with neither parent nor source_issues: refused (exit 1) and no station write",
-              r.returncode == 1 and "source_issues" in r.stdout + r.stderr
-              and read_plan_station(featR6) != "rejected", f"rc={r.returncode} {r.stdout}{r.stderr}")
+    sc19_commit_cases()
+    sc20_superseded_cases()
+    sc21_branch_refusal_cases()
     # =============================================================================================
     # BUG-2161 T-01 — `abandon --close-sources`: explicit, confirmed disposal of plan.yaml sources,
     # and local finalization of an unopened or already-abandoned record.
@@ -983,6 +1019,7 @@ def main():
     # --- two distinct sources, both flags: each disposed, with its OWN assertions ----------------
     with tempfile.TemporaryDirectory() as tmpS1:
         featS1, reasonS1 = _src_fixture(tmpS1, "FEAT-2161-two-sources", mirror=[])
+        on_feature_branch(tmpS1, featS1)
         snapS1 = _snapshot(featS1)
         r = run(["abandon", featS1, "--reason-file", reasonS1, "--close-sources", "--yes"],
                 tmpS1, _env(tmpS1))
@@ -1141,6 +1178,7 @@ def main():
         runsU1 = os.path.join(featU1, "runs", "validate-c1-validator")
         os.makedirs(runsU1)
         open(os.path.join(runsU1, "shot.webp"), "wb").write(b"RIFF")
+        on_feature_branch(tmpU1, featU1, "recovery-required")
         snapU1 = _snapshot(featU1)
         r = run(["abandon", featU1, "--reason-file", reasonU1, "--close-sources", "--yes"], tmpU1,
                 _env(tmpU1))
@@ -1335,8 +1373,6 @@ def main():
         featX, reasonX = _src_fixture(tmpX, "FEAT-2161-wrong-subcommand")
         snapX = _snapshot(featX)
         for argsX in (["ship", featX, "--close-sources"],
-                      ["reject", featX, "--superseded-by", "none", "--reason-file", reasonX,
-                       "--close-sources", "--yes"],
                       ["open", featX, "--close-sources"],
                       ["status", featX, "review", "--close-sources"],
                       ["recover-terminal", featX, "--close-sources", "--yes"]):

@@ -108,6 +108,13 @@
       "kind": "amendment",
       "decision": "T-04.intent",
       "reason": "renumbered DEC-260 to DEC-262: FEAT-2622 landed DEC-260 (the practicality rule) on main on 2026-11-28 and DEC-261 is in flight in another session (operator ruling A)"
+    },
+    {
+      "at": "2026-11-28T14:48:41.554120+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-02.files",
+      "reason": "User-approved: two reddened fixtures fixed (hooks-install, start-task)"
     }
   ],
   "mission": "plan",

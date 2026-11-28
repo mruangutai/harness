@@ -28,9 +28,10 @@ import harness_merge
 from harness_config_support import build_config, write_config
 
 from gh_sync_support import (
-    FAKE_GH, FAKE_GH_ATTACH_FAILS, FAKE_GH_STATIONS, FULL_STATIONS, SYNC, calls, check,
-    install_gh, load_gh_sync, nested_feature_dir, read_feature_json, report, run, stage,
-    write_feature_json, write_plan_yaml, write_validate_handoff, stage_fleet)
+    FAKE_GH, FAKE_GH_ATTACH_FAILS, FAKE_GH_STATIONS, FULL_STATIONS, SYNC, add_plan_station,
+    calls, check, install_gh, land_on_main, load_gh_sync, nested_feature_dir, on_feature_branch,
+    read_feature_json, report, run, stage, write_feature_json, write_plan_yaml,
+    write_validate_handoff, stage_fleet)
 
 _MUTATION_TOKENS = ("issue create", "issue close", "issue edit", "label create", "project item-",
                     "api -X POST", "api -X PATCH", "api -X DELETE")
@@ -119,8 +120,8 @@ def fleet_binding_cases():
 def fleet_unproven_command_cases():
 
     commands = [
-        ["open"], ["start-task", "T-01"], ["status", "building"], ["record-pr", "--pr", "1"],
-        ["ship"], ["abandon", "--yes"], ["reject", "--yes"],
+        ["open"], ["start-task", "T-01"], ["status", "building"],
+        ["ship"], ["abandon", "--yes"],
         ["backlog", "bug:fixture"], ["recover-terminal", "--yes"]]
     for command in commands:
         with tempfile.TemporaryDirectory() as tmp:
@@ -134,6 +135,13 @@ def fleet_unproven_command_cases():
                 before = source.read()
             with open(os.path.join(feat, "plan.yaml"), "rb") as source:
                 plan_before = source.read()
+            if command[0] == "ship":
+                # Shipped (DEC-262), so ship's not-shipped refusal does not pre-empt the
+                # provenance refusal this case is about.
+                add_plan_station(feat, "FEAT-9000-fleet", "done")
+                land_on_main(tmp)
+                with open(os.path.join(feat, "plan.yaml"), "rb") as source:
+                    plan_before = source.read()
             result = run([command[0], feat] + command[1:], tmp)
             with open(path, "rb") as source:
                 same_ledger = source.read() == before
@@ -151,9 +159,8 @@ def fleet_unproven_command_cases():
 # BUG-20261006 fix c1 (SC-01): after a bound `open`, every other feature-bound command
 # succeeds against the bound repository, and no gh call ever names the owner repository.
 _BOUND_COMMANDS = (
-    ("status", ["building"]), ("start-task", ["T-01"]), ("record-pr", ["--pr", "1"]),
+    ("status", ["building"]), ("start-task", ["T-01"]),
     ("ship", []), ("abandon", ["--yes", "--reason-file", "REASON"]),
-    ("reject", ["--yes", "--superseded-by", "none", "--reason-file", "REASON"]),
     ("backlog", ["bug:fixture"]), ("recover-terminal", ["--yes"]))
 
 
@@ -170,7 +177,10 @@ def _bound_command_run(tmp, command, args):
     if command == "ship":
         write_validate_handoff(feat)
         write_plan_yaml(feat, "FEAT-9000-fleet", [("T-01", "done")], source_issues=[901],
-                        plan_station="review")
+                        plan_station="done")
+        land_on_main(tmp)
+    if command == "abandon":
+        on_feature_branch(tmp, feat, build_entry=None)
     argv = [command, feat] + [reason if arg == "REASON" else arg for arg in args]
     result = run(argv, tmp, {"HARNESS_PROJECT_DIR": tmp})
     return opened, result, calls(tmp)[before:]
@@ -519,6 +529,8 @@ def main():
 
         # --- ship closes the milestone
         open(os.path.join(tmp, "calls.log"), "w").close()
+        add_plan_station(feat, "FEAT-05-export-fix", "done")
+        land_on_main(tmp)
         r = run(["ship", feat], tmp)
         log = calls(tmp)
         check("ship PATCHes milestone closed",

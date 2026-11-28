@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Post-merge worktree sweep — ship terminal features, then remove their worktrees.
+"""Post-merge worktree sweep — run ship's GitHub steps, then remove landed worktrees.
 
 The tracked `.claude/skills/harness/hooks/post-merge` shim execs this file. Git's
 post-merge squash flag is deliberately ignored; `--dry-run` reports every action
-without changing a worktree (FEAT-34). The sweep also removes the per-feature
-shape-sweep stamps (`.harness/.shape-sweep-stamp.<FEAT>`) of features finished on
-the default branch, decided by `worktree_terminal.classify_feature` (#2458).
+without changing a worktree (FEAT-34). Ship writes no file (FEAT-2643 D-04): the final
+records landed with the merge, so a worktree holds nothing ship would add. A landed
+abandoned feature has no GitHub-side ship step and is not shipped. The sweep also removes
+the per-feature shape-sweep stamps (`.harness/.shape-sweep-stamp.<FEAT>`) of features
+finished on the default branch, decided by `worktree_terminal.classify_feature` (#2458).
 
 WAS A .sh (issue #1674). The Python policy previously lived in an isolated
 heredoc behind a shell argument parser. This native entry point preserves that
@@ -57,6 +59,8 @@ sys.path.insert(0, BIN_DIR)
 import harness_boundary    # noqa: E402  (FEAT-42 T-09: the one root resolver)
 import worktree_terminal   # noqa: E402  (D-02: the one shared eligibility predicate)
 import artifact_accessors    # noqa: E402
+import factory_config    # noqa: E402
+import shipped    # noqa: E402
 from feature_record import read as record_read  # noqa: E402
 # The hardened path served the first-party imports above. feature_record.schema holds jsonschema's
 # one guard, and the validated harness.json read needs it, so it imports on the interpreter's own
@@ -187,9 +191,21 @@ def _run_step(path, argv):
         return None
 
 
+def _ship_review_note(feat_dir):
+    """The newest notes/ship-review-*.md by name sort, or None."""
+    notes = os.path.join(feat_dir, "notes")
+    names = sorted(n for n in (os.listdir(notes) if os.path.isdir(notes) else ())
+                   if n.startswith("ship-review-") and n.endswith(".md"))
+    return os.path.join(notes, names[-1]) if names else None
+
+
 def _ship_allows_removal(path, feat_dir):
     """Ship first; require its positive output contract before removing evidence."""
-    ship = _run_step(path, ["python3", os.path.join(BIN_DIR, "gh-sync.py"), "ship", feat_dir])
+    argv = ["python3", os.path.join(BIN_DIR, "gh-sync.py"), "ship", feat_dir]
+    note = _ship_review_note(feat_dir)
+    if note:
+        argv += ["--body-file", note]
+    ship = _run_step(path, argv)
     if ship is None:
         return False
     _print_proc_output(ship)
@@ -200,7 +216,7 @@ def _ship_allows_removal(path, feat_dir):
         return False
     if "gh-sync: SKIP" in combined:
         print(f"post-merge-sweep: SKIP removal of {path} — gh-sync ship reported SKIP, "
-              f"which is not proof the terminal status was recorded")
+              f"which is not proof the GitHub-side ship steps ran")
         return False
     # FAILED means at least one card never reached Done. HELD deliberately remains
     # healthy: keeping a worktree for every open child would accumulate normal residue.
@@ -270,7 +286,11 @@ def _handle_record(rec, main_checkout_root, cwd_real):
     if DRY_RUN:
         print(f"post-merge-sweep: DRY-RUN would ship {feature_id} then remove {wt_id} ({path})")
         return
-    if not _ship_allows_removal(path, feat_dir):
+    station = shipped.lenient_station(feat_dir)
+    if station in factory_config.TERMINAL_STATIONS and station != "done":
+        print(f"post-merge-sweep: {feature_id}'s landed station is {station}, so there is no "
+              f"GitHub-side ship step — ship is not run")
+    elif not _ship_allows_removal(path, feat_dir):
         return
     if not _receipt_allows_removal(path, main_checkout_root, feat_dir, feature_id):
         return

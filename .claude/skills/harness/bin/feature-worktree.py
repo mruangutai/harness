@@ -3,7 +3,10 @@
 
 Every worktree criterion in the BRIEF is verify-automated evidence integration, and prose
 cannot be asserted (D-01) — so the worktree lifecycle ships as one CLI here, with `create`,
-`list`, `path` and `remove` subcommands.
+`list`, `path`, `remove`, `discard` and `behind` subcommands. `discard` (FEAT-2643 D-06) deletes
+the worktree AND its branch of a feature whose records will never land — an abandon before
+signature — and has no landed-artifact gate; it removes only the checkout and branch its caller
+names, so it can never delete a different one.
 
 --repo accepts exactly two forms:
 
@@ -336,6 +339,75 @@ def _remove_worktree(owner_root, dest):
     print(f"REMOVED {dest}")
 
 
+def cmd_discard(args):
+    """Delete every worktree of the feature and its branch (FEAT-2643 D-06): for a feature whose
+    records will never land. Every gate for every target runs before ANY is touched. Exit 3 for an
+    ineligible target (not a linked worktree, not the expected checkout, not on the expected
+    branch, or a git failure), exit 4 for uncommitted work and nothing else."""
+    plan = [(owner_root, artifact_segment, default_branch, dest_for(owner_root, wt_segment, args.id))
+            for _role, owner_root, wt_segment, artifact_segment, default_branch
+            in targets(args.repo)]
+    for owner_root, artifact_segment, default_branch, dest in plan:
+        _gate_discard(args, owner_root, artifact_segment, default_branch, dest)
+    for owner_root, _artifact_segment, _default_branch, dest in plan:
+        _discard_one(args, owner_root, dest)
+
+
+def _discard_refuse(cause):
+    sys.stderr.write(f"feature-worktree: discard: {cause}\n")
+    sys.exit(3)
+
+
+def _gate_discard(args, owner_root, segment, default_branch, dest):
+    """Exit 3 or 4 unless `dest` is the caller's own linked worktree on its expected branch."""
+    if not os.path.exists(dest) or os.path.realpath(dest) not in _linked_worktree_paths(owner_root):
+        _discard_refuse(f"not a linked worktree of {owner_root}: {dest}")
+    if segment is not None and os.path.realpath(dest) != os.path.realpath(args.expect_worktree):
+        _discard_refuse(f"the feature's worktree is {os.path.realpath(dest)}, not the expected "
+                        f"{os.path.realpath(args.expect_worktree)}")
+    _gate_branch(args, default_branch, dest)
+    _gate_uncommitted(args, dest)
+
+
+def _gate_branch(args, default_branch, dest):
+    """Exit 3 unless `dest` is on --expect-branch, which is never the default branch."""
+    branch = _run_git(["symbolic-ref", "--short", "-q", "HEAD"], dest).stdout.strip()
+    if branch != args.expect_branch or branch == default_branch:
+        _discard_refuse(f"{dest} is on {branch or 'a detached HEAD'}, not the expected feature "
+                        f"branch {args.expect_branch} (the default branch {default_branch} is "
+                        f"never discarded)")
+
+
+def _gate_uncommitted(args, dest):
+    """Every uncommitted or untracked path, whatever status.showUntrackedFiles says. A git
+    failure exits 3 with git's stderr, so exit 4 means uncommitted work and nothing else."""
+    r = _run_git(["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], dest)
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr)
+        sys.exit(3)
+    paths = [entry[3:] for entry in _z(r.stdout)]
+    word = "DISCARDING" if args.discard_uncommitted else "WOULD DISCARD"
+    for p in paths:
+        print(f"{word} {p}")
+    if paths and not args.discard_uncommitted:
+        print(f"{len(paths)} change(s) would be discarded in {dest}")
+        sys.exit(4)
+
+
+def _discard_one(args, owner_root, dest):
+    """THE DELETION, once every gate of every target has passed; `--dry-run` only names it."""
+    if args.dry_run:
+        print(f"WOULD DISCARD WORKTREE {dest}")
+        print(f"WOULD DELETE BRANCH {args.expect_branch}")
+        return
+    force = ["--force"] if args.discard_uncommitted else []
+    _git_or_exit(["worktree", "remove", *force, dest], owner_root)
+    _git_or_exit(["worktree", "prune"], owner_root)
+    _git_or_exit(["branch", "-D", args.expect_branch], owner_root)
+    print(f"DISCARDED {dest}")
+    print(f"DELETED BRANCH {args.expect_branch}")
+
+
 def cmd_behind(args):
     """REFUSE a ship whose worktree is behind the repository's default branch. Exit 6.
 
@@ -406,6 +478,14 @@ def _build_parser():
         if takes_id:
             p.add_argument("--id", required=True)
         p.set_defaults(func=func)
+    p = sub.add_parser("discard")
+    p.add_argument("--repo", required=True)
+    p.add_argument("--id", required=True)
+    p.add_argument("--expect-worktree", required=True)
+    p.add_argument("--expect-branch", required=True)
+    p.add_argument("--discard-uncommitted", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_discard)
     return parser
 
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """What the subcommands RECORD rather than what they draw on the board: `status`'s
-station transitions, `record-pr`'s PR number, and the milestone/comment bookkeeping
-`ship` still does when no board is configured.
+station transitions and the milestone/comment bookkeeping `ship` still does when no board
+is configured. Ship writes no file (FEAT-2643 D-04), so every ship case stages a shipped
+feature: done in plan.yaml and on main.
 
 Split out of test-gh-sync.py (issue #1527); the cases, their assertions and their
 subprocess invocations are unchanged. Shared fixtures live in gh_sync_support.py.
@@ -21,52 +22,14 @@ import sys
 import tempfile
 
 from gh_sync_support import (
-    FAKE_GH_STATIONS, add_plan_station, calls, check, install_gh, read_feature_json,
-    read_plan_station, report, run, stage, stage_station, write_feature_json)
+    FAKE_GH_STATIONS, add_plan_station, calls, check, install_gh, land_on_main,
+    read_feature_json, read_plan_station, report, run, stage, stage_station, write_feature_json)
 
 
-# ---------- T-03 (FEAT-26): record-pr derives and records the PR number from the recorded
-# branch, and cmd_ship threads it in ahead of the terminal status write ------------------
-
-FAKE_GH_PR_LIST = """#!/bin/bash
-echo "$*" | tr '\n' '\001' >> "$FAKE_LOG"; echo >> "$FAKE_LOG"
-case "$*" in
-  *"pr list"*)
-    echo "$PR_LIST_JSON"
-    exit 0 ;;
-esac
-case "$1 $2" in
-  "auth status") exit 0 ;;
-  "api -X")
-    case "$*" in
-      *milestones\\ -f*) echo '{"number": 7}' ;;
-      *) echo '{}' ;;
-    esac ;;
-  "issue create")
-    n=$(( $(grep -c "issue create" "$FAKE_LOG") + 40 ))
-    echo "https://github.com/implentio/fake/issues/$n" ;;
-  "issue close") exit 0 ;;
-  "label create") exit 0 ;;
-esac
-exit 0
-"""
-
-
-def _pr_fixture(path, feat_name, branch, pr, status="Review", github=None):
-    """A minimal, schema-shaped feature.json carrying `branch` and `pr` (T-03, FEAT-26) —
-    the two fields record-pr reads and writes. `github` is added only when a case needs
-    one (the ship case, so cmd_ship's milestone/parent close has something to act on).
-
-    `status` is written to the sibling plan.yaml as the feature's station (FEAT-41 T-07), not
-    into feature.json — ship reads it from there and writes it back through the verb."""
-    add_plan_station(os.path.dirname(path), feat_name, str(status).lower())
-    fields = dict(
-        feature_id=feat_name, branch=branch, pr=pr,
-        review_sha="none", cycles_used=1, max_total_cycles=10, runs=[],
-    )
-    if github is not None:
-        fields["github"] = github
-    write_feature_json(path, **fields)
+def _shipped(tmp, feat, feat_name):
+    """Mark FEAT done and land it on main, so ship's DEC-262 gate lets it through."""
+    add_plan_station(feat, feat_name, "done")
+    land_on_main(tmp)
 
 
 def main():
@@ -81,6 +44,7 @@ def main():
             github={"milestone": 7, "parent": 40, "parent_origin": "created",
                     "attached": ["T-01"], "issues": {"T-01": 41}},
         )
+        _shipped(tmpG, featG, "FEAT-07-ship-created")
         r = run(["ship", featG], tmpG)
         logG = calls(tmpG)
         close40G = [l for l in logG if l.startswith("issue close 40")]
@@ -103,7 +67,7 @@ def main():
         check("ship with no board configured STILL closes the milestone -- the issue lifecycle "
               "runs to completion",
               bool(ms_idxG), str(logG))
-        check("ship with no board configured STILL records the terminal station",
+        check("ship with no board configured writes no station: plan.yaml still reads done",
               read_plan_station(featG) == "done", read_plan_station(featG))
 
     # --- ship on a feature carrying NO Build-entry receipt: the no-board skip must NAME the
@@ -113,6 +77,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmpR7:
         install_gh(tmpR7)
         featR7 = stage(tmpR7, feat_name="FEAT-70-t03-ship-points")
+        _shipped(tmpR7, featR7, "FEAT-70-t03-ship-points")
         rR7 = run(["ship", featR7], tmpR7)
         check("T-03 ship names recover-terminal",
               rR7.returncode == 0 and "gh-sync: SKIP" in rR7.stdout
@@ -129,6 +94,7 @@ def main():
             github={"milestone": 7, "parent": 40, "parent_origin": "adopted",
                     "attached": ["T-01"], "issues": {"T-01": 41}},
         )
+        _shipped(tmpH, featH, "FEAT-07-ship-adopted")
         r = run(["ship", featH], tmpH)
         logH = calls(tmpH)
         check("ship leaves an adopted parent open",
@@ -149,6 +115,7 @@ def main():
             feature_id="FEAT-07-ship-noorigin",
             github={"milestone": 7, "parent": 40, "attached": ["T-01"], "issues": {"T-01": 41}},
         )
+        _shipped(tmpI, featI, "FEAT-07-ship-noorigin")
         r = run(["ship", featI], tmpI)
         logI = calls(tmpI)
         docI = read_feature_json(os.path.join(featI, "feature.json"))
@@ -172,6 +139,7 @@ def main():
             github={"milestone": 7, "parent": 40, "parent_origin": "adopted",
                     "attached": ["T-01"], "issues": {"T-01": 41}},
         )
+        _shipped(tmpJ, featJ, "FEAT-07-ship-bodyfile")
         bodyJ = os.path.join(tmpJ, "body.txt")
         open(bodyJ, "w").write("ship review notes, signed")
         r = run(["ship", featJ, "--body-file", bodyJ], tmpJ)
@@ -192,6 +160,7 @@ def main():
             github={"milestone": 7, "parent": 40, "parent_origin": "adopted",
                     "attached": ["T-01"], "issues": {"T-01": 41}},
         )
+        _shipped(tmpK, featK, "FEAT-07-ship-nobodyfile")
         r = run(["ship", featK], tmpK)
         logK = calls(tmpK)
         check("ship without --body-file posts nothing",
@@ -208,6 +177,7 @@ def main():
             github={"milestone": 7, "parent": 40, "parent_origin": "adopted",
                     "attached": ["T-01"], "issues": {"T-01": 41}},
         )
+        _shipped(tmpL, featL, "FEAT-07-ship-emptybodyfile")
         emptyL = os.path.join(tmpL, "empty.txt")
         open(emptyL, "w").close()
         r = run(["ship", featL, "--body-file", emptyL], tmpL)
@@ -419,141 +389,6 @@ def main():
               read_plan_station(featSt8) == "ready",
               read_feature_json(os.path.join(featSt8, "feature.json")))
 
-    # --- record-pr writes the number when the branch has exactly one merged PR
-    with tempfile.TemporaryDirectory() as tmpPR1:
-        install_gh(tmpPR1, FAKE_GH_PR_LIST)
-        featPR1 = stage(tmpPR1, feat_name="FEAT-26-pr-one")
-        fjPR1 = os.path.join(featPR1, "feature.json")
-        _pr_fixture(fjPR1, "FEAT-26-pr-one", "feat/pr-one", None)
-        r = run(["record-pr", featPR1], tmpPR1, {"PR_LIST_JSON": '[{"number": 501}]'})
-        docPR1 = read_feature_json(fjPR1)
-        logPR1 = calls(tmpPR1)
-        check("record-pr writes the number when the branch has exactly one merged PR",
-              r.returncode == 0 and docPR1.get("pr") == 501
-              and any("pr list" in l and "--head feat/pr-one" in l and "--state merged" in l
-                      for l in logPR1),
-              f"rc={r.returncode} pr={docPR1.get('pr')} log={logPR1}")
-
-    # --- record-pr leaves pr null when the branch has no merged PR
-    with tempfile.TemporaryDirectory() as tmpPR2:
-        install_gh(tmpPR2, FAKE_GH_PR_LIST)
-        featPR2 = stage(tmpPR2, feat_name="FEAT-26-pr-zero")
-        fjPR2 = os.path.join(featPR2, "feature.json")
-        _pr_fixture(fjPR2, "FEAT-26-pr-zero", "feat/pr-zero", None)
-        r = run(["record-pr", featPR2], tmpPR2, {"PR_LIST_JSON": "[]"})
-        docPR2 = read_feature_json(fjPR2)
-        check("record-pr leaves pr null when the branch has no merged PR",
-              r.returncode == 0 and docPR2.get("pr") is None,
-              f"rc={r.returncode} pr={docPR2.get('pr')}")
-
-    # --- record-pr leaves pr null when the branch has two merged PRs — the exactly-one rule,
-    #     not first-match (feat/harness-native-foundation carries 15 and 4)
-    with tempfile.TemporaryDirectory() as tmpPR3:
-        install_gh(tmpPR3, FAKE_GH_PR_LIST)
-        featPR3 = stage(tmpPR3, feat_name="FEAT-26-pr-two")
-        fjPR3 = os.path.join(featPR3, "feature.json")
-        _pr_fixture(fjPR3, "FEAT-26-pr-two", "feat/harness-native-foundation", None)
-        r = run(["record-pr", featPR3], tmpPR3,
-                {"PR_LIST_JSON": '[{"number": 15}, {"number": 4}]'})
-        docPR3 = read_feature_json(fjPR3)
-        check("record-pr leaves pr null when the branch has two merged PRs",
-              r.returncode == 0 and docPR3.get("pr") is None,
-              f"rc={r.returncode} pr={docPR3.get('pr')}")
-
-    # --- record-pr never overwrites a pr that is already an integer — the fake gh returns a
-    #     DIFFERENT number than the one on disk, so a fixture that would pass by coincidence
-    #     cannot, and no gh pr list call is even made (the check fires before the query).
-    with tempfile.TemporaryDirectory() as tmpPR4:
-        install_gh(tmpPR4, FAKE_GH_PR_LIST)
-        featPR4 = stage(tmpPR4, feat_name="FEAT-26-pr-recorded")
-        fjPR4 = os.path.join(featPR4, "feature.json")
-        _pr_fixture(fjPR4, "FEAT-26-pr-recorded", "feat/pr-recorded", 314)
-        r = run(["record-pr", featPR4], tmpPR4, {"PR_LIST_JSON": '[{"number": 999}]'})
-        docPR4 = read_feature_json(fjPR4)
-        logPR4 = calls(tmpPR4)
-        check("record-pr never overwrites a pr that is already an integer",
-              r.returncode == 0 and docPR4.get("pr") == 314
-              and not any("pr list" in l for l in logPR4),
-              f"rc={r.returncode} pr={docPR4.get('pr')} log={logPR4}")
-
-    # --- record-pr --pr writes the number given without querying
-    with tempfile.TemporaryDirectory() as tmpPR5:
-        install_gh(tmpPR5, FAKE_GH_PR_LIST)
-        featPR5 = stage(tmpPR5, feat_name="FEAT-26-pr-explicit")
-        fjPR5 = os.path.join(featPR5, "feature.json")
-        _pr_fixture(fjPR5, "FEAT-26-pr-explicit", "feat/pr-explicit", None)
-        r = run(["record-pr", featPR5, "--pr", "88"], tmpPR5,
-                {"PR_LIST_JSON": '[{"number": 999}]'})
-        docPR5 = read_feature_json(fjPR5)
-        logPR5 = calls(tmpPR5)
-        check("record-pr --pr writes the number given without querying",
-              r.returncode == 0 and docPR5.get("pr") == 88
-              and not any("pr list" in l for l in logPR5),
-              f"rc={r.returncode} pr={docPR5.get('pr')} log={logPR5}")
-
-    # --- ship records the pr and then the status, and COMMITS BOTH (#1853)
-    # `_commit_terminal_station` used to name plan.yaml alone, so the pr just written to
-    # feature.json stayed dirty in the working tree; FEAT-61 and BUG-1699 both shipped that
-    # way and needed a hand commit in their close-out PRs. The commit stays `--only`-shaped:
-    # a staged, unrelated file must not ride along.
-    with tempfile.TemporaryDirectory() as tmpPR6:
-        install_gh(tmpPR6, FAKE_GH_PR_LIST)
-        featPR6 = stage(tmpPR6, feat_name="FEAT-26-pr-ship")
-        fjPR6 = os.path.join(featPR6, "feature.json")
-        _pr_fixture(fjPR6, "FEAT-26-pr-ship", "feat/pr-ship", None, status="Review",
-                    github={"milestone": 7, "parent": 40, "parent_origin": "created",
-                            "attached": ["T-01"], "issues": {"T-01": 41}})
-        for argv in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.com"],
-                     ["config", "user.name", "t"], ["add", "-A"], ["commit", "-qm", "fixture"]):
-            subprocess.run(["git", *argv], cwd=tmpPR6, capture_output=True)
-        strayPR6 = os.path.join(tmpPR6, "operator-wip.txt")
-        with open(strayPR6, "w") as handle:
-            handle.write("staged by the operator, not ship's to commit\n")
-        subprocess.run(["git", "add", strayPR6], cwd=tmpPR6, capture_output=True)
-        r = run(["ship", featPR6], tmpPR6, {"PR_LIST_JSON": '[{"number": 55}]'})
-        docPR6 = read_feature_json(fjPR6)
-        check("ship records the pr in feature.json and the station in plan.yaml",
-              r.returncode == 0 and docPR6.get("pr") == 55
-              and read_plan_station(featPR6) == "done",
-              f"rc={r.returncode} pr={docPR6.get('pr')} "
-              f"station={read_plan_station(featPR6)!r}")
-        dirtyPR6 = subprocess.run(
-            ["git", "status", "--porcelain", "--", fjPR6, os.path.join(featPR6, "plan.yaml")],
-            cwd=tmpPR6, capture_output=True, text=True).stdout.strip()
-        check("#1853: after ship feature.json and plan.yaml are CLEAN against HEAD — the pr record is committed too",
-              dirtyPR6 == "", f"dirty={dirtyPR6!r}; out={r.stdout[-400:]!r}")
-        filesPR6 = sorted(os.path.basename(p) for p in subprocess.run(
-            ["git", "show", "--name-only", "--format=", "HEAD"], cwd=tmpPR6,
-            capture_output=True, text=True).stdout.split())
-        check("#1853: the commit carries exactly ship's two files and not the operator's staged one",
-              filesPR6 == ["feature.json", "plan.yaml"], f"files={filesPR6}")
-
-    # --- record-pr exits 0 on every branch case (one, zero, and two merged PRs together)
-    with tempfile.TemporaryDirectory() as tmpPR7:
-        install_gh(tmpPR7, FAKE_GH_PR_LIST)
-        rcs = []
-        for i, pr_list_json in enumerate(('[{"number": 71}]', "[]", '[{"number": 8}, {"number": 9}]')):
-            featPR7 = stage(tmpPR7, feat_name=f"FEAT-26-pr-exit0-{i}")
-            fjPR7 = os.path.join(featPR7, "feature.json")
-            _pr_fixture(fjPR7, f"FEAT-26-pr-exit0-{i}", f"feat/pr-exit0-{i}", None)
-            r = run(["record-pr", featPR7], tmpPR7, {"PR_LIST_JSON": pr_list_json})
-            rcs.append(r.returncode)
-        check("record-pr exits 0 on every branch case", rcs == [0, 0, 0], str(rcs))
-
-    # --- MF-1: --pr with a non-numeric value is a caller error at the parse boundary, never
-    #     an uncaught ValueError traceback (T-03's own contract: never die inside _record_pr,
-    #     but main()'s flag parse is allowed to reject a caller mistake loudly)
-    with tempfile.TemporaryDirectory() as tmpPR8:
-        install_gh(tmpPR8, FAKE_GH_PR_LIST)
-        featPR8 = stage(tmpPR8, feat_name="FEAT-26-pr-non-numeric")
-        fjPR8 = os.path.join(featPR8, "feature.json")
-        _pr_fixture(fjPR8, "FEAT-26-pr-non-numeric", "feat/pr-non-numeric", None)
-        r = run(["record-pr", featPR8, "--pr", "abc"], tmpPR8)
-        check("record-pr --pr abc exits non-zero with no traceback",
-              r.returncode != 0
-              and "Traceback (most recent call last)" not in (r.stdout + r.stderr)
-              and "--pr" in (r.stdout + r.stderr),
-              f"rc={r.returncode} stdout={r.stdout!r} stderr={r.stderr!r}")
     return report()
 
 
