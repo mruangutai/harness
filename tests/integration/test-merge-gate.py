@@ -735,7 +735,7 @@ case_bug2399_distill_records_commit_before_merge()
 
 # FEAT-2337: the corpus against merge-gate.py itself, on a HEALTHY root (it refuses every command
 # on a broken one) whose checked-out branch owes its Build-entry receipt, with gh unreachable so a
-# PR head falls back to that branch: every guarded merge is refused and every other command passes.
+# PR head cannot be read (#2468): every guarded merge is refused and every other command passes.
 def case_applicability_corpus():
     root, _ = fixture()
     for command, guarded in APPLICABILITY_CORPUS:
@@ -747,5 +747,60 @@ def case_applicability_corpus():
 
 
 case_applicability_corpus()
+
+
+# #2468 review: the PR head read names the repository the merge names, answers within the
+# gate's deadline, and says what went wrong when it reads nothing.
+def case_2468_head_read():
+    root, _ = fixture()
+    per_repo = fake_gh(os.path.join(root, "gh-per-repo"),
+                       '#!/bin/sh\nif [ "$2" = diff ]; then echo src/ordinary.py; exit 0; fi\n'
+                       'case "$*" in *acme/other*) echo feature/test ;; *) echo unrelated/branch ;; esac\n')
+    r, d, reason = gate("gh pr merge 7", root, per_repo)
+    check("#2468 control: with no -R the configured repo's PR head owns nothing and allows",
+          d is None, f"decision={d} reason={reason!r}")
+    for command in ("gh pr merge 7 -R acme/other", "gh pr merge 7 --repo acme/other",
+                    "gh pr merge 7 --repo=acme/other", "gh pr merge -Racme/other 7",
+                    "bash -c 'gh pr merge 7 -R acme/other'"):
+        r, d, reason = gate(command, root, per_repo)
+        check(f"#2468 {command!r} reads the PR head from the named repo and checks its feature",
+              d == "deny" and "FEAT-9001-fixture-non-era" in reason, f"decision={d} reason={reason!r}")
+    empty = fake_gh(os.path.join(root, "gh-empty"),
+                    '#!/bin/sh\nif [ "$2" = diff ]; then echo src/ordinary.py; fi\nexit 0\n')
+    r, d, reason = gate("gh pr merge 7", root, empty)
+    check("#2468 gh pr view that exits 0 with no branch denies, saying it returned no head branch",
+          d == "deny" and "returned no head branch" in reason, f"decision={d} reason={reason!r}")
+    shutil.rmtree(root, ignore_errors=True)
+
+
+def case_2468_head_read_deadline():
+    import importlib.util
+    import time
+    root, _ = fixture()
+    slow = fake_gh(os.path.join(root, "gh-slow"), "#!/bin/sh\nexec sleep 30\n")
+    spec = importlib.util.spec_from_file_location("merge_gate_under_test", GATE)
+    module = importlib.util.module_from_spec(spec)
+    saved = {key: os.environ.get(key) for key in ("GH_BIN", "HARNESS_PROJECT_DIR")}
+    os.environ.update(GH_BIN=slow, HARNESS_PROJECT_DIR=root)
+    try:
+        spec.loader.exec_module(module)
+        module.SUBPROCESS_TIMEOUT_SECONDS = 1
+        started = time.monotonic()
+        branch, failure = module.gh_head("7", "acme/widgets")
+        elapsed = time.monotonic() - started
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+    check("#2468 a stalled gh pr view fails within the gate's deadline instead of hanging",
+          branch == "" and "did not answer within 1s" in (failure or "") and elapsed < 10,
+          f"branch={branch!r} failure={failure!r} elapsed={elapsed:.1f}s")
+    shutil.rmtree(root, ignore_errors=True)
+
+
+case_2468_head_read()
+case_2468_head_read_deadline()
 
 sys.exit(C.report())

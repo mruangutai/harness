@@ -451,6 +451,23 @@ def run_issue_2468():
     decision, reason, body = _hook(r)
     check("#2468 control: the same OPEN read with exit 0 allows",
           decision is None and "OPEN issue #123" in r.stdout, f"stdout={r.stdout!r} stderr={r.stderr!r}")
+    outage = os.path.join(root, "gh-outage")
+    with open(outage, "w") as f:
+        f.write('#!/bin/sh\nif [ "$1" = issue ]; then echo "HTTP 502: Bad Gateway" >&2; exit 1; fi\nexit 0\n')
+    os.chmod(outage, 0o755)
+    decision, reason, _ = _hook(fire(cmd, root=root, gh_bin=outage))
+    check("#2468 a failed issue read names gh's error and does not say the issue is missing",
+          decision == "deny" and "HTTP 502" in reason and "create it first" not in reason,
+          f"decision={decision!r} reason={reason!r}")
+    missing = os.path.join(root, "gh-missing")
+    with open(missing, "w") as f:
+        f.write('#!/bin/sh\nif [ "$1" = issue ]; then echo "GraphQL: Could not resolve to an issue '
+                'or pull request with the number of 123. (repository.issue)" >&2; exit 1; fi\nexit 0\n')
+    os.chmod(missing, 0o755)
+    decision, reason, _ = _hook(fire(cmd, root=root, gh_bin=missing))
+    check("#2468 gh's not-found error says the issue was not found",
+          decision == "deny" and "not found in acme/widgets" in reason,
+          f"decision={decision!r} reason={reason!r}")
 
 
 def run_config_faults():
