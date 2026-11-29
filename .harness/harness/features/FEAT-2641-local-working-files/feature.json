@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2641-local-working-files",
   "branch": "feat/FEAT-2641-local-working-files",
   "pr": null,
-  "review_sha": "52b20c3d5be5f59f87296a4b6ddb01118b64124e",
+  "review_sha": "6d862c48efd0d864a37f6b5ca55c720759dab9c4",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -172,6 +172,36 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-29T13:42:07+00:00"
+    },
+    {
+      "id": "fix-c9-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "BLOCKED",
+      "started_at": "2026-11-29T14:47:42+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/fix-c9-validator/digest.md",
+        "sha256": "b9e8a8a94dda3e29663470aeadff869bba88af4ae619c00a3fc24ebbbc15527a"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-29T15:10:28+00:00"
+    },
+    {
+      "id": "fix-c10-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "PASS",
+      "started_at": "2026-11-29T15:12:13+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/fix-c10-validator/digest.md",
+        "sha256": "6572d0d956f14284edc7ccbf72c33051b0ea32234a129e227553393c7b748662"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-29T15:20:30+00:00"
     }
   ],
   "judgements": [
@@ -580,6 +610,13 @@
       "kind": "amendment",
       "decision": "T-03.intent",
       "reason": "operator ruling fix-c8 (notes/answers-integrate-2643.md): MF-C8-1 symbolic refs exist, a missing target refuses; the clean refusal names each default-branch ref's reading"
+    },
+    {
+      "at": "2026-11-29T15:12:11+00:00",
+      "by": "advisor",
+      "kind": "regate",
+      "decision": "fix-c9-validator",
+      "reason": "fix-c9 BLOCKED; MF-C9-1/2 re-triaged to backlog B-14 at med under DEC-260 (advisor, operator delegation); security rerun on alternate model; fix-c10 re-verifies at same pin"
     }
   ],
   "mission": "plan",
