@@ -480,6 +480,20 @@
       "kind": "regate",
       "decision": "fix-c6-validator",
       "reason": "fix-c6 FAIL on MF-C6-1/2; operator grants round 7 scoped to MF-C6-1, MF-C6-2, OQ-C6-SHIPPED (a), OQ-C6-SIGNED"
+    },
+    {
+      "at": "2026-11-29T02:58:47.102482+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-03.files",
+      "reason": "operator ruling 2026-11-28 fix-c6 (OQ-C6-SHIPPED): shipped.py and tests/unit/test-shipped.py join T-03, which derives clean's authority through shipped.landed_commits"
+    },
+    {
+      "at": "2026-11-29T02:59:08+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "D-11.choice",
+      "reason": "operator ruling 2026-11-28 fix-c6 (OQ-C6-SIGNED): D-11 names distill the seventh judgement kind, not the eighth; DEC-262 struck reject's kind"
     }
   ],
   "mission": "plan",

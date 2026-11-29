@@ -242,7 +242,7 @@ decisions:
     dec: DEC-174
   - id: D-11
     dec: DEC-263
-    choice: gh-sync.py skip-distill <feature-dir> --reason-file <path> [--yes] records a declined distill and then cleans. It takes the landed record in the owner checkout and refuses a worktree path as ship does; refuses, writing nothing, unless that plan.yaml reads done; appends one feature.json judgement of a new eighth kind, distill, decision declined, through feature-record.py judgement, unless one is already recorded; commits that feature.json alone in its own checkout without pushing, through ship's terminal-station commit helper; and only after that commit succeeded runs feature-worktree.py clean --yes, which deletes the retained worktree's copy when one exists. A failed commit exits 1 with nothing removed, and a re-run commits the recorded decline without appending another. It is dispatched before gh-sync's GitHub config and auth preflight, so github.sync off or an absent or unauthenticated gh never turns it into a silent SKIP. Without --yes it prints what it would record and remove and changes nothing. Rejected - a plan.yaml station or key, because done must stay the shipped station every reader keys on; a marker under notes/, which the cleanup itself deletes; and feature-record.py as the home, which writes one feature.json and cannot resolve the retained worktree copy the cleanup must delete.
+    choice: gh-sync.py skip-distill <feature-dir> --reason-file <path> [--yes] records a declined distill and then cleans. It takes the landed record in the owner checkout and refuses a worktree path as ship does; refuses, writing nothing, unless that plan.yaml reads done; appends one feature.json judgement of a new seventh kind, distill, decision declined, through feature-record.py judgement, unless one is already recorded; commits that feature.json alone in its own checkout without pushing, through ship's terminal-station commit helper; and only after that commit succeeded runs feature-worktree.py clean --yes, which deletes the retained worktree's copy when one exists. A failed commit exits 1 with nothing removed, and a re-run commits the recorded decline without appending another. It is dispatched before gh-sync's GitHub config and auth preflight, so github.sync off or an absent or unauthenticated gh never turns it into a silent SKIP. Without --yes it prints what it would record and remove and changes nothing. Rejected - a plan.yaml station or key, because done must stay the shipped station every reader keys on; a marker under notes/, which the cleanup itself deletes; and feature-record.py as the home, which writes one feature.json and cannot resolve the retained worktree copy the cleanup must delete.
     because: The operator ruled on 2026-11-27 (GC-01) that declining a distill is a recorded act that runs the same cleanup, not a documented follow-up; feature.json judgements is the committed ledger the operator already audits, and gh-sync.py already hosts the terminal verbs with their --yes preview, the landed-record worktree refusal and the local commit of a terminal record.
   - id: D-12
     dec: DEC-263
@@ -659,10 +659,14 @@ tasks:
     - T-01
     status: done
     files:
-      - {path: .claude/skills/harness/bin/working_files.py, create: true}
-      - .claude/skills/harness/bin/feature-worktree.py
-      - tests/integration/test-feature-worktree.py
-      - {path: tests/unit/test-working-files.py, create: true}
+    - path: .claude/skills/harness/bin/working_files.py
+      create: true
+    - .claude/skills/harness/bin/feature-worktree.py
+    - tests/integration/test-feature-worktree.py
+    - path: tests/unit/test-working-files.py
+      create: true
+    - .claude/skills/harness/bin/shipped.py
+    - tests/unit/test-shipped.py
     verify: |
       set -e
       cd "$(git rev-parse --show-toplevel)"

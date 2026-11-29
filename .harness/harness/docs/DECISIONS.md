@@ -6519,7 +6519,7 @@ alike, is `Superseded by #N: ` followed by the reason file's bytes, and every ti
 
 Without `--yes`, the dry run shows every intended write and makes none, remotely or locally:
 reason comments, closes, detach where applicable, close-before-Backlog writes, abandoned label
-setup and application, milestone closure, and local station/pruning effects after signature, or
+setup and application, milestone closure, and the local station effect after signature, or
 before signature the worktree and branch discard would delete. The same abandonment plan drives
 reporting and execution; a failed source write does not suppress later sources; after signature
 local finalization still follows, and before signature a reason comment or close that did not land
@@ -9011,9 +9011,11 @@ working file) or for a landed `abandoned` record, and before it removes the work
 before it discards the worktree; `gh-sync.py skip-distill` after it commits the declined distill.
 `feature-worktree.py clean` authorises itself from committed bytes only: `done` or `abandoned` on
 the default branch, read as `bin/shipped.py` derives shipped (every resolving default-branch ref
-must read it), or `abandoned` committed on the feature branch `feat/<id>`, which a post-signature
-abandon writes. It reads the project-note claims from that same committed record, and never reads
-a working tree, HEAD or the index for either. No terminal command deletes before the merge:
+must read it, and a ref that fails to read refuses), or `abandoned` committed on the feature's own
+branch `feat/<feature directory name>`, the branch abandon's identity check requires and a
+post-signature abandon writes, never a worktree's or the `--id` spelling. It reads the
+project-note claims from that same committed record, and never reads a working tree, HEAD or the
+index for either. No terminal command deletes before the merge:
 `finalize` and a post-signature abandon commit their record on the feature branch and remove
 nothing, and `merge-gate.py merge-distill` removes nothing, because ship reads the ship-review
 note after it. A cleanup that fails names what was removed and the command that finishes the job

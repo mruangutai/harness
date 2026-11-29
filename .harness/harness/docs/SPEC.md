@@ -250,9 +250,9 @@ leaves its run dir behind; the state check surfaces it and offers resume or disc
 **Commit policy:** `BRIEF.md` / `plan.yaml` (legacy `PLAN.md`) / `logs/` / `expertise/` are
 **committed**, so reviewers auditing the PR diff see plan and state changes.
 `features/*/feature.json` is **committed** — it is the record of what shipped. A feature's
-`notes/`, `runs/` and `observations/`, and project notes under `.harness/notes/`, are local working
-files: git-ignored, never committed, removed by one routine once the feature's terminal record is
-durable (DEC-263, §11.5 Retention).
+`notes/`, `runs/`, `observations/` and `scratch/`, and project notes under `.harness/notes/`, are
+local working files: git-ignored, never committed, removed by one routine once the feature's
+terminal record is durable (DEC-263, DEC-261, §11.5 Retention).
 
 ---
 
