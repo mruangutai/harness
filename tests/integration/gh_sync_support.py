@@ -806,12 +806,16 @@ def _git(tmp, *args):
 
 
 def _git_repo_on_main(tmp):
-    """Make TMP a git repository on main with a local identity (idempotent)."""
-    if not os.path.isdir(os.path.join(tmp, ".git")):
+    """Make TMP a git repository on main with a local identity (idempotent). A repository a
+    caller already initialised still gets the identity, so commits never depend on the
+    runner's global git config."""
+    fresh = not os.path.isdir(os.path.join(tmp, ".git"))
+    if fresh:
         _git(tmp, "init", "-q", "-b", "main")
-        _git(tmp, "config", "user.email", "fixture@example.invalid")
-        _git(tmp, "config", "user.name", "fixture")
-        _git(tmp, "config", "commit.gpgsign", "false")
+    _git(tmp, "config", "user.email", "fixture@example.invalid")
+    _git(tmp, "config", "user.name", "fixture")
+    _git(tmp, "config", "commit.gpgsign", "false")
+    if fresh:
         # The real checkout ignores merge locks (.gitignore: `.harness/**/*.lock`).
         with open(os.path.join(tmp, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
             f.write(".harness/**/*.lock\n")

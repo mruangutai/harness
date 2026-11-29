@@ -1380,7 +1380,7 @@ def main():
         install_gh(tmp, script)
         feat = stage_station(tmp, name, [("T-01", "ready")], issues={"T-01": 41}, parent=40,
                              milestone=7)
-        subprocess.run(["git", "init", "-q", tmp], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", tmp], check=True)
         open(os.path.join(tmp, ".harness", "team-config.yaml"), "w").write("teams: []\n")
         notes = stage_working_files(feat, tmp, listed=("grill.md",), unlisted=("spike.md",))
         reason = os.path.join(tmp, "reason.txt")
