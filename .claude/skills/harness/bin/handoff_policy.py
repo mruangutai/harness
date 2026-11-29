@@ -1,6 +1,7 @@
-"""The plan-keyed handoff exemption (DEC-174), shared by every reader and writer that asks
-whether a feature owes its seam notes: check-state.py's INV-17 and gh-sync.py's ship refusal
-(BUG-1129). One predicate, so the invariant and the write it protects cannot drift apart."""
+"""The plan-keyed main-session-direct exemption (DEC-174), shared by every writer and gate that
+asks whether a feature ran without a squad: gh-sync.py's finalize and ship validation refusal
+(BUG-1129) and dispatch-guard.py's harness-eng-lead refusal. One predicate, so they cannot drift
+apart."""
 import os
 
 import artifact_accessors
@@ -42,7 +43,7 @@ def exempt_reason(fdir):
 
 def _plan_mapping(pp):
     """(mapping, "") when plan.yaml exists and parses to a mapping; (None, detail) otherwise,
-    where detail is the parenthetical INV-17 appends — empty when the plan simply is not there."""
+    where detail is a parenthetical a caller may append — empty when the plan is not there."""
     if not os.path.isfile(pp):
         return None, ""
     try:

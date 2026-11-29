@@ -12,7 +12,9 @@ D-03) holds one owner-checkout harness_merge lock from start until the synchrono
 completes or fails. Inside it: current main, the exact PR head, replay --check, check-expertise,
 committed-blob equality, and the same owner/binding/mirror-receipt policy the hook enforces
 (DEC-220); main and head are rechecked immediately before merging at the exact head commit. It
-never rebases, applies, re-judges, opens or recovers mirrors.
+never rebases, applies, re-judges, opens or recovers mirrors, and it removes no working file: the
+merged feature's local working files are removed by the post-merge sweep once `gh-sync.py ship`,
+their last reader, has run (DEC-263).
 
 WAS A .sh WRAPPER (issue #1674). This native entry point preserves the wrapper's
 isolated root resolution, refusal behavior and hook stream contracts while

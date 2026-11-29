@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""handoff_policy.exempt_reason — the one DEC-174 predicate INV-17 (check-state.py) and
-`gh-sync ship` (BUG-1129) share. Every shape that is NOT a non-empty plan whose every task is
+"""handoff_policy.exempt_reason — the one DEC-174 predicate `gh-sync finalize`/`ship` (BUG-1129)
+and dispatch-guard share. Every shape that is NOT a non-empty plan whose every task is
 explicitly main-session-direct grants no exemption; the cases below are the ones a regression
 would most plausibly open (an empty list is vacuously "all direct"; a mixed plan has SOME direct
 tasks; an unreadable plan has no tasks to disagree)."""

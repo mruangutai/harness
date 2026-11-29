@@ -14,13 +14,17 @@
                                            successor under --superseded-by). Only
                                            --close-sources WITH --yes also disposes of every
                                            plan.yaml source_issues ticket the same way. Before
-                                           signature it then discards the worktree and branch;
-                                           after signature it records abandoned and commits
-                                           plan.yaml and runs/ on the feature branch (D-06)
+                                           signature it then removes the feature's local working
+                                           files and discards the worktree and branch; after
+                                           signature it records abandoned and commits plan.yaml
+                                           on the feature branch (D-06), and the post-merge
+                                           sweep removes the working files (DEC-263)
   gh-sync.py finalize <feature-dir>        at review, on the feature branch -> records done and
                                            commits plan.yaml, feature.json and
                                            backlog-issues.json there, so the merge carries them
-                                           (FEAT-2643 D-04). No gh call; never pushes
+                                           (FEAT-2643 D-04). Refuses a feature whose feature.json
+                                           records no validator PASS (DEC-263 D-07). No gh call;
+                                           never pushes; removes no working file
   gh-sync.py ship  <feature-dir> [--body-file <path>]  shipped (done here AND on the default
                                            branch, DEC-262) -> writes the board's done station
                                            on every recorded card (children first, skipping any
@@ -28,6 +32,14 @@
                                            posts --body-file on any recorded parent if given.
                                            Writes no file. It closes NO issue: GitHub's
                                            Auto-close issue workflow does that (DEC-203)
+  gh-sync.py skip-distill <feature-dir> --reason-file <path> [--yes]  a shipped feature's
+                                           distill declined (FEAT-2641 D-11) -> WITHOUT --yes
+                                           prints the judgement it would record and the
+                                           working files it would remove; WITH --yes appends
+                                           one feature.json `distill: declined` judgement,
+                                           commits feature.json alone, then runs
+                                           feature-worktree.py clean --yes. Makes no GitHub
+                                           write and reads no GitHub config, so it never SKIPs
   gh-sync.py recover-terminal <feature-dir> [--parent <n>] [--yes]  operator-approved
                                            recovery for an already-merged feature whose
                                            mirror was never opened, or opened only in
@@ -99,7 +111,7 @@ call time, is the only binary override (tests point it at a fake that logs calls
 import json
 import os
 import re
-import shutil
+import shlex
 import subprocess
 import tempfile
 import sys
@@ -122,6 +134,9 @@ import board_lifecycle
 import github.board
 import harness_yaml
 import handoff_policy
+import harness_boundary
+import feature_corpus
+import working_files
 import shipped
 import worktree_terminal
 
@@ -769,26 +784,42 @@ def _checkout_branch(feat_dir, verb):
     return branch
 
 
-def _require_validate_handoff(feat_dir, verb):
-    """BUG-1129: refuse a terminal write for work never validated. The DEC-174
-    main-session-direct exemption is the shared handoff_policy predicate."""
-    handoff = os.path.join(feat_dir, "notes", "handoff-validate.md")
-    if os.path.isfile(handoff):
+_VALIDATE_RUN_ID = re.compile(r"(?:^|-)(?:validate|fix)-")
+
+
+def _validate_pass_recorded(feat_dir):
+    """True when feature.json's runs hold a validator-squad validate or fix run at PASS
+    (case-insensitive) - the precondition read from the committed ledger (DEC-263 D-07)."""
+    try:
+        doc = record_read.load_feature_json(os.path.join(feat_dir, "feature.json")) or {}
+    except record_read.FeatureJsonError as exc:
+        die(f"validation incomplete: feature.json could not be read ({exc}). No GitHub state "
+            f"was changed.")
+    return any(isinstance(run, dict) and run.get("squad") == "validator"
+               and _VALIDATE_RUN_ID.search(str(run.get("id", "")))
+               and str(run.get("verdict", "")).upper() == "PASS"
+               for run in doc.get("runs") or [])
+
+
+def _require_validate_pass(feat_dir, verb):
+    """BUG-1129: refuse a terminal write for work never validated. It reads feature.json's
+    committed ledger, never a notes/ file (DEC-263 D-07): the validate handoff is a local
+    working file, absent from the main checkout and any clone where ship runs after the merge.
+    The DEC-174 main-session-direct exemption is the shared handoff_policy predicate."""
+    if _validate_pass_recorded(feat_dir) or handoff_policy.exempt_reason(feat_dir)[0]:
         return
-    why, detail = handoff_policy.exempt_reason(feat_dir)
-    if not why:
-        die(f"validation incomplete: {handoff} does not exist{detail}, so this feature has not "
-            f"reached the validate seam and {verb} would record a terminal station for work "
-            f"never validated. No GitHub state was changed. Land the validate handoff (or, for a "
-            f"plan built entirely main-session-direct, mark every task execution_mode: "
-            f"main-session-direct) and run {verb} again.")
+    die(f"validation incomplete: feature.json records no validator validate or fix run at "
+        f"PASS, so {verb} would record a terminal station for work never validated. No GitHub "
+        f"state was changed. Close the validate run PASS (or, for a plan built entirely "
+        f"main-session-direct, mark every task execution_mode: main-session-direct) and run "
+        f"{verb} again.")
 
 
 def _commit_feature_records(feat_dir, names, message):
     """Commit exactly the feature's NAMES (files or directories) on the current branch.
 
-    A name is kept when it exists or still has tracked files under it, so a pruned runs/
-    directory's deletions are committed. `git add -A -- PATHS` then `git commit -- PATHS`
+    A name is kept when it exists or still has tracked files under it, so a deletion is
+    committed too. `git add -A -- PATHS` then `git commit -- PATHS`
     (--only): a dirty index elsewhere is never swept in. Absolute pathspecs (BUG-1114). It
     never pushes. Returns (short sha, kept names), or None when nothing was staged. A git
     failure prints `gh-sync: FAILED —` and exits 1."""
@@ -830,7 +861,7 @@ def cmd_finalize(feat_dir):
     if station not in ("review", "done"):
         die(f"finalize refused: the feature station is {station!r}, not review or done. Run "
             f"finalize after the validate seam, at review. Nothing was written.")
-    _require_validate_handoff(feat_dir, "finalize")
+    _require_validate_pass(feat_dir, "finalize")
     if station == "review" and not _record_station(feat_dir, "done"):
         sys.exit(1)
     feat_id = os.path.basename(os.path.abspath(feat_dir))
@@ -1717,9 +1748,10 @@ def _report_abandon_dry_run(run, plan, already_abandoned):
     _report_abandon_writes(run, plan)
     if not already_abandoned:
         print("gh-sync: would record the feature station abandoned")
-    _prune_abandoned_runs(run.feat_dir, dry_run=True)
-    print(f"gh-sync: would commit plan.yaml and runs/ on the feature branch as "
+    print(f"gh-sync: would commit plan.yaml on the feature branch as "
           f"{os.path.basename(os.path.abspath(run.feat_dir))}: station abandoned")
+    print("gh-sync: the feature's local working files stay until that commit merges; the "
+          "post-merge sweep removes them before it removes the worktree (DEC-263)")
     print("gh-sync: abandon is a decision the operator makes — re-run with --yes to "
           "close the issues listed above")
 
@@ -1747,13 +1779,13 @@ def cmd_abandon(feat_dir, repo, board, reason_file, yes=False, close_sources=Fal
       before any GitHub write, when this script lies inside the worktree to delete, when no
       reason comment is planned, or when the discard target is ineligible or holds
       uncommitted work (unless `--discard-uncommitted`). The GitHub writes run, and only when
-      every required write landed are the worktree and branch discarded through
-      `feature-worktree.py discard`; otherwise FAILED, exit 1, both kept. No station, prune
-      or commit.
+      every required write landed are the feature's local working files and listed project
+      notes removed (DEC-263) and then the worktree and branch discarded through
+      `feature-worktree.py discard`; otherwise FAILED, exit 1, all kept. No station or commit.
     - AFTER SIGNATURE: the station is recorded abandoned (an unopened or already-abandoned
-      record still finalizes locally, BUG-2161 D-02), `runs/` pruned (INV-51), and plan.yaml
-      plus runs/ committed on the feature branch, so the record lands with its merge and the
-      sweep removes the worktree.
+      record still finalizes locally, BUG-2161 D-02) and plan.yaml committed on the feature
+      branch, so the record lands with its merge; the post-merge sweep then removes the local
+      working files and the worktree (DEC-263). Nothing is removed before the merge.
 
     `--superseded-by N|none` prefixes every reason comment (`Superseded by #N: ` or `No
     successor was named: `), the reason file's bytes unchanged, and for a number labels every
@@ -1795,8 +1827,8 @@ def cmd_abandon(feat_dir, repo, board, reason_file, yes=False, close_sources=Fal
 
 
 def _abandon_after_signature(run, plan, rec, held):
-    """Post-signature abandon: GitHub writes best-effort, then the station, the prune and the
-    commit on the feature branch."""
+    """Post-signature abandon: GitHub writes best-effort, then the station and its commit on the
+    feature branch. Nothing is cleaned: the post-merge sweep does that once the record lands."""
     already_abandoned = _feature_station(run.feat_dir) == "abandoned"
     if not run.yes:
         _report_abandon_dry_run(run, plan, already_abandoned)
@@ -1808,22 +1840,21 @@ def _abandon_after_signature(run, plan, rec, held):
     # LAST DECISION of the successful path (T-01/FEAT-23). The only guard is a read of the
     # station itself: a re-entry at abandoned must not rewrite it. SPELLED, NOT DERIVED, on
     # purpose (FEAT-1714 T-03): this is the ONE abandoned-specific write. TERMINAL_STATIONS is
-    # for generic consumers. F1 (BUG-2161 c1): prune and commit ONLY when the station reads
-    # abandoned; a refused write keeps the evidence and commits nothing.
+    # for generic consumers. F1 (BUG-2161 c1): commit ONLY when the station reads abandoned; a
+    # refused write commits nothing. The working files are not touched here: the record is
+    # durable only once this commit merges, and the post-merge sweep removes them (DEC-263).
     if already_abandoned or _record_station(run.feat_dir, "abandoned"):
-        # After the station, never before: a prune that raises must not leave closed issues
-        # with no station. INV-51 catches a prune that did not happen.
-        _prune_abandoned_runs(run.feat_dir)
         feat_id = os.path.basename(os.path.abspath(run.feat_dir))
-        _commit_feature_records(run.feat_dir, ["plan.yaml", "runs"], f"{feat_id}: station abandoned")
+        _commit_feature_records(run.feat_dir, ["plan.yaml"], f"{feat_id}: station abandoned")
     else:
-        print("gh-sync: FAILED — runs/ not pruned: the station was not recorded abandoned, "
-              "so the evidence is kept")
+        print("gh-sync: FAILED — the station was not recorded abandoned, so nothing was "
+              "committed")
 
 
 def _abandon_before_signature(run, plan, rec, held):
-    """Pre-signature abandon (D-06): preflight, GitHub writes, then discard the worktree and
-    branch only when every required write landed. Records, prunes and commits nothing."""
+    """Pre-signature abandon (D-06): preflight, GitHub writes, then - only when every required
+    write landed - the working-file cleanup and the discard of the worktree and branch. Records
+    and commits nothing."""
     if not run.yes:
         _report_unsigned_dry_run(run, plan)
         return
@@ -1836,6 +1867,7 @@ def _abandon_before_signature(run, plan, rec, held):
         print(f"gh-sync: FAILED — {len(unlanded)} required GitHub write(s) did not land "
               f"({names}), so the worktree and branch are kept; fix the cause and re-run abandon")
         sys.exit(1)
+    _clean_before_discard(run.feat_dir, target, run.discard_uncommitted)
     code = _discard_worktree(target, run.discard_uncommitted, dry_run=False)
     if code == 0:
         print(f"gh-sync: abandoned {os.path.basename(os.path.abspath(run.feat_dir))} before "
@@ -1852,6 +1884,8 @@ def _report_unsigned_dry_run(run, plan):
         print(f"gh-sync: would refuse — {cause}")
         return
     _discard_worktree(target, run.discard_uncommitted, dry_run=True)
+    for path in _working_targets(run.feat_dir):
+        print(f"gh-sync: would remove {path}")
     print("gh-sync: abandon is a decision the operator makes — re-run with --yes to "
           "close the issues listed above")
 
@@ -1879,6 +1913,8 @@ def _unsigned_preflight(run, plan):
     target, cause = _unsigned_refusal(run.feat_dir, plan)
     if cause:
         die(f"abandon refused: {cause}. No GitHub write was made.")
+    # A working-file lookup that fails refuses here, before any GitHub write (DEC-263).
+    _working_targets(run.feat_dir)
     code = _discard_worktree(target, run.discard_uncommitted, dry_run=True)
     if code == 4:
         die("abandon refused: discarding would destroy the uncommitted or untracked work listed "
@@ -1930,13 +1966,18 @@ def _identity_cause(feat_dir, fid, real_id, top, branch):
     return None
 
 
+def _discard_args(target, discard_uncommitted):
+    """feature-worktree.py discard's arguments for TARGET, with the force flag abandon was
+    authorised with: what the discard runs and what a failed cleanup tells the operator to run."""
+    repo, fid, top, branch = target
+    return (["discard", "--repo", repo, "--id", fid, "--expect-worktree", top, "--expect-branch",
+             branch] + (["--discard-uncommitted"] if discard_uncommitted else []))
+
+
 def _discard_worktree(target, discard_uncommitted, dry_run):
     """Run feature-worktree.py discard on TARGET; echo its output and return its exit code."""
-    repo, fid, top, branch = target
-    cmd = [sys.executable, os.path.join(_BIN_DIR, "feature-worktree.py"), "discard",
-           "--repo", repo, "--id", fid, "--expect-worktree", top, "--expect-branch", branch]
-    cmd += ["--discard-uncommitted"] if discard_uncommitted else []
-    cmd += ["--dry-run"] if dry_run else []
+    cmd = ([sys.executable, os.path.join(_BIN_DIR, "feature-worktree.py")]
+           + _discard_args(target, discard_uncommitted) + (["--dry-run"] if dry_run else []))
     r = subprocess.run(cmd, cwd=_BIN_DIR, capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     sys.stderr.write(r.stderr)
@@ -2047,19 +2088,59 @@ def _report_abandon_gaps(failed, plan, rec, held=()):
         print("gh-sync: no milestone recorded — nothing to close")
 
 
-def _prune_abandoned_runs(feat_dir, dry_run=False):
-    """#1996: an abandoned feature's `runs/` evidence has no reader left. FEAT-53's 380 WebPs
-    (49 MB) rode on its successor's branch for a week because abandon recorded the decision and
-    kept the artifacts. Every `runs/<id>/` goes; notes and digests that cite them stay. The dry
-    run names them, as it names every other write."""
-    runs_dir = os.path.join(feat_dir, "runs")
-    if not os.path.isdir(runs_dir):
-        return
-    verb = "would remove" if dry_run else "removed"
-    for name in sorted(os.listdir(runs_dir)):
-        print(f"gh-sync: {verb} runs/{name}")
-    if not dry_run:
-        shutil.rmtree(runs_dir)
+def _retry_command(feat_dir):
+    """working_files.retry_command, or a sentence naming why none resolves - a report printed
+    after a station landed must never become a traceback."""
+    try:
+        return working_files.retry_command(feat_dir)
+    except working_files.WorkingFilesError as exc:
+        return f"feature-worktree.py clean (no command resolves: {exc})"
+
+
+def _working_targets(feat_dir):
+    """The working files cleanup would remove (working_files.targets), resolving the owner root
+    only when feature.json lists a project note. A lookup failure is a caller-visible refusal:
+    nothing has been written when this runs."""
+    try:
+        owner_root = (feature_corpus.owner_root(feat_dir)
+                      if working_files.project_notes(feat_dir) else None)
+        return working_files.targets(feat_dir, owner_root)
+    except (working_files.WorkingFilesError, feature_corpus.CorpusError) as exc:
+        die(f"the feature's working files could not be listed: {exc}")
+
+
+def _clean_before_discard(feat_dir, target, discard_uncommitted):
+    """Remove a pre-signature abandon's local working files and listed project notes (DEC-263).
+
+    Runs only once every required GitHub write has landed, so GitHub holds the record, and
+    before the discard deletes the worktree, so the project notes feature.json lists can still
+    be read. Any failure - a refused layout, an owner root that does not resolve, an OSError
+    mid-removal - is reported with what was already removed, keeps the worktree and branch and
+    exits 4: no landed record exists for `feature-worktree.py clean` to accept, so the operator
+    removes the rest by hand and runs the discard alone, never abandon again. That discard is
+    printed on its own line, shell-quoted, with the force flag abandon was authorised with."""
+    removed = []
+
+    def emit(line):
+        print(f"gh-sync: {line}")
+        if line.startswith("removed "):
+            removed.append(line[len("removed "):])
+
+    try:
+        owner_root = (feature_corpus.owner_root(feat_dir)
+                      if working_files.project_notes(feat_dir) else None)
+        working_files.clean(feat_dir, owner_root, emit=emit)
+    except (working_files.WorkingFilesError, feature_corpus.CorpusError, OSError) as exc:
+        print(f"gh-sync: the GitHub writes landed, but working-file cleanup failed: {exc}",
+              file=sys.stderr)
+        for path in removed:
+            print(f"gh-sync: removed before the failure: {path}", file=sys.stderr)
+        print("gh-sync: the worktree and branch are kept - do not re-run abandon; its GitHub "
+              "writes have landed. Remove the remaining working files by hand, then delete both "
+              "with:", file=sys.stderr)
+        print("    " + shlex.join(["python3", os.path.join(_BIN_DIR, "feature-worktree.py")]
+                                  + _discard_args(target, discard_uncommitted)), file=sys.stderr)
+        sys.exit(4)
 
 
 def _successor_arg(value):
@@ -2319,6 +2400,178 @@ def _backlog_typed(feat_dir, repo, feat, parsed, issue_types, declared):
         _backlog_apply_type(feat_dir, repo, key, nature, issue_types, declared)
 
 
+def _refuse_worktree_feature_dir(feat_dir, verb):
+    """Exit 1 when feat_dir resolves under .claude/worktrees/: a decline recorded there would not
+    survive the worktree's removal. skip-distill's (D-11) landed-record refusal."""
+    # DEFECT TWO OF FEAT-41 T-10: A FEATURE DIR INSIDE A WORKTREE THAT IS ABOUT TO BE DELETED.
+    # post-merge-sweep.py removes a landed feature's worktree, so a record written to a feature
+    # dir under .claude/worktrees/ after its merge is written to a directory with minutes to live.
+    #
+    # THE REASON COMES FIRST, THEN THE PATH. A refusal that says only what to use instead is
+    # indistinguishable from a stuck gate, and an agent that reads it as one retries from
+    # somewhere else rather than moving the write. Same convention as T-09's denial.
+    _resolved = os.path.realpath(os.path.abspath(feat_dir))
+    if harness_boundary.WORKTREES_SEGMENT in _resolved.replace(os.sep, "/"):
+        _owner = harness_boundary.worktree_owner(_resolved)
+        _hint = ""
+        if _owner and _owner[1]:
+            # The same path under the OWNER root: everything up to the worktree root is
+            # replaced, so the tail below WORKTREES_SEGMENT is dropped rather than reused.
+            _tail = _resolved.replace(os.sep, "/").split(harness_boundary.WORKTREES_SEGMENT, 1)[1]
+            _tail = "/".join(_tail.strip("/").split("/")[2:])
+            _hint = f" The same feature directory in the main checkout is {os.path.join(_owner[1], _tail)}."
+        die(f"this feature directory resolves inside a worktree which is about to be deleted, "
+            f"so a record written here would not survive: {_resolved}.{_hint} "
+            f"Run {verb} against the main checkout's copy — or, when the main checkout is busy "
+            f"(another session, detached or dirty), against a plain `git clone` of the merged "
+            f"default branch OUTSIDE .claude/worktrees/, then commit and push the record (#1986).")
+
+
+_DECLINE_REASON_MAX = 240
+
+
+def _skip_distill_refuse(msg):
+    print(f"skip-distill: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def _skip_distill_reason(reason_file):
+    """The reason file's text, whitespace runs collapsed and stripped; exit 1 when it is empty,
+    unreadable or longer than the judgement ledger's 240 characters."""
+    if reason_file is None:
+        _skip_distill_refuse("--reason-file is required. Nothing was written or removed.")
+    try:
+        with open(reason_file, encoding="utf-8") as source:
+            reason = " ".join(source.read().split())
+    except (OSError, UnicodeDecodeError) as exc:
+        _skip_distill_refuse(f"{reason_file} is unreadable ({exc}). Nothing was written or removed.")
+    if not reason or len(reason) > _DECLINE_REASON_MAX:
+        _skip_distill_refuse(f"the reason must be 1 to {_DECLINE_REASON_MAX} characters once "
+                             f"whitespace is collapsed, got {len(reason)}. Nothing was written "
+                             f"or removed.")
+    return reason
+
+
+def _decline_recorded(feature_json):
+    try:
+        doc = record_read.load_feature_json(feature_json) or {}
+    except record_read.FeatureJsonError as exc:
+        _skip_distill_refuse(f"{exc}. Nothing was written or removed.")
+    return any(isinstance(e, dict) and str(e.get("kind", "")).strip() == "distill"
+               and str(e.get("decision", "")).strip() == "declined"
+               for e in doc.get("judgements") or [])
+
+
+def _feature_worktree(argv, owner):
+    """feature-worktree.py through the absolute bin path, bound to the owner checkout: its cwd and
+    the resolver's override (harness_boundary.PROJECT_DIR_ENV, set through the resolver's own
+    constant as check-plan-routes.py does) both name it, so a stale override in the caller's
+    environment cannot point the child at another checkout's copy of the feature. Its lines are
+    relayed prefixed `gh-sync: `. Returns its exit code, or None after reporting that it could
+    not be launched."""
+    env = dict(os.environ)
+    env[harness_boundary.PROJECT_DIR_ENV] = owner
+    try:
+        r = subprocess.run([sys.executable, os.path.join(_BIN_DIR, "feature-worktree.py")] + argv,
+                           cwd=owner, env=env, capture_output=True, text=True)
+    except OSError as exc:
+        print(f"gh-sync: feature-worktree.py could not be launched: {exc}", file=sys.stderr)
+        return None
+    for line in (r.stdout + r.stderr).splitlines():
+        print(f"gh-sync: {line}")
+    return r.returncode
+
+
+def _record_decline(feat_abs, feat_id, feature_json, reason):
+    """Append the distill declined judgement through feature-record.py, the one feature.json
+    write route, after refusing a feature.json that carries uncommitted changes."""
+    st = subprocess.run(["git", "-C", feat_abs, "status", "--porcelain", "--", feature_json],
+                        capture_output=True, text=True)
+    if st.returncode != 0:
+        _skip_distill_refuse(f"git status failed for {feat_id}'s feature.json: {_git_detail(st)}. "
+                             f"Nothing was written or removed.")
+    if st.stdout.strip():
+        _skip_distill_refuse(f"{feat_id}'s feature.json has uncommitted changes; commit or "
+                             f"discard them first. Nothing was written or removed.")
+    r = subprocess.run([sys.executable, os.path.join(_BIN_DIR, "feature-record.py"), "judgement",
+                        "--file", feature_json, "--by", "operator", "--kind", "distill",
+                        "--decision", "declined", "--reason", reason],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        lines = (r.stderr + r.stdout).strip().splitlines()
+        print(f"gh-sync: FAILED - decline not recorded: {lines[-1] if lines else '(no output)'}; "
+              f"nothing was removed", file=sys.stderr)
+        sys.exit(1)
+    for line in r.stdout.splitlines():
+        print(f"gh-sync: {line}")
+
+
+def _skip_distill_inputs(feat_dir, reason_file):
+    """(absolute feature dir, reason, decline already recorded, owner root, clean argv) once
+    every refusal has passed: the worktree refusal, the shipped check, the reason, a readable
+    feature.json and a resolvable owner and clean command. Nothing has been written."""
+    _refuse_worktree_feature_dir(feat_dir, "skip-distill")
+    feat_abs = os.path.abspath(feat_dir)
+    # SHIPPED, NOT MERELY `done` (DEC-262 D-01): a branch writes `done` before its merge, and a
+    # decline whose cleanup ran then would delete the evidence of a record that has not landed.
+    if not shipped.is_shipped(feat_abs):
+        station = shipped.lenient_station(feat_abs)
+        _skip_distill_refuse(f"{os.path.basename(feat_abs)} has not shipped (its plan.yaml reads "
+                             f"{station or 'no station'}; shipped needs done there and on the "
+                             f"default branch {shipped.default_branch() or '(unresolved)'}); a "
+                             f"distill is declined only after ship. Nothing was written or "
+                             f"removed.")
+    reason = _skip_distill_reason(reason_file)
+    declined = _decline_recorded(os.path.join(feat_abs, "feature.json"))
+    try:
+        owner = feature_corpus.owner_root(feat_abs)
+        clean_argv = working_files.clean_argv(feat_abs)
+    except (feature_corpus.CorpusError, working_files.WorkingFilesError) as exc:
+        _skip_distill_refuse(f"{exc}. Nothing was written or removed.")
+    return feat_abs, reason, declined, owner, clean_argv
+
+
+def _commit_decline(feat_abs, reason, declined):
+    """Record the decline unless one already is, then commit feature.json alone; a failed
+    commit exits 1 (`gh-sync: FAILED —`) with nothing removed, and a re-run commits the
+    recorded decline without recording a second."""
+    feat_id = os.path.basename(feat_abs)
+    feature_json = os.path.join(feat_abs, "feature.json")
+    if declined:
+        print("gh-sync: decline already recorded")
+    else:
+        _record_decline(feat_abs, feat_id, feature_json, reason)
+    _commit_feature_records(feat_abs, ["feature.json"], f"{feat_id}: distill declined")
+
+
+def cmd_skip_distill(feat_dir, reason_file, yes=False):
+    """Record a declined distill on a shipped feature, commit it, then clean (FEAT-2641 D-11).
+
+    Each step runs only after the one before succeeded: the worktree refusal and the shipped
+    check (DEC-262 D-01); the reason; then, under --yes, one feature.json `distill: declined`
+    judgement (none when one is already recorded), a commit of feature.json alone in its own
+    checkout (never pushed), and only then feature-worktree.py clean --yes, bound to that
+    checkout, which removes the retained worktree's copy when one exists. A failed commit exits
+    1 with nothing removed and a re-run commits the recorded decline; a clean that fails or
+    cannot be launched exits 4 naming the clean command. Without --yes it prints what it would
+    record and remove and changes nothing. No GitHub write, ever."""
+    feat_abs, reason, declined, owner, clean_argv = _skip_distill_inputs(feat_dir, reason_file)
+    if not yes:
+        print("gh-sync: decline already recorded" if declined else
+              f"gh-sync: would record judgement distill: declined ({reason})")
+        _feature_worktree([a for a in clean_argv if a != "--yes"], owner)
+        print("gh-sync: re-run with --yes to record the decline and remove them")
+        return
+    _commit_decline(feat_abs, reason, declined)
+    code = _feature_worktree(clean_argv, owner)
+    if code != 0:
+        failure = "could not be launched" if code is None else f"exited {code}"
+        print(f"gh-sync: distill decline was recorded, but working-file cleanup failed "
+              f"(feature-worktree.py clean {failure}) - retry the cleanup alone with: "
+              f"{_retry_command(feat_abs)} - do not re-run skip-distill", file=sys.stderr)
+        sys.exit(4)
+
+
 def cmd_ship(feat_dir, repo, board, body_file=None):
     """Terminal state: lands every recorded card at the board's DONE STATION, and closes no
     issue at all. GitHub's own `Auto-close issue` workflow turns each station write into a
@@ -2346,9 +2599,10 @@ def cmd_ship(feat_dir, repo, board, body_file=None):
     branch before the merge, and `main` refuses a ship for a feature that is not shipped
     (DEC-262) before any GitHub call, so ship runs after the merge from any checkout, the
     worktree included, and only mirrors what the default branch already says."""
-    # BUG-1129: the validate handoff is still checked here, before the first irreversible
-    # GitHub write. A refusal (exit 1), never a SKIP: the sweep reads a SKIP as a clean no-op.
-    _require_validate_handoff(feat_dir, "ship")
+    # BUG-1129: the validate PASS is still checked here, before the first irreversible GitHub
+    # write, from feature.json's committed ledger (DEC-263 D-07). A refusal (exit 1), never a
+    # SKIP: the sweep reads a SKIP as a clean no-op.
+    _require_validate_pass(feat_dir, "ship")
     if body_file is not None:
         body_file = post_body_path(body_file, "--body-file")
     rec = load_recorded(feat_dir)
@@ -2596,7 +2850,7 @@ def main():
         close_sources_flag = True
         argv = argv[:i] + argv[i + 1:]
     if len(argv) < 2:
-        die("usage: gh-sync.py open|start-task|abandon|finalize|ship|backlog|"
+        die("usage: gh-sync.py open|start-task|abandon|finalize|ship|skip-distill|backlog|"
             "status|recover-terminal "
             "<feature-dir> [T-NN | nature:<exposure>:title ... | <Status>] [--parent <n>] "
             "[--superseded-by <positive integer|none>] [--reason-file <path>] "
@@ -2626,6 +2880,11 @@ def main():
         _d = os.path.dirname(_d)
     root = _d if os.path.isfile(os.path.join(_d, ".harness", "team-config.yaml")) else (
         os.path.dirname(os.path.dirname(os.path.dirname(_abs))))
+    if cmd == "skip-distill":
+        # D-11: DISPATCHED BEFORE load_config. skip-distill makes no GitHub write, so github
+        # config, github.sync and gh auth are never read and can never turn it into a SKIP.
+        cmd_skip_distill(feat_dir, reason_file, yes_flag)
+        return
     if cmd == "open":
         _BUILD_ENTRY["feat_dir"] = feat_dir
     try:
@@ -2657,8 +2916,9 @@ def main():
 
 
 # Flags accepted by one command family only; any other command refuses them.
-_FLAG_SCOPE = {"--yes": ("abandon", "recover-terminal"), "--close-sources": ("abandon",),
-               "--superseded-by": ("abandon",), "--discard-uncommitted": ("abandon",)}
+_FLAG_SCOPE = {"--yes": ("abandon", "recover-terminal", "skip-distill"),
+               "--close-sources": ("abandon",), "--superseded-by": ("abandon",),
+               "--discard-uncommitted": ("abandon",)}
 
 
 def _check_flag_scope(cmd, given):

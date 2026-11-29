@@ -3,8 +3,8 @@
 
 Drives the REAL planner (`_abandon_plan`), executor (`_apply_abandon_plan`) and `cmd_abandon`
 in-process. Every external write is intercepted at the module's own seams — `gh_try`, `_place`,
-`ensure_labels`, `_record_station`, `_prune_abandoned_runs`, and FEAT-2643's
-`_require_feature_branch`, `_commit_feature_records`, `_discard_target`, `_discard_worktree` —
+`ensure_labels`, `_record_station`, FEAT-2643's `_require_feature_branch`,
+`_commit_feature_records`, `_discard_target`, `_discard_worktree`, and FEAT-2641's `_clean_before_discard` —
 and appended to ONE ordered event list, so a case asserts what was written, in what order, with
 which arguments. No corpus lookup is modelled: confirmation, not discovery, is the guard
 (BUG-2161 D-01).
@@ -21,9 +21,11 @@ import io
 import json
 import os
 import re
+import shlex
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / ".claude" / "skills" / "harness" / "bin"
@@ -93,7 +95,7 @@ class Seams:
     `fail` is a list of substrings: a `gh_try` call whose joined argv contains one returns
     (False, 'boom'), so a write failure is observable without a subprocess."""
 
-    NAMES = ("gh_try", "_place", "ensure_labels", "_record_station", "_prune_abandoned_runs",
+    NAMES = ("gh_try", "_place", "ensure_labels", "_record_station", "_clean_before_discard",
              "_require_feature_branch", "_commit_feature_records", "_discard_target",
              "_discard_worktree")
 
@@ -117,8 +119,8 @@ class Seams:
         gh_sync.ensure_labels = lambda repo, labels: self.events.append(("labels", sorted(labels)))
         gh_sync._record_station = lambda d, station: (
             self.events.append(("station", station)) or self.station_ok)
-        gh_sync._prune_abandoned_runs = lambda d, dry_run=False: self.events.append(
-            ("prune", dry_run))
+        gh_sync._clean_before_discard = lambda d, target, uncommitted: self.events.append(
+            ("clean", target[1]))
         gh_sync._require_feature_branch = lambda d, verb: self.events.append(("branch", verb))
         gh_sync._commit_feature_records = lambda d, names, message: self.events.append(
             ("commit", list(names)))
@@ -339,22 +341,23 @@ for alias_label, alias, other in (("source/task alias", 41, 40), ("source/parent
           and not any(f"#{alias}" in l and "--close-sources" in l for l in out.splitlines()),
           opt_note(te) or repr(s.events))
 
-# --- F1: a refused station write must not prune runs/ ------------------------------------------------
-for label, station_ok, plan_station, prunes in (
+# --- F1: a refused station write must not commit the record ---------------------------------------
+for label, station_ok, plan_station, commits in (
         ("station write refused", False, "building", False),
         ("station write recorded", True, "building", True),
         ("station already abandoned", False, "abandoned", True)):
     with tempfile.TemporaryDirectory() as tmp:
-        d = feat_dir(tmp, "FEAT-9222-prune")
-        write_plan(d, "FEAT-9222-prune", station=plan_station)
-        write_feature(d, "FEAT-9222-prune", unopened_github())
+        d = feat_dir(tmp, "FEAT-9222-commit")
+        write_plan(d, "FEAT-9222-commit", station=plan_station)
+        write_feature(d, "FEAT-9222-commit", unopened_github())
         reason = reason_file(tmp)
         with Seams(station_ok=station_ok) as s:
             out, err, code, te = call_abandon(d, reason, yes=True)
-    check(f"F1 {label}: runs/ pruned = {prunes}" + ("" if prunes else
+    check(f"F1 {label}: plan.yaml committed = {commits}, nothing cleaned" + ("" if commits else
           ", and the gap is reported"),
-          te is None and (("prune", False) in s.events) == prunes
-          and (prunes or ("runs/" in out and "not pruned" in out)),
+          te is None and (("commit", ["plan.yaml"]) in s.events) == commits
+          and "clean" not in [e[0] for e in s.events]
+          and (commits or "the station was not recorded abandoned" in out),
           opt_note(te) or out + repr(s.events))
 
 # --- a second ACTIVE feature citing the same source does not change the target set ----------------
@@ -405,10 +408,11 @@ with tempfile.TemporaryDirectory() as tmp:
     reason = reason_file(tmp)
     with Seams() as s:
         out, err, code, te = call_abandon(d, reason, yes=True)
-    check("AS-13 unopened, no sources, --yes: no SKIP; records abandoned THEN prunes, with no "
-          "remote write and no label creation",
+    check("AS-13 unopened, no sources, --yes: no SKIP; records abandoned THEN commits plan.yaml, "
+          "with no remote write and no label creation",
           te is None and code is None and "SKIP" not in out
-          and legacy(s) == [("station", "abandoned"), ("prune", False)],
+          and legacy(s) == [("station", "abandoned")]
+          and s.events[-1] == ("commit", ["plan.yaml"]),
           opt_note(te) or f"code={code} out={out!r} events={s.events}")
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -418,11 +422,11 @@ with tempfile.TemporaryDirectory() as tmp:
     reason = reason_file(tmp)
     with Seams() as s:
         out, err, code, te = call_abandon(d, reason, yes=True, close_sources=True)
-    check("AS-14 unopened with plan-only sources: both disposed, then station, then prune",
+    check("AS-14 unopened with plan-only sources: both disposed, then station, then commit",
           te is None and {51, 52} <= set(s.targets("close"))
           and s.index(lambda e: e == ("station", "abandoned")) is not None
           and s.index(lambda e: e == ("station", "abandoned"))
-          < s.index(lambda e: e == ("prune", False))
+          < s.index(lambda e: e == ("commit", ["plan.yaml"]))
           and s.index(lambda e: e[0] == "gh" and "issues/52" in " ".join(e[1])
                       and "state=closed" in e[1]) < s.index(lambda e: e[0] == "station"),
           opt_note(te) or repr(s.events))
@@ -436,9 +440,9 @@ with tempfile.TemporaryDirectory() as tmp:
     with Seams() as s:
         out, err, code, te = call_abandon(d, reason, yes=True, close_sources=True)
     check("AS-15 re-entry at abandoned: the station is NOT rewritten, the source IS disposed, "
-          "and runs/ is still pruned",
+          "and plan.yaml is still committed",
           te is None and ("station", "abandoned") not in s.events
-          and 51 in s.targets("close") and ("prune", False) in s.events,
+          and 51 in s.targets("close") and ("commit", ["plan.yaml"]) in s.events,
           opt_note(te) or repr(s.events))
 
 # --- failure continuation -------------------------------------------------------------------------
@@ -450,11 +454,12 @@ with tempfile.TemporaryDirectory() as tmp:
     with Seams(fail=["issues/51 "]) as s:
         out, err, code, te = call_abandon(d, reason, yes=True, close_sources=True)
     check("AS-16 a failed source close is reported and never stops the next source or the "
-          "station and prune",
+          "station and commit",
           te is None and "could not close source #51" in err and "#51 did not close" in out
           and 52 in s.targets("close") and ("place", 52, "backlog") in s.events
           and ("place", 51, "backlog") not in s.events
-          and legacy(s)[-2:] == [("station", "abandoned"), ("prune", False)],
+          and legacy(s)[-1] == ("station", "abandoned")
+          and s.events[-1] == ("commit", ["plan.yaml"]),
           opt_note(te) or f"err={err!r} out={out!r}")
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -519,9 +524,11 @@ with tempfile.TemporaryDirectory() as tmp:
     write_feature(d, "FEAT-2643-signed", opened_github())
     with Seams() as s:
         call_abandon(d, reason_file(tmp), yes=True)
-    check("D-06 signed --yes: the events end with the station, then the prune, then the commit",
-          kinds(s)[-3:] == ["station", "prune", "commit"]
-          and s.events[-1] == ("commit", ["plan.yaml", "runs"]), repr(s.events))
+    check("D-06 signed --yes: the events end with the station, then the plan.yaml commit; "
+          "nothing is cleaned (the post-merge sweep cleans, DEC-263)",
+          kinds(s)[-2:] == ["station", "commit"]
+          and s.events[-1] == ("commit", ["plan.yaml"]) and "clean" not in kinds(s),
+          repr(s.events))
     with Seams(station_ok=False) as s:
         call_abandon(d, reason_file(tmp), yes=True)
     check("D-06 signed --yes, station refused: no commit event", "commit" not in kinds(s),
@@ -535,11 +542,12 @@ with tempfile.TemporaryDirectory() as tmp:
         out, err, code, te = call_abandon(d, reason_file(tmp), yes=True, close_sources=True)
     k = kinds(s)
     gh_at = [i for i, x in enumerate(k) if x == "gh"]
-    check("D-06 unsigned --yes --close-sources: branch check, discard dry run, GitHub writes, one "
-          "discard; no station, prune or commit",
+    check("D-06 unsigned --yes --close-sources: branch check, discard dry run, GitHub writes, "
+          "the working-file cleanup, then one discard; no station or commit",
           code == 0 and k[0] == "branch" and s.events[1] == ("discard", True)
-          and gh_at and gh_at[0] > 1 and s.events[-1] == ("discard", False)
-          and k.count("discard") == 2 and not {"station", "prune", "commit"} & set(k),
+          and gh_at and gh_at[0] > 1 and s.events[-2:] == [("clean", "FEAT-X"), ("discard", False)]
+          and k.count("discard") == 2 and k.count("clean") == 1
+          and not {"station", "commit"} & set(k),
           f"code={code} {s.events!r} {out}{err}")
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -549,7 +557,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with Seams() as s:
         out, err, code, te = call_abandon(d, reason_file(tmp), yes=True)
     check("D-06 unsigned --yes with no reason comment planned: no discard, no gh event, exit 1",
-          code == 1 and "discard" not in kinds(s) and "gh" not in kinds(s),
+          code == 1 and not {"discard", "gh", "clean"} & set(kinds(s)),
           f"code={code} {s.events!r}")
 
 for label, fail in (("comment", "issue comment"), ("source close", "issues/51")):
@@ -559,9 +567,120 @@ for label, fail in (("comment", "issue comment"), ("source close", "issues/51"))
         write_feature(d, "FEAT-2643-unsigned-fails", unsigned_github())
         with Seams(fail=[fail]) as s:
             out, err, code, te = call_abandon(d, reason_file(tmp), yes=True, close_sources=True)
-        check(f"D-06 unsigned --yes, {label} fails: the dry-run discard only, and exit 1",
-              code == 1 and [e for e in s.events if e[0] == "discard"] == [("discard", True)],
+        check(f"D-06 unsigned --yes, {label} fails: the dry-run discard only, no cleanup, and "
+              "exit 1",
+              code == 1 and [e for e in s.events if e[0] == "discard"] == [("discard", True)]
+              and "clean" not in kinds(s),
               f"code={code} {s.events!r} {out}")
+
+
+# --- DEC-263: _clean_before_discard exits 4 on a failed cleanup and keeps the worktree ------------
+def call_in(fn, *args):
+    out, err = io.StringIO(), io.StringIO()
+    code = None
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            fn(*args)
+        except SystemExit as e:
+            code = e.code
+    return out.getvalue(), err.getvalue(), code
+
+
+def probe_dir(tmp, notes=()):
+    d = feat_dir(tmp, "FEAT-0-probe")
+    write_plan(d, "FEAT-0-probe")
+    write_feature(d, "FEAT-0-probe", unsigned_github())
+    if notes:
+        doc = json.loads(Path(d, "feature.json").read_text(encoding="utf-8"))
+        doc["project_notes"] = list(notes)
+        Path(d, "feature.json").write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    return d
+
+
+def failing_clean(exc, emitted=None):
+    def fake(feature_dir, owner_root, dry_run=False, emit=print):
+        if emitted:
+            emit(f"removed {emitted}")
+        raise exc
+    return fake
+
+
+TARGET = ("harness", "FEAT-0-probe", "/wt/FEAT-0-probe", "feat/FEAT-0-probe")
+DISCARD = ("discard --repo harness --id FEAT-0-probe --expect-worktree /wt/FEAT-0-probe "
+           "--expect-branch feat/FEAT-0-probe")
+WF = gh_sync.working_files
+for label, fake, removed in (
+        ("OSError after one removal", failing_clean(OSError("disk gone"), "/tmp/a"), "/tmp/a"),
+        ("WorkingFilesError", failing_clean(WF.WorkingFilesError("symlinked notes parent")), None)):
+    with tempfile.TemporaryDirectory() as tmp:
+        d = probe_dir(tmp)
+        with mock.patch.object(gh_sync.working_files, "clean", fake):
+            out, err, code = call_in(gh_sync._clean_before_discard, d, TARGET, False)
+    check(f"CL-01 {label}: _clean_before_discard exits 4 naming the landed GitHub writes, the "
+          "discard to run and 'do not re-run abandon'",
+          code == 4 and "the GitHub writes landed, but working-file cleanup failed" in err
+          and DISCARD in err and "do not re-run abandon" in err
+          and (removed is None or f"removed before the failure: {removed}" in err),
+          f"code={code} err={err!r}")
+
+with tempfile.TemporaryDirectory() as tmp:
+    d = probe_dir(tmp, notes=[".harness/notes/grill.md"])
+
+    def no_owner(start):
+        raise gh_sync.feature_corpus.CorpusError("not a checkout")
+
+    with mock.patch.object(gh_sync.feature_corpus, "owner_root", no_owner):
+        out, err, code = call_in(gh_sync._clean_before_discard, d, TARGET, False)
+    check("CL-02 an owner-root lookup failure exits 4 the same way, never a traceback",
+          code == 4 and "not a checkout" in err and DISCARD in err
+          and "do not re-run abandon" in err, f"code={code} err={err!r}")
+
+
+# --- MF-C5-4 (SC-17): the printed discard retry is the authorised command, shell-quoted ---------
+def printed_discard(err):
+    """The argv of the discard command printed on its own line after 'delete both with:'."""
+    lines = err.splitlines()
+    at = next(i for i, line in enumerate(lines) if line.rstrip().endswith("delete both with:"))
+    return shlex.split(lines[at + 1])
+
+
+SPACED = ("harness", "FEAT-0-probe", "/wt/with space/FEAT-0-probe", "feat/FEAT-0-probe")
+for label, target, forced in (("a forced abandon", TARGET, True),
+                              ("a worktree path with a space", SPACED, False)):
+    with tempfile.TemporaryDirectory() as tmp:
+        d = probe_dir(tmp)
+        with mock.patch.object(gh_sync.working_files, "clean", failing_clean(OSError("disk gone"))):
+            out, err, code = call_in(gh_sync._clean_before_discard, d, target, forced)
+    try:
+        argv = printed_discard(err)
+    except (StopIteration, IndexError, ValueError) as exc:
+        argv = repr(exc)
+    want = (["python3", os.path.join(gh_sync._BIN_DIR, "feature-worktree.py"), "discard",
+             "--repo", target[0], "--id", target[1], "--expect-worktree", target[2],
+             "--expect-branch", target[3]] + (["--discard-uncommitted"] if forced else []))
+    check(f"CL-05 {label}: the printed discard retry shlex-parses to the authorised discard argv",
+          code == 4 and argv == want, f"argv={argv!r} err={err!r}")
+
+# --- MF-C5-3 (SC-17): skip-distill's cleanup child fails after the committed decline ------------
+with tempfile.TemporaryDirectory() as tmp:
+    d = probe_dir(tmp)
+    argv = ["clean", "--repo", "harness", "--id", "FEAT-0-probe", "--yes"]
+    events = []
+    with mock.patch.object(gh_sync, "_skip_distill_inputs",
+                           lambda fd, rf: (d, "declined on purpose", False, tmp, argv)), \
+            mock.patch.object(gh_sync, "_record_decline",
+                              lambda *a: events.append(("judgement",))), \
+            mock.patch.object(gh_sync, "_commit_feature_records",
+                              lambda fd, names, msg: events.append(("commit", list(names)))), \
+            mock.patch.object(gh_sync, "_feature_worktree",
+                              lambda a, owner: events.append(("clean", list(a))) or 1):
+        out, err, code = call_in(gh_sync.cmd_skip_distill, d, "reason", True)
+    check("CL-04 skip-distill --yes whose cleanup child exits 1 exits 4 naming the clean retry and "
+          "'do not re-run skip-distill', the decline recorded and committed once",
+          code == 4 and "distill decline was recorded" in err and "exited 1" in err
+          and WF.retry_command(d) in err and "do not re-run skip-distill" in err
+          and events == [("judgement",), ("commit", ["feature.json"]), ("clean", argv)],
+          f"code={code} err={err!r} events={events!r}")
 
 print(f"\n{len(failures)} FAILED" if failures else "\nALL PASSED")
 sys.exit(1 if failures else 0)

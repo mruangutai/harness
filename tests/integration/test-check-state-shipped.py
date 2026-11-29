@@ -63,7 +63,6 @@ WINDOW_PLAN = ("schema: plan/1\nfeature: {fid}\nstatus: done\napproval:\n  statu
                "    execution_mode: team\n    execution_agent: harness-backend-dev\n"
                "    depends_on: []\n    status: done\n    files:\n      - a.py\n"
                "    verify: |\n      true\n    intent: |\n      x\n")
-HANDOFF = "## Next\nbody\n## Trust\nbody\n## Dead ends\nbody\n## Working set\nbody\n"
 
 
 def check(checkout, *args, opens=None, env_extra=None):
@@ -326,32 +325,22 @@ class PullRequestWindow(Case):
     """SC-07: a feature at done that is absent from the default branch has not shipped. It is a
     full subject with every check a review feature gets; a landed done feature is not."""
 
-    def window_clone(self, notes):
+    def window_clone(self):
         clone = self.fx.clone()
-        files = feature_files(WINDOW, WINDOW_PLAN)
-        for seam in notes:
-            files[f".harness/harness/features/{WINDOW}/notes/handoff-{seam}.md"] = HANDOFF
-        F.write_files(clone, files)
+        F.write_files(clone, feature_files(WINDOW, WINDOW_PLAN))
         for args in (["checkout", "-q", "-b", f"feat/{WINDOW}"], ["add", "-A"],
                      ["commit", "-q", "-m", "finalize on the feature branch"]):
             G.git(clone, *args)
         return clone
 
     def test_a_done_feature_absent_from_main_is_a_full_subject(self):
-        _code, out = check(self.window_clone(("plan", "build", "validate")), "--feature", WINDOW)
+        _code, out = check(self.window_clone(), "--feature", WINDOW)
         self.assertNotIn(NOTE.format(fid=WINDOW), out)
         self.assertTrue(naming(out, WINDOW), "its rows ran and named it (the unsigned BRIEF)\n" + out)
 
-    def test_the_pr_window_owes_only_the_missing_validate_handoff(self):
-        _code, out = check(self.window_clone(("plan", "build")), "--feature", WINDOW)
-        missing = [l for l in out.splitlines() if "VIOLATION" in l and WINDOW in l
-                   and "notes/handoff-" in l and "is missing" in l]
-        self.assertEqual(len(missing), 1, out)
-        self.assertIn("handoff-validate.md", missing[0])
-
     def test_a_landed_done_feature_still_gets_the_note_and_exits_clean(self):
         self.commit(feature_files(SHIPPED, STRICT_VALID_DONE), "landed")
-        code, out = check(self.window_clone(("plan", "build", "validate")), "--feature", SHIPPED)
+        code, out = check(self.window_clone(), "--feature", SHIPPED)
         self.assertEqual(code, 0, out)
         self.assertIn(NOTE.format(fid=SHIPPED), out)
 

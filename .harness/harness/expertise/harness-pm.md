@@ -34,4 +34,6 @@
 ## Outcomes (max 10)
 - O-01: WHEN running a Harness gate suite as grading evidence DO clear HARNESS_AGENT_TYPE from the environment first: a pm-typed shell makes plan-merge refuse sign-approval and the plan-merge integration file returns ten FAILs that read exactly like a regression. Treat any failure naming your own persona as contamination.
 - O-02: WHEN proving a gate's behaviour across refs or running mutants DO work in git archives outside the tree (candidate overlaying only HEAD's bin and tests), node_modules symlinked, HARNESS_PROJECT_DIR set to each: bash-write-guard refuses in-tree mutation, and archives vary only the code.
+- O-03: WHEN probing an old blob of bash-write-guard.py DO patch runpy.run_path: its bootstrap re-runs __file__ through harness_boundary.run_hook_body, so swapping only the executed source runs the tip body and every case reads green. Preloading sys.modules suffices for in-process siblings.
+- O-04: WHEN a main merge renumbers this branch's DEC DO replace per citation, never blanket: a blanket old-to-new swap also rewrites main's own citations of that number, and index regeneration stays green, so only a per-citation check of the old number against origin/main catches it.
 ## Open (max 5)

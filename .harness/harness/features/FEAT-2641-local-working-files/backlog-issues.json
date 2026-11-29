@@ -1,0 +1,62 @@
+{
+  "enhancement:Bind ship's validation precondition to pin-verified evidence (B-1, OQ-SHIP)": {
+    "number": 2749,
+    "typed": true
+  },
+  "bug:Linked-worktree plan-route receipts read the owner checkout's team-config (B-2)": {
+    "number": 2750,
+    "typed": true
+  },
+  "chore:test-no-distribution case6 checks only the literal HARNESS_PROJECT_DIR token (B-3)": {
+    "number": 2751,
+    "typed": true
+  },
+  "bug:YieldTool 30 s timeout hit repeatedly by code-reviewer yields (B-4, priority)": {
+    "number": 2752,
+    "typed": true
+  },
+  "bug:bash-write-guard FEAT-30 --force refusal skips git global options (B-5)": {
+    "number": 2753,
+    "typed": true
+  },
+  "bug:bash-write-guard REQ-04 HEAD-mover check misses env-prefixed git (B-6)": {
+    "number": 2754,
+    "typed": true
+  },
+  "bug:REQ-04 refuses subcommand-less git such as --version (B-7)": {
+    "number": 2755,
+    "typed": true
+  },
+  "bug:T-11 closed global-option set refuses --no-literal-pathspecs and spaced --shallow-file (B-8)": {
+    "number": 2756,
+    "typed": true
+  },
+  "bug:merge-gate refuses PRs over 300 files; fall back to paginated files API (B-9)": {
+    "number": 2757,
+    "typed": true
+  },
+  "bug:post-merge-sweep review publisher follows ancestor symlinks (B-10, SEC-2, priority)": {
+    "number": 2758,
+    "typed": true
+  },
+  "bug:post-merge-sweep clean step inherits HARNESS_PROJECT_DIR, duplicates review on retry, names no retry (B-11)": {
+    "number": 2759,
+    "typed": true
+  },
+  "bug:shipped.py committed-blob reads unchecked for tree mode (B-12, SEC-C6-2)": {
+    "number": 2760,
+    "typed": true
+  },
+  "bug:shipped.py plan path admits newline names, desyncing cat-file batch framing (B-13, SEC-C6-3)": {
+    "number": 2761,
+    "typed": true
+  },
+  "bug:shipped ref lookup accepts case-variant symrefs and lossy-decoded targets (B-14, MF-C9-1/2)": {
+    "number": 2762,
+    "typed": true
+  },
+  "bug:validator-lead spawn allowlist refuses DEC-206 non-harness reader wraps (B-15)": {
+    "number": 2763,
+    "typed": true
+  }
+}

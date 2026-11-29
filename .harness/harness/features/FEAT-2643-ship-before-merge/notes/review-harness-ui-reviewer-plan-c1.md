@@ -1,1 +1,0 @@
-Mode A — out of scope: `plan.yaml` T-01–T-03 change CLI output, automation, and documentation, but no visual UI or GitHub board layout; `DESIGN.md`, visual accessibility, and light/dark parity are not applicable.

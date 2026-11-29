@@ -12,6 +12,10 @@ Every doubt — no git checkout, no default branch, no ref, no blob, a git error
 is "not shipped", and the feature keeps every check. HEAD and the index are never read: a pull
 request's merge-ref checkout tracks the feature at `done` before it merges.
 
+`landed_commits` is that default-branch half alone, from committed bytes only, for any station:
+`feature-worktree.py clean` authorises cleanup from it and reads the same commits' feature.json
+through `committed_text` (DEC-263).
+
 No json, yaml or harness_yaml load happens here: the station is one line of text.
 """
 import os
@@ -36,7 +40,11 @@ _STATUS_LINE = re.compile(r"^status:[ \t]*(['\"]?)([A-Za-z][\w-]*)\1[ \t]*(?:#.*
 _PLAN_PATH = re.compile(r"^\.harness/(?:[^/]+/)?features/[^/]+/plan\.yaml$")
 
 # (top level, ref) -> (commit, {repo-relative plan.yaml path: station}), or None when the ref
-# does not resolve. One ls-tree and one cat-file --batch per entry, whatever the feature count.
+# exists in no form, loose, packed or symbolic. A ref that exists but does not resolve to a
+# commit (dangling, a symbolic ref to a missing target, unreadable, not a commit), or whose read
+# FAILED, is (None, {}): it resolves and reads no station, so it can never be mistaken for an
+# absent ref (OQ-C6-SHIPPED, MF-C7-2, MF-C8-1). One ls-tree and one cat-file --batch per entry,
+# whatever the feature count.
 _SNAPSHOTS = {}
 # directory holding feature directories -> its git top level (realpath), or None.
 _TOPS = {}
@@ -90,14 +98,64 @@ def cache_clear():
     _BRANCH.clear()
 
 
-def _git(cwd, args, stdin=None):
-    """git's stdout bytes, or None on a non-zero exit, a launch failure or a timeout."""
+def _run(cwd, args, stdin=None):
+    """git's CompletedProcess (bytes), or None on a launch failure or a timeout."""
     try:
-        r = subprocess.run(["git", *args], cwd=cwd, input=stdin, capture_output=True,
-                           timeout=_GIT_TIMEOUT)
+        return subprocess.run(["git", *args], cwd=cwd, input=stdin, capture_output=True,
+                              timeout=_GIT_TIMEOUT)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
-    return r.stdout if r.returncode == 0 else None
+
+
+def _git(cwd, args, stdin=None):
+    """git's stdout bytes, or None on a non-zero exit, a launch failure or a timeout."""
+    r = _run(cwd, args, stdin)
+    return r.stdout if r is not None and r.returncode == 0 else None
+
+
+# git's own bound on a chain of symbolic refs.
+_SYMREF_DEPTH = 5
+
+
+def _symbolic_target(top, ref):
+    """The ref `ref` names symbolically; None when it is not symbolic, direct or absent
+    (`symbolic-ref -q` exits 1 and says nothing); "" when reading it failed: an unreadable ref
+    or ref directory, a malformed or looping ref."""
+    r = _run(top, ["symbolic-ref", "-q", ref])
+    if r is None or r.stderr.strip() or r.returncode not in (0, 1):
+        return ""
+    return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else None
+
+
+def _direct_commit(top, ref):
+    """The commit the direct (loose or packed) ref `ref` names; None when none of exactly that
+    name exists; "" when its object is not a commit or a read failed. for-each-ref names a
+    dangling direct ref and warns on an unreadable one; it omits a symbolic ref whose target is
+    missing, which is why _ref_commit asks symbolic-ref first."""
+    r = _run(top, ["for-each-ref", "--format=%(refname)%00%(objectname)", ref])
+    if r is None or r.returncode != 0 or r.stderr.strip():
+        return ""
+    want = ref.encode("utf-8") + b"\0"
+    found = [line[len(want):] for line in r.stdout.splitlines() if line.startswith(want)]
+    if not found:
+        return None
+    out = _git(top, ["rev-parse", "--verify", "-q", found[0].decode("ascii", "replace")
+                     + "^{commit}"])
+    return out.decode("ascii", "replace").strip() if out else ""
+
+
+def _ref_commit(top, ref, depth=0):
+    """The commit the full ref name `ref` names; None only when no ref of exactly that name
+    exists in any form; "" when it exists but does not resolve to a commit, or a read failed. A
+    symbolic ref resolves through its target by the same exact lookup, and a missing target
+    refuses. Never rev-parse's DWIM, which reads a missing ref and a dangling one alike and
+    falls back to other namespaces (MF-C7-2, MF-C8-1)."""
+    target = _symbolic_target(top, ref)
+    if target is None:
+        return _direct_commit(top, ref)
+    if not target.startswith("refs/") or depth >= _SYMREF_DEPTH:
+        return ""
+    return _ref_commit(top, target, depth + 1) or ""
 
 
 def _top_level(feature_dir):
@@ -139,20 +197,20 @@ def _parse_batch(out, paths):
 
 
 def _load_snapshot(top, ref):
-    """{plan path: station} at `ref`, or None when the ref does not resolve."""
-    commit = _git(top, ["rev-parse", "--verify", "-q", ref + "^{commit}"])
-    if commit is None:
-        return None
-    commit = commit.decode("ascii", "replace").strip()
+    """(commit, {plan path: station}) at `ref`; None when the ref does not resolve; (None, {})
+    when reading it failed."""
+    commit = _ref_commit(top, ref)
+    if not commit:
+        return None if commit is None else (None, {})
     listing = _git(top, ["ls-tree", "-r", "--name-only", "-z", commit, "--", ".harness"])
     if listing is None:
-        return {}
+        return commit, {}
     paths = [p for p in listing.decode("utf-8", "replace").split("\0") if _PLAN_PATH.match(p)]
     if not paths:
-        return {}
+        return commit, {}
     request = "".join(f"{commit}:{p}\n" for p in paths).encode("utf-8")
     out = _git(top, ["cat-file", "--batch"], stdin=request)
-    return {} if out is None else _parse_batch(out, paths)
+    return commit, ({} if out is None else _parse_batch(out, paths))
 
 
 def _snapshot(top, ref):
@@ -162,13 +220,48 @@ def _snapshot(top, ref):
     return _SNAPSHOTS[key]
 
 
-def _default_branch_reads_done(top, rel, branch):
-    """Whether every resolving default-branch ref reads `done` at `rel`: the remote-tracking ref
-    and the local branch both, when both resolve; False when neither does."""
-    snaps = [_snapshot(top, ref) for ref in (f"refs/remotes/origin/{branch}",
-                                             f"refs/heads/{branch}")]
-    resolved = [s for s in snaps if s is not None]
-    return bool(resolved) and all(stations.get(rel) == "done" for stations in resolved)
+def _default_refs(branch):
+    """The default branch's refs, the remote-tracking ref then the local branch."""
+    return (f"refs/remotes/origin/{branch}", f"refs/heads/{branch}")
+
+
+def landed_commits(top, rel, station, branch):
+    """The default-branch commits whose committed plan.yaml at `rel` (repo-relative, "/"-separated)
+    reads `station`: one per existing ref, the remote-tracking ref then the local branch, when
+    every existing ref resolves and reads it; [] otherwise, and when neither exists. Committed
+    bytes only: the working tree, HEAD and the index are never read."""
+    present = [s for s in (_snapshot(top, ref) for ref in _default_refs(branch)) if s is not None]
+    if not present or any(stations.get(rel) != station for _commit, stations in present):
+        return []
+    return [commit for commit, _stations in present]
+
+
+def ref_readings(top, rel, branch):
+    """[(ref, what it says)] for each default-branch ref, from the snapshots landed_commits
+    reads, so a refusal names its cause: "is absent", "does not resolve to a commit", "lacks
+    <rel>" or "reads <station>"."""
+    readings = []
+    for ref in _default_refs(branch):
+        snap = _snapshot(top, ref)
+        if snap is None:
+            says = "is absent"
+        elif snap[0] is None:
+            says = "does not resolve to a commit"
+        elif rel not in snap[1]:
+            says = f"lacks {rel}"
+        else:
+            says = f"reads {snap[1][rel] or 'no single status line'}"
+        readings.append((ref, says))
+    return readings
+
+
+def committed_text(top, commit, rel):
+    """The UTF-8 text of the blob at `rel` in `commit`, or None when it is absent or undecodable."""
+    blob = _git(top, ["cat-file", "blob", f"{commit}:{rel}"])
+    try:
+        return None if blob is None else blob.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
 
 
 def is_shipped(feature_dir):
@@ -180,5 +273,5 @@ def is_shipped(feature_dir):
     if top is None or branch is None:
         return False
     plan = os.path.realpath(os.path.join(feature_dir, "plan.yaml"))
-    return _default_branch_reads_done(top, os.path.relpath(plan, top).replace(os.sep, "/"),
-                                      branch)
+    return bool(landed_commits(top, os.path.relpath(plan, top).replace(os.sep, "/"), "done",
+                               branch))

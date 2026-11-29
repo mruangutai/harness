@@ -24,10 +24,10 @@ import tempfile
 import yaml
 
 from gh_sync_support import (
-    FAKE_GH, FAKE_GH_SHIP, FAKE_GH_STATIONS, add_plan_station, calls, check, edits_to, head,
-    install_gh, label_create_fails, land_on_main, on_feature_branch, read_feature_json,
-    read_plan_station, report, ship_env, stage, stage_ship, stage_station, write_feature_json,
-    write_validate_handoff)
+    FAKE_GH, FAKE_GH_SHIP, FAKE_GH_STATIONS, add_plan_station, calls, check, edits_to,
+    head, install_gh, label_create_fails, land_on_main, on_feature_branch, read_feature_json,
+    read_plan_station, report, ship_env, stage, stage_ship, stage_station, stage_working_files,
+    working_dirs_present, write_feature_json, write_validate_handoff)
 from gh_sync_support import run as _run
 from harness_config_support import write_config
 
@@ -83,7 +83,7 @@ def _signed(tmp, name, script=FAKE_GH_STATIONS, sources=None):
 
 
 def _sc19_runs_fixture(tmp):
-    """A signed record with tracked runs/ files, on its recorded branch."""
+    """A signed record with a runs/ file, on its recorded branch."""
     install_gh(tmp, FAKE_GH_STATIONS)
     feat = stage_station(tmp, "FEAT-19-commit", [("T-01", "pending")], issues={"T-01": 41},
                          parent=40, milestone=7)
@@ -107,10 +107,11 @@ def _sc19_one_commit():
         r = _abandon_yes(tmp, feat, reason)
         changed = sorted(_git(tmp, "diff", "--name-only", before, "HEAD").split())
         rel = os.path.relpath(feat, tmp)
-        check("SC-19: abandon --yes leaves exactly one new commit holding plan.yaml and the "
-              "runs/ files",
+        check("SC-19: abandon --yes leaves exactly one new commit holding plan.yaml alone and "
+              "removes no runs/ file (the sweep cleans after the merge, DEC-263)",
               r.returncode == 0 and _git(tmp, "rev-parse", "HEAD~1").strip() == before
-              and changed == [f"{rel}/plan.yaml", f"{rel}/runs/r1/shot.webp"],
+              and changed == [f"{rel}/plan.yaml"]
+              and os.path.isfile(os.path.join(feat, "runs", "r1", "shot.webp")),
               f"rc={r.returncode} changed={changed} out={r.stdout[-400:]!r}")
         check("SC-19: plan.yaml reads abandoned at HEAD and the feature directory is clean",
               "status: abandoned" in _git(tmp, "show", f"HEAD:{rel}/plan.yaml")
@@ -128,11 +129,11 @@ def _sc19_refused_station():
         before = head(tmp)
         r = _abandon_yes(tmp, feat, reason)
         check("SC-19: when the station write is refused (F1), HEAD is unchanged",
-              head(tmp) == before and "not pruned" in r.stdout, r.stdout + r.stderr)
+              head(tmp) == before and "nothing was committed" in r.stdout, r.stdout + r.stderr)
 
 
 def sc19_commit_cases():
-    """SC-19: post-signature abandon commits plan.yaml and runs/ on the feature branch."""
+    """SC-19: post-signature abandon commits plan.yaml alone on the feature branch."""
     _sc19_one_commit()
     _sc19_refused_station()
 
@@ -355,8 +356,7 @@ def main():
                     "attached": ["T-01", "T-02", "T-03"],
                     "issues": {"T-01": 41, "T-02": 42, "T-03": 43}},
         )
-        # F1 (BUG-2161 c1): runs/ is pruned only once the station reads abandoned, so this
-        # fixture needs the plan.yaml the station is written to.
+        # F1 (BUG-2161 c1): the station is written to plan.yaml, so this fixture needs one.
         add_plan_station(featA, "FEAT-06-abandon-adopted")
         reasonA = os.path.join(tmpA, "reason.txt")
         open(reasonA, "w").write("budget cut — deprioritized this quarter")
@@ -366,9 +366,11 @@ def main():
         noteA = os.path.join(featA, "abandon-note.md")
         open(noteA, "w").write("kept\n")
         r = run(["abandon", featA, "--reason-file", reasonA, "--yes"], tmpA)
-        check("abandon --yes removes the feature's runs/ evidence (#1996)",
-              not os.path.exists(runsA) and "removed runs/validate-c1-validator" in r.stdout, r.stdout + r.stderr)
-        check("abandon prunes only runs/: the feature's notes stay", os.path.exists(noteA) and os.path.exists(os.path.join(featA, "feature.json")))
+        check("abandon --yes after signature removes no working file: runs/ stays until the "
+              "post-merge sweep cleans (DEC-263)",
+              os.path.isdir(runsA) and "gh-sync: removed" not in r.stdout, r.stdout + r.stderr)
+        check("abandon leaves the feature's other files in place",
+              os.path.exists(noteA) and os.path.exists(os.path.join(featA, "feature.json")))
         logA = calls(tmpA)
         patchedA = [l for l in logA if "api -X PATCH" in l and "issues/" in l and "state_reason=not_planned" in l]
         check("abandon closes 3 subs not_planned",
@@ -571,7 +573,6 @@ def main():
         `plan-merge.py set-feature-station`, which needs a plan on disk to write to — a fixture with
         only a feature.json makes those paths print "absent" and record nothing, which is a
         different case from the one every caller here means."""
-        write_validate_handoff(os.path.dirname(path))
         with open(os.path.join(os.path.dirname(path), "plan.yaml"), "w", encoding="utf-8") as f:
             f.write(f"schema: plan/1\nfeature: {feat_name}\nstatus: {str(status).lower()}\n"
                     f"tasks:\n  - id: T-01\n    title: t\n    change_type: logic\n"
@@ -585,7 +586,7 @@ def main():
             review_sha="none",
             cycles_used=1,
             max_total_cycles=10,
-            runs=[],
+            runs=[{"id": "validate-c0-validator", "squad": "validator", "verdict": "PASS"}],
             github={"milestone": 7, "parent": 41, "parent_origin": "created",
                     "attached": ["T-01"], "issues": {"T-01": issue_num}},
         )
@@ -677,8 +678,11 @@ def main():
         featA1, reasonA1 = _abandon_fixture(tmpA1)
         os.makedirs(os.path.join(featA1, "runs", "validate-c1-validator", "ui"))
         r = run(["abandon", featA1, "--reason-file", reasonA1], tmpA1)
-        check("abandon dry run: names the runs/ it would remove and leaves it (#1996)",
-              os.path.isdir(os.path.join(featA1, "runs", "validate-c1-validator")) and "would remove runs/validate-c1-validator" in r.stdout, r.stdout)
+        check("abandon dry run: removes nothing and says the post-merge sweep removes the "
+              "working files (DEC-263)",
+              os.path.isdir(os.path.join(featA1, "runs", "validate-c1-validator"))
+              and "gh-sync: would remove" not in r.stdout
+              and "post-merge sweep removes them" in r.stdout, r.stdout)
         logA1 = calls(tmpA1)
         wouldA1 = [l for l in r.stdout.splitlines() if l.startswith("gh-sync: would ")]
         check("abandon dry run: exits 0", r.returncode == 0, r.stdout + r.stderr)
@@ -1076,8 +1080,10 @@ def main():
               str(calls(tmpS2)))
         check("close-sources dry run: every byte of the feature directory — plan, feature.json "
               "and runs/ — is unchanged", _snapshot(featS2) == snapS2, "snapshot differs")
-        check("close-sources dry run: names the runs/ it would remove",
-              "would remove runs/validate-c1-validator" in r.stdout, r.stdout)
+        check("close-sources dry run: names no removal; the post-merge sweep removes the working "
+              "files (DEC-263)",
+              "gh-sync: would remove" not in r.stdout
+              and "post-merge sweep removes them" in r.stdout, r.stdout)
 
     # --- a source that is ALSO a task issue: the reason is posted on it, and it closes once ---------
     with tempfile.TemporaryDirectory() as tmpO:
@@ -1192,14 +1198,12 @@ def main():
                   all(v not in (None, False, []) for v in opsU1.values()), str(logU1))
         check("unopened + close-sources: the stale mirror's #99 is never touched",
               not _src_touched(logU1, 99), str(logU1))
-        check("unopened + close-sources: records abandoned and prunes runs/",
-              read_plan_station(featU1) == "abandoned" and not os.path.exists(os.path.join(featU1, "runs")),
-              read_plan_station(featU1))
-        check("unopened + close-sources: the station is recorded BEFORE runs/ is pruned",
-              "plan.yaml station -> abandoned" in r.stdout
-              and "removed runs/validate-c1-validator" in r.stdout
-              and r.stdout.index("plan.yaml station -> abandoned")
-              < r.stdout.index("removed runs/validate-c1-validator"), r.stdout)
+        check("unopened + close-sources: records abandoned and removes no runs/ file (the record "
+              "is not durable until it merges, DEC-263)",
+              read_plan_station(featU1) == "abandoned"
+              and os.path.isfile(os.path.join(runsU1, "shot.webp"))
+              and "plan.yaml station -> abandoned" in r.stdout and "gh-sync: removed" not in r.stdout,
+              r.stdout)
         afterU1 = _snapshot(featU1)
         check("unopened + close-sources: every other artifact — feature.json and the plan's "
               "source list — is preserved",
@@ -1212,10 +1216,11 @@ def main():
         os.makedirs(os.path.join(featU2, "runs", "validate-c1-validator"))
         r = run(["abandon", featU2, "--reason-file", reasonU2, "--yes"], tmpU2, _env(tmpU2))
         logU2 = calls(tmpU2)
-        check("unopened + --yes only: records abandoned, prunes runs/, and makes ZERO remote "
+        check("unopened + --yes only: records abandoned, removes nothing, and makes ZERO remote "
               "writes (sources untouched without --close-sources)",
               r.returncode == 0 and read_plan_station(featU2) == "abandoned"
-              and not os.path.exists(os.path.join(featU2, "runs")) and _remote_writes(logU2) == [],
+              and os.path.isdir(os.path.join(featU2, "runs", "validate-c1-validator"))
+              and _remote_writes(logU2) == [],
               r.stdout + r.stderr + str(logU2))
 
     with tempfile.TemporaryDirectory() as tmpU3:
@@ -1255,11 +1260,9 @@ def main():
                   open(planA7, "rb").read() == before_bytes
                   and os.stat(planA7).st_mtime_ns == before_mtime
                   and "plan.yaml station" not in r.stdout, r.stdout)
-            check("already abandoned, %s: runs/ is gone afterwards" % labelA,
-                  not os.path.exists(os.path.join(featA7, "runs")), r.stdout)
-            if withRunsA:
-                check("already abandoned, retained runs/: it is pruned and named",
-                      "removed runs/validate-c1-validator" in r.stdout, r.stdout)
+            check("already abandoned, %s: runs/ is left as it was and nothing is removed" % labelA,
+                  os.path.exists(os.path.join(featA7, "runs")) == withRunsA
+                  and "gh-sync: removed" not in r.stdout, r.stdout)
 
     with tempfile.TemporaryDirectory() as tmpA8:
         featA8, reasonA8 = _src_fixture(tmpA8, "FEAT-2161-reentry-bare", opened=False,
@@ -1288,10 +1291,10 @@ def main():
         check("failed source close: #51 gets no backlog or label write (the close came first)",
               _src_ops(logF1, 51)["backlog"] is None and not _src_ops(logF1, 51)["label"],
               str(logF1))
-        check("failed source close: the parent, station and runs/ prune still finish",
+        check("failed source close: the parent and station still finish, and runs/ stays",
               any(re.search(r"\bissues/40 -f state=closed", l) for l in logF1)
               and read_plan_station(featF1) == "abandoned"
-              and not os.path.exists(os.path.join(featF1, "runs")), r.stdout)
+              and os.path.isdir(os.path.join(featF1, "runs")), r.stdout)
 
     with tempfile.TemporaryDirectory() as tmpF2:
         featF2, reasonF2 = _src_fixture(
@@ -1353,20 +1356,58 @@ def main():
                   and all(v not in (None, False, []) for v in _src_ops(logGP, 52).values()),
                   r.stdout + r.stderr + str(logGP))
 
-    # --- F1: a refused station write must leave runs/ in place and report the gap ------------------
+    # --- F1: a refused station write must leave every working file in place and report the gap --
     with tempfile.TemporaryDirectory() as tmpP:
         featP, reasonP = _src_fixture(tmpP, "FEAT-2161-station-refused", opened=False, sources=())
         os.remove(os.path.join(featP, "plan.yaml"))
         runsP = os.path.join(featP, "runs", "validate-c1-validator")
         os.makedirs(runsP)
         open(os.path.join(runsP, "shot.webp"), "wb").write(b"RIFF")
+        stage_working_files(featP)
         r = run(["abandon", featP, "--reason-file", reasonP, "--yes"], tmpP, _env(tmpP))
-        check("station write refused (plan.yaml absent): runs/ is preserved, nothing is pruned, "
-              "no plan.yaml appears, and the gap is reported",
+        check("station write refused (plan.yaml absent): every working file is preserved, nothing "
+              "is removed or committed, no plan.yaml appears, and the gap is reported",
               os.path.isfile(os.path.join(runsP, "shot.webp"))
-              and "removed runs/" not in r.stdout and "not pruned" in r.stdout
+              and working_dirs_present(featP) == ["notes", "runs", "observations"]
+              and "gh-sync: removed" not in r.stdout and "nothing was committed" in r.stdout
               and "gh-sync: FAILED" in r.stdout
               and not os.path.exists(os.path.join(featP, "plan.yaml")), r.stdout + r.stderr)
+
+    # --- DEC-263: a post-signature abandon removes no working file; the post-merge sweep does ----
+    def _wf_fixture(tmp, name, script=FAKE_GH_STATIONS):
+        """A git-initialised owner carrying the harness marker, a feature with notes/, runs/ and
+        observations/, a project note its project_notes lists and an unlisted one beside it."""
+        install_gh(tmp, script)
+        feat = stage_station(tmp, name, [("T-01", "ready")], issues={"T-01": 41}, parent=40,
+                             milestone=7)
+        subprocess.run(["git", "init", "-q", "-b", "main", tmp], check=True)
+        open(os.path.join(tmp, ".harness", "team-config.yaml"), "w").write("teams: []\n")
+        notes = stage_working_files(feat, tmp, listed=("grill.md",), unlisted=("spike.md",))
+        reason = os.path.join(tmp, "reason.txt")
+        open(reason, "w").write("source ticket is obsolete")
+        return feat, reason, notes
+
+    def _all_kept(feat, notes):
+        return (working_dirs_present(feat) == ["notes", "runs", "observations"]
+                and os.path.isfile(notes["grill.md"]) and os.path.isfile(notes["spike.md"]))
+
+    with tempfile.TemporaryDirectory() as tmpW1:
+        featW1, reasonW1, notesW1 = _wf_fixture(tmpW1, "FEAT-2641-abandon-clean")
+        r = run(["abandon", featW1, "--reason-file", reasonW1, "--yes"], tmpW1, _env(tmpW1))
+        check("DEC-263: abandon --yes after signature records abandoned and removes no working "
+              "file and no project note",
+              r.returncode == 0 and read_plan_station(featW1) == "abandoned"
+              and _all_kept(featW1, notesW1) and "gh-sync: removed" not in r.stdout,
+              r.stdout + r.stderr)
+
+    with tempfile.TemporaryDirectory() as tmpW2:
+        featW2, reasonW2, notesW2 = _wf_fixture(tmpW2, "FEAT-2641-abandon-dry")
+        r = run(["abandon", featW2, "--reason-file", reasonW2], tmpW2, _env(tmpW2))
+        check("DEC-263: the post-signature abandon dry run removes nothing and names the "
+              "post-merge sweep as the cleanup",
+              r.returncode == 0 and _all_kept(featW2, notesW2)
+              and "gh-sync: would remove" not in r.stdout
+              and "post-merge sweep removes them" in r.stdout, r.stdout + r.stderr)
 
     # --- --close-sources belongs to abandon alone ---------------------------------------------------
     with tempfile.TemporaryDirectory() as tmpX:

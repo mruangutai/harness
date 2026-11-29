@@ -14,7 +14,6 @@ sorted, and a case asserts that rather than leaving it to the platform.
 """
 import integration_support  # noqa: F401  sys.path seam: bin/ and tests/
 import json
-import hashlib
 import os
 import re
 import subprocess
@@ -101,19 +100,21 @@ with tempfile.TemporaryDirectory() as tmp:
     check("--list exits 0 and executes nothing (no VIOLATION or note rows)",
           code == 0 and "VIOLATION" not in out and "note " not in out and not err.strip(),
           f"code={code} err={err[-200:]!r}")
-    check("--list names every active row once, in table order, INV-35 first and INV-51 the last "
-          "active row (eight retired rows follow the active ones)",
-          rows and rows[0] == "INV-35" and rows[-9] == "INV-51" and len(rows) == len(set(rows)),
+    retired = ["INV-2", "INV-5", "INV-9", "INV-10", "INV-13", "INV-28", "INV-30", "INV-8", "INV-12",
+               "INV-15", "INV-16", "INV-17", "INV-18", "INV-36", "INV-43", "INV-46", "INV-47",
+               "INV-51", "INV-44"]
+    check("--list names every active row once, in table order, INV-35 first and INV-40 last "
+          "(INV-44 and INV-51 are retired, listed among the retired rows)",
+          rows and rows[0] == "INV-35" and rows[-(len(retired) + 1)] == "INV-40"
+          and len(rows) == len(set(rows)),
           f"rows={rows}")
-    check("every row is an INV-N identity — the OMP port check is INV-45, the digest-verdict "
-          "cross-check INV-46 (ruling 2026-09-21)",
-          all(re.match(r"^INV-\d+$", r) for r in rows) and "INV-45" in rows and "INV-46" in rows
-          and rows.index("INV-46") == rows.index("INV-15") + 1, f"rows={rows}")
-    retired = ("INV-2", "INV-5", "INV-9", "INV-10", "INV-13", "INV-28", "INV-30", "INV-44")
+    check("every row is an INV-N identity — the OMP port check is INV-45 (ruling 2026-09-21)",
+          all(re.match(r"^INV-\d+$", r) for r in rows) and "INV-45" in rows, f"rows={rows}")
     check("--list carries the retired numbers, marked retired, never as runnable rows",
-          tuple(rows[-8:]) == retired
-          and all("retired" in l for l in out.splitlines() if l.startswith(tuple(r + " " for r in retired))),
-          out[-800:])
+          rows[-len(retired):] == retired
+          and all("retired" in l for l in out.splitlines()
+                  if l.split()[:1] and l.split()[0] in retired),
+          out[-1200:])
     check("--list shows each row's scope, reads and authority",
           re.search(r"^INV-26\s+repo\s+.*gh:board", out, re.M) is not None
           and re.search(r"^\s+DEC-203\s+the board agrees", out, re.M) is not None,
@@ -218,62 +219,26 @@ with tempfile.TemporaryDirectory() as tmp:
     check("--changed maps a dirty BRIEF.md to the rows that read it, scoped to that feature",
           code == 1 and out.count(NO_APPROVAL) == 1 and "FEAT-B-second" in out
           and "FEAT-A-first" not in out and "approval is pending" not in out, out)
-    commit_all(tmp, "brief", git=checked_git)
-    new = os.path.join(feature_dir(tmp, "FEAT-A-first"), "notes")
-    os.makedirs(new)
-    with open(os.path.join(new, "handoff-plan.md"), "w") as f:
-        f.write("# Handoff — seq-1\n## Next\nx\n## Trust\nx\n## Dead ends\nx\n## Working set\nx\n## Done when\nx\n")
-    code, out, err = run(tmp, "--changed")
-    check("--changed sees an UNTRACKED file and selects the rows that read handoff notes, for that feature only",
-          "FEAT-A-first" in out and "FEAT-B-second" not in out and "handoff-plan.md" in out
-          and NO_APPROVAL not in out, f"code={code} {out}")
     code, out, err = run(tmp, "--changed", "--only", "INV-19")
     check("--changed intersects with --only: a selected row that reads nothing dirty runs nothing (silent)",
           code == 0 and out == "", f"code={code} out={out!r}")
 
 
-def evidence_run(raw):
-    """A feature.json run whose lead-digest cycle evidence is cycle-evidence.data hashing `raw`."""
-    return [{"id": "R", "squad": "product", "verdict": "FAIL", "cycles_used": 0,
-             "cycle_evidence": {"source": "lead-digest", "path": "cycle-evidence.data",
-                                "sha256": hashlib.sha256(raw).hexdigest()}}]
-
-
-EVIDENCE = b"```yaml\nVERDICT: FAIL\nDIGEST: {cycles_used: 0}\nartifact: cycle-evidence.data\n```\n"
-
 with tempfile.TemporaryDirectory() as tmp:
     two_feature_tree(tmp)
-    with open(os.path.join(feature_dir(tmp, "FEAT-A-first"), "cycle-evidence.data"), "wb") as target:
-        target.write(EVIDENCE)
-    patch_feature(tmp, "FEAT-A-first", runs=evidence_run(EVIDENCE))
-    patch_feature(tmp, "FEAT-B-second", runs=evidence_run(b"other bytes\n"))
+    # FEAT-B-second's plan.yaml lives in FEAT-A-first until the rename moves it home.
+    os.remove(os.path.join(feature_dir(tmp, "FEAT-B-second"), "plan.yaml"))
+    with open(os.path.join(feature_dir(tmp, "FEAT-A-first"), "plan.yaml"), "w") as f:
+        f.write(PLAN_PENDING.format(feat="FEAT-B-second"))
     quiet_repo(tmp)
-    git(tmp, "mv", os.path.relpath(os.path.join(feature_dir(tmp, "FEAT-A-first"), "cycle-evidence.data"), tmp),
-        os.path.relpath(os.path.join(feature_dir(tmp, "FEAT-B-second"), "cycle-evidence.data"), tmp))
-    code, out, err = run(tmp, "--changed", "--only", "INV-7")
-    lines = out.splitlines()
-    check("--changed handles a RENAME pair: the source side selects FEAT-A-first (its evidence is gone)",
-          code == 1 and any("FEAT-A-first" in l for l in lines), f"code={code} {out} {err}")
-    check("--changed handles a RENAME pair: the destination side selects FEAT-B-second (hash does not match)",
-          any("FEAT-B-second" in l and "hash does not match" in l for l in lines), f"code={code} {out} {err}")
-
-with tempfile.TemporaryDirectory() as tmp:
-    two_feature_tree(tmp)
-    evidence = os.path.join(feature_dir(tmp, "FEAT-A-first"), "cycle-evidence.data")
-    raw = b"```yaml\nVERDICT: FAIL\nDIGEST: {cycles_used: 0}\nartifact: cycle-evidence.data\n```\n"
-    with open(evidence, "wb") as target:
-        target.write(raw)
-    patch_feature(tmp, "FEAT-A-first",
-                  runs=[{"id": "R", "squad": "product", "verdict": "FAIL", "cycles_used": 0,
-                         "cycle_evidence": {"source": "lead-digest", "path": "cycle-evidence.data",
-                                            "sha256": hashlib.sha256(raw).hexdigest()}}])
-    quiet_repo(tmp)
-    with open(evidence, "ab") as target:
-        target.write(b"changed bytes\n")
-    code, out, err = run(tmp, "--changed", "--only", "INV-7")
-    check("--changed revalidates arbitrary target-local evidence without a feature.json edit",
-          code == 1 and "hash does not match" in out and "FEAT-A-first" in out
-          and "FEAT-B-second" not in out, f"code={code} {out} {err}")
+    git(tmp, "mv", os.path.relpath(os.path.join(feature_dir(tmp, "FEAT-A-first"), "plan.yaml"), tmp),
+        os.path.relpath(os.path.join(feature_dir(tmp, "FEAT-B-second"), "plan.yaml"), tmp))
+    code, out, err = run(tmp, "--changed", "--only", "INV-34")
+    check("--changed handles a RENAME pair: the source side selects FEAT-A-first (its plan.yaml is gone)",
+          code == 1 and "FEAT-A-first" in out and "FEAT-B-second" not in out, f"code={code} {out} {err}")
+    code, out, err = run(tmp, "--changed", "--only", "INV-3")
+    check("--changed handles a RENAME pair: the destination side selects FEAT-B-second (its plan is pending)",
+          "FEAT-B-second" in out and "approval is pending" in out, f"code={code} {out} {err}")
 
 with tempfile.TemporaryDirectory() as tmp:
     two_feature_tree(tmp)

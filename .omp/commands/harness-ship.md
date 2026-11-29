@@ -35,46 +35,31 @@ Read `.omp/commands/harness.md` and follow it with **mission: ship**. The differ
   ruling → docs) and owns the cycle budget and the ledger.
 - **Terminus:** the CEO briefing, presented by you verbatim. The user decides ship / fix first /
   re-scope / stop. PR and merge follow their call — never automatically.
-- **On "ship", before the PR — prune run evidence (#1997).** The UI lane commits `runs/<id>/ui/`
-  per run so each reader's judgement binds to a pin; nothing else prunes them, and two features
-  reached 98 run ids. In the feature worktree, after the last validate and before the PR:
-
-  ```
-  python3 .claude/skills/harness/bin/prune-run-evidence.py --feature <flow-id> --dry-run
-  python3 .claude/skills/harness/bin/prune-run-evidence.py --feature <flow-id>
-  ```
-
-  It keeps every validator-squad validate or fix run recorded PASS (a reader's judgement lives in
-  that run's directory, so that is the last PASS of every reader) and every run whose
-  `results.json` names the shipped `review_sha`; for every other run (eng, product,
-  reconciliation, distill) it deletes only `runs/<id>/ui/`, and refuses a feature whose
-  `review_sha` is unset, empty or a placeholder. Before any mutation, including dry-run, it
-  refuses with exit 2 naming every recorded cycle_evidence path missing from disk and with exit 1
-  naming every unreadable directory under a recorded run. Every run directory, `digest.md`, `state.yaml`
-  and `.run-identity.json` survives — check-state pins each recorded run's digest as cycle
-  evidence (#2177). Commit the removal as `[harness:human] <flow-id>: prune run evidence at
-  ship`.
-
-- **Then the rest of the ship sequence, in the feature worktree, in this order (DEC-262).** The
-  prune above is step 1.
-  2. `gh-sync.py backlog <worktree-feature-dir> nature:<exposure>:title ...` (nature: `bug`,
+- **On "ship", the ship sequence runs in the feature worktree, in this order (DEC-262).** Nothing
+  is pruned: a feature's `notes/`, `runs/`, `observations/` and `scratch/` are git-ignored local
+  working files, never staged or force-added (DEC-263).
+  1. `gh-sync.py backlog <worktree-feature-dir> nature:<exposure>:title ...` (nature: `bug`,
      `chore` or `enhancement`; exposure: `trigger/vs_today/control` in DEC-260's values or
-     `unrated=<reason>`, a reason with no `:`; the title follows that `:` with no space) for the residual findings the user accepted as backlog; a row struck by
-     DEC-260 is never passed, and the verb refuses it. It records each receipt in
-     `backlog-issues.json`.
-  3. The feature-close distill, per `references/distillation.md` (DEC-262).
-  4. Commit everything in the feature directory, the newest `notes/ship-review-*.md` included, so
-     the worktree holds no uncommitted change.
-  5. `gh-sync.py finalize <worktree-feature-dir>` records `done` and commits the final records on
+     `unrated=<reason>`, a reason with no `:`; the title follows that `:` with no space) for the
+     residual findings the user accepted as backlog; a row struck by DEC-260 is never passed, and
+     the verb refuses it. It records each receipt in `backlog-issues.json`.
+  2. The feature-close distill, per `references/distillation.md` (DEC-262). When the user declines
+     it, record that instead: `feature-record.py judgement --file <feature.json> --by operator
+     --kind distill --decision declined --reason <why>` (DEC-263).
+  3. Commit the feature's tracked records (and any Expertise the distill wrote), so the worktree
+     holds no uncommitted tracked change.
+  4. `gh-sync.py finalize <worktree-feature-dir>` records `done` and commits the final records on
      the feature branch. It refuses a detached HEAD, the default branch, a branch other than the
-     one `feature.json` records, a station other than `review` or `done`, and a missing
-     `notes/handoff-validate.md`. A second run reports the records already committed and changes
-     nothing.
-  6. Push the branch and open the feature's one pull request.
-  7. Merge — the user's call, never automatic — through `merge-gate.py merge-distill` when the PR
+     one `feature.json` records, a station other than `review` or `done`, and a feature whose
+     `feature.json` records no validator validate or fix run at PASS (DEC-263). A second run
+     reports the records already committed and changes nothing.
+  5. Push the branch and open the feature's one pull request.
+  6. Merge — the user's call, never automatic — through `merge-gate.py merge-distill` when the PR
      carries Expertise changes (DEC-253).
-  8. `git pull` in the main checkout fires the post-merge sweep. It runs `gh-sync.py ship` (the
-     ship-review comment from the newest `notes/ship-review-*.md`, every card to `Done`, the
-     milestone closed, GitHub closing the issues) and removes the worktree in one
+  7. `git pull` in the main checkout fires the post-merge sweep. It runs `gh-sync.py ship` (the
+     ship-review comment from the newest `notes/ship-review-*.md` in the feature worktree, every
+     card to `Done`, the milestone closed, GitHub closing the issues), then removes the feature's
+     local working files with `feature-worktree.py clean` and the worktree in one
      `feature-worktree.py remove` call. Ship writes no file; it refuses a feature that is not
-     `done` both on its branch and on the default branch.
+     `done` both on its branch and on the default branch. A sweep that keeps the worktree names
+     why; once the cause is fixed, run that clean and remove yourself.

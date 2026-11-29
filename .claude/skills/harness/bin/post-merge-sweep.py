@@ -231,11 +231,13 @@ def _read_regular(path):
         os.close(fd)
 
 
-def _ship(path, feat_dir):
+def _ship(path, feat_dir, review_dir):
     """Run gh-sync ship with a private copy of the verified ship-review bytes; the completed
-    process, or None when the note could not be read or the step could not run."""
+    process, or None when the note could not be read or the step could not run. The note is a
+    local working file (DEC-263), so it is read from REVIEW_DIR, the worktree's own copy of the
+    feature directory, never from the landed copy, which carries no notes/."""
     try:
-        body = _ship_review_body(feat_dir)
+        body = _ship_review_body(review_dir)
     except OSError as e:
         print(f"post-merge-sweep: SKIP removal of {path} — the ship-review note could not be "
               f"read ({e}); ship would post no review or an older one")
@@ -250,9 +252,9 @@ def _ship(path, feat_dir):
         return _run_step(path, argv)
 
 
-def _ship_allows_removal(path, feat_dir):
+def _ship_allows_removal(path, feat_dir, review_dir):
     """Ship first; require its positive output contract before removing evidence."""
-    ship = _ship(path, feat_dir)
+    ship = _ship(path, feat_dir, review_dir)
     if ship is None:
         return False
     _print_proc_output(ship)
@@ -321,6 +323,23 @@ def _remove_worktree(path, repo_arg, wt_id):
         print(f"post-merge-sweep: removed {path}")
 
 
+def _clean_allows_removal(path, repo_arg, feature_id):
+    """Remove the landed feature's local working files (DEC-263) through feature-worktree.py
+    clean, which accepts only a terminal landed record. Runs after ship and the receipt check,
+    so ship's ship-review note is read before it goes and a kept worktree keeps its files."""
+    clean = _run_step(path, ["python3", os.path.join(BIN_DIR, "feature-worktree.py"), "clean",
+                             "--repo", repo_arg, "--id", feature_id, "--yes"])
+    if clean is None:
+        return False
+    _print_proc_output(clean)
+    if clean.returncode != 0:
+        print(f"post-merge-sweep: SKIP removal of {path} — working-file cleanup exited "
+              f"{clean.returncode}; the worktree keeps them until "
+              f"`feature-worktree.py clean --repo {repo_arg} --id {feature_id} --yes` succeeds")
+        return False
+    return True
+
+
 def _handle_record(rec, main_checkout_root, cwd_real):
     path = rec["path"]
     if not _record_is_actionable(rec, cwd_real):
@@ -329,17 +348,23 @@ def _handle_record(rec, main_checkout_root, cwd_real):
     if context is None:
         return
     feature_id, repo_arg, wt_id, feat_dir = context
+    review_dir = os.path.join(path, ".harness", rec["repo"], "features", feature_id)
 
     if DRY_RUN:
-        print(f"post-merge-sweep: DRY-RUN would ship {feature_id} then remove {wt_id} ({path})")
+        print(f"post-merge-sweep: DRY-RUN would ship {feature_id}, remove its working files, "
+              f"then remove {wt_id} ({path})")
         return
     station = shipped.lenient_station(feat_dir)
     if station in factory_config.TERMINAL_STATIONS:
         print(f"post-merge-sweep: {feature_id}'s landed station is {station}, so there is no "
               f"GitHub-side ship step — ship is not run")
-    elif not _ship_allows_removal(path, feat_dir):
+    elif not _ship_allows_removal(path, feat_dir, review_dir):
         return
     if not _receipt_allows_removal(path, main_checkout_root, feat_dir, feature_id):
+        return
+    # AFTER SHIP, NEVER BEFORE (DEC-263): the merge made the record durable, and ship's
+    # ship-review note is the last reader of the working files; the distill ran before finalize.
+    if not _clean_allows_removal(path, repo_arg, feature_id):
         return
     _remove_worktree(path, repo_arg, wt_id)
 
