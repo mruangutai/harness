@@ -235,19 +235,25 @@ def dangle(root, ref):
         fh.write("1" * 40 + "\n")
 
 
-def case_dangling_default_refs_refuse():
-    """MF-C7-2: a default-branch ref that exists but names a missing object refuses; only a ref
-    with no exact entry is absent."""
-    rel = FEATURE.replace(os.sep, "/") + "/plan.yaml"
+PLAN_REL = FEATURE.replace(os.sep, "/") + "/plan.yaml"
+
+
+def case_dangling_origin_refuses():
+    """MF-C7-2 (i): an origin/main that exists but names a missing object refuses; it never
+    reads as absent, which would leave main's done alone to authorise."""
     with tempfile.TemporaryDirectory() as root:
         init(root)
         commit_station(root, "done", "landed")
         dangle(root, "refs/remotes/origin/main")
         shipped.cache_clear()
-        commits = shipped.landed_commits(root, rel, "done", "main")
+        commits = shipped.landed_commits(root, PLAN_REL, "done", "main")
         check("a dangling origin/main with main at done -> no landed commits", commits == [],
               f"commits={commits!r}")
         check("a dangling origin/main with main at done -> not shipped", probe(root) is False)
+
+
+def case_dangling_local_default_refuses():
+    """MF-C7-2 (ii): a refs/heads/main that exists but names a missing object refuses."""
     with tempfile.TemporaryDirectory() as root:
         init(root)
         commit_station(root, "done", "landed")
@@ -255,11 +261,15 @@ def case_dangling_default_refs_refuse():
         git(root, "checkout", "-q", "--detach")
         dangle(root, "refs/heads/main")
         shipped.cache_clear()
-        commits = shipped.landed_commits(root, rel, "done", "main")
+        commits = shipped.landed_commits(root, PLAN_REL, "done", "main")
         check("a dangling refs/heads/main with origin/main at done -> no landed commits",
               commits == [], f"commits={commits!r}")
         check("a dangling refs/heads/main with origin/main at done -> not shipped",
               probe(root) is False)
+
+
+def case_absent_origin_admits():
+    """MF-C7-2 control: an origin/main with no exact entry is absent, and main alone decides."""
     with tempfile.TemporaryDirectory() as root:
         init(root)
         commit_station(root, "done", "landed")
@@ -267,7 +277,7 @@ def case_dangling_default_refs_refuse():
                               text=True, check=True).stdout.strip()
         shipped.cache_clear()
         check("control: an absent origin/main with main at done -> main's commit alone",
-              shipped.landed_commits(root, rel, "done", "main") == [head])
+              shipped.landed_commits(root, PLAN_REL, "done", "main") == [head])
 
 
 def main():
@@ -284,7 +294,9 @@ def main():
     case_local_station_not_done()
     case_landed_commits_reads_committed_bytes()
     case_failed_origin_read_is_a_refusal()
-    case_dangling_default_refs_refuse()
+    case_dangling_origin_refuses()
+    case_dangling_local_default_refuses()
+    case_absent_origin_admits()
     print(f"\n{len(FAILURES)} failure(s)")
     return 1 if FAILURES else 0
 
