@@ -444,6 +444,13 @@
       "kind": "amendment",
       "decision": "SC-08",
       "reason": "operator approval 2026-11-28 (OQ-C5-ABANDON): SC-08 deletes only on a committed terminal record (done or abandoned on the default branch, or abandoned committed on the feature branch)"
+    },
+    {
+      "at": "2026-11-29T02:02:32+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "decisions_affected",
+      "reason": "DEC-252 row restated per operator 2026-11-28 (OQ-C5-RECORD follow-up): rejected station and INV-44 deleted by DEC-262, INV-51 retired"
     }
   ],
   "mission": "plan",

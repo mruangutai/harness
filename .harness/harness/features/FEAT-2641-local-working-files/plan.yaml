@@ -370,7 +370,7 @@ decisions_affected:
   disposition: amend
   clause: keep their checks (INV-44, INV-51)
   successor: D-02
-  reason: INV-51 retires; rejected keeps INV-44.
+  reason: INV-51 retires, and DEC-262 deleted the rejected station with INV-44, so neither terminal outcome besides shipping keeps a check.
 - dec: DEC-253
   disposition: amend
   clause: '`notes/expertise-receipt-<sha256-runtime-id>.json`, committed in this PR.'
