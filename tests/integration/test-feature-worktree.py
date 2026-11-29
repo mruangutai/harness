@@ -1038,10 +1038,13 @@ def _commit_ignore(dest):
         git(dest, "commit", "-q", "-m", "working-file ignore rules")
 
 
-def _commit_record(dest, rel_dir, station, message, project_notes=None):
-    """Commit plan.yaml reading `station` (and feature.json) under rel_dir in dest."""
+def _commit_record(dest, rel_dir, station, message, project_notes=None, branch=None):
+    """Commit plan.yaml reading `station` (and feature.json, recording `branch` when given) under
+    rel_dir in dest."""
     _write(os.path.join(dest, rel_dir, "plan.yaml"), f"status: {station}\n")
-    doc = {} if project_notes is None else {"project_notes": project_notes}
+    doc = {} if branch is None else {"branch": branch}
+    if project_notes is not None:
+        doc["project_notes"] = project_notes
     _write(os.path.join(dest, rel_dir, "feature.json"), json.dumps(doc) + "\n")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", message)
@@ -1057,10 +1060,12 @@ def _working_fixture(fx, wt_id, feature, owner_station, wt_station, project_note
     _commit_ignore(dest)
     rel_dir = os.path.join(".harness", "harness", "features", feature)
     if owner_station is not None:
-        _commit_record(dest, rel_dir, owner_station, "landed record", project_notes)
+        _commit_record(dest, rel_dir, owner_station, "landed record", project_notes,
+                       branch=f"feat/{wt_id}")
         _merge_into_default(info["owner_root"], wt_id)
     if owner_station != wt_station:
-        _commit_record(dest, rel_dir, wt_station, "worktree record", project_notes)
+        _commit_record(dest, rel_dir, wt_station, "worktree record", project_notes,
+                       branch=f"feat/{wt_id}")
     _write_working_files(dest, rel_dir)
     return info, rel_dir
 
@@ -1226,6 +1231,109 @@ def case_clean_claims_from_committed_record(fx):
           f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
 
 
+def _renamed_branch_fixture(fx, wt_id, feature):
+    """A worktree named `wt_id` moved onto the full recorded branch feat/<feature>; its own
+    feat/<wt_id> is left behind. Returns (info, rel_dir, recorded branch)."""
+    info = create_ok(fx, "harness", wt_id)
+    dest = info["dest"]
+    _commit_ignore(dest)
+    recorded = f"feat/{feature}"
+    git(dest, "checkout", "-q", "-b", recorded)
+    return info, os.path.join(".harness", "harness", "features", feature), recorded
+
+
+def case_clean_abandoned_short_named_worktree(fx):
+    """MF-C6-1 (i): a worktree named by the short id on the full recorded branch, with abandoned
+    committed there, cleans: the abandon route reads the branch the committed feature.json names,
+    never the worktree directory's spelling."""
+    info, rel_dir, recorded = _renamed_branch_fixture(fx, "FEAT-55", "FEAT-55-probe")
+    dest = info["dest"]
+    git(dest, "branch", "-q", "-D", "feat/FEAT-55")
+    _commit_record(dest, rel_dir, "abandoned", "abandoned on the recorded branch", branch=recorded)
+    _write_working_files(dest, rel_dir)
+    c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-55", "--yes"], fx)
+    check("clean --yes: a short-named worktree with abandoned committed on its recorded branch "
+          "cleans", c.returncode == 0 and _working_present(dest, rel_dir) == [],
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
+def case_clean_refuses_stale_short_branch(fx):
+    """MF-C6-1 (ii): a stale feat/<short> left at an old abandoned commit authorises nothing while
+    the recorded branch reads building: exit 7, the working files and the stale claim survive."""
+    owner = fx["repoA"]
+    note = ".harness/notes/stale-claim-56.md"
+    _write(os.path.join(owner, note), "note\n")
+    info = create_ok(fx, "harness", "FEAT-56")
+    dest = info["dest"]
+    _commit_ignore(dest)
+    rel_dir = os.path.join(".harness", "harness", "features", "FEAT-56-probe")
+    _commit_record(dest, rel_dir, "abandoned", "stale abandoned", [note], branch="feat/FEAT-56")
+    git(dest, "checkout", "-q", "-b", "feat/FEAT-56-probe")
+    _commit_record(dest, rel_dir, "building", "recorded branch building",
+                   branch="feat/FEAT-56-probe")
+    _write_working_files(dest, rel_dir)
+    c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-56", "--yes"], fx)
+    check("clean: a stale feat/<short> at abandoned while the recorded branch reads building exits "
+          "7 and removes nothing, the stale claim included",
+          _refused_intact(c, dest, rel_dir) and os.path.exists(os.path.join(owner, note)),
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
+ORIGIN_MAIN = "refs/remotes/origin/main"
+
+
+def _origin_review_main_done(fx, wt_id):
+    """origin/main reads review and main reads done for wt_id's feature. Returns (info, rel_dir);
+    the caller deletes ORIGIN_MAIN."""
+    info, rel_dir = _working_fixture(fx, wt_id, wt_id, "review", "review")
+    git(fx["repoA"], "update-ref", ORIGIN_MAIN, "main")
+    _commit_record(info["dest"], rel_dir, "done", "done on the branch", branch=f"feat/{wt_id}")
+    _merge_into_default(fx["repoA"], wt_id)
+    return info, rel_dir
+
+
+def case_clean_origin_ref(fx):
+    """The default branch is every resolving ref: origin/main at review refuses clean though main
+    reads done, and once origin/main reads done too clean proceeds."""
+    info, rel_dir = _origin_review_main_done(fx, "FEAT-57")
+    try:
+        c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-57", "--yes"], fx)
+        check("clean: origin/main reading review refuses though main reads done",
+              _refused_intact(c, info["dest"], rel_dir),
+              f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+        git(fx["repoA"], "update-ref", ORIGIN_MAIN, "main")
+        c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-57", "--yes"], fx)
+        check("clean --yes: origin/main and main both reading done cleans",
+              c.returncode == 0 and _working_present(info["dest"], rel_dir) == [],
+              f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+    finally:
+        git(fx["repoA"], "update-ref", "-d", ORIGIN_MAIN)
+
+
+def case_clean_refuses_failed_origin_read(fx):
+    """OQ-C6-SHIPPED (a): a failure reading origin/main is a refusal, never an absent ref: with
+    origin/main at review, main at done and the origin read failing, clean deletes nothing."""
+    info, rel_dir = _origin_review_main_done(fx, "FEAT-58")
+    shim = os.path.join(os.path.dirname(fx["repoA"]), "git-shim-58")
+    _write(os.path.join(shim, "git"),
+           "#!/bin/sh\n"
+           'for a in "$@"; do\n'
+           f'  if [ "$a" = "{ORIGIN_MAIN}^{{commit}}" ]; then\n'
+           '    echo "fatal: simulated origin read failure" >&2; exit 128\n  fi\ndone\n'
+           f'exec {shutil.which("git")} "$@"\n')
+    os.chmod(os.path.join(shim, "git"), 0o755)
+    env = dict(os.environ, HARNESS_PROJECT_DIR=fx["repoA"],
+               PATH=shim + os.pathsep + os.environ.get("PATH", ""))
+    try:
+        c = subprocess.run([sys.executable, CLI, "clean", "--repo", "harness", "--id", "FEAT-58",
+                            "--yes"], capture_output=True, text=True, env=env)
+    finally:
+        git(fx["repoA"], "update-ref", "-d", ORIGIN_MAIN)
+    check("clean: a failed origin/main read exits 7 and removes nothing",
+          _refused_intact(c, info["dest"], rel_dir),
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
 def case_clean_at_terminal_stations(fx):
     """clean --yes proceeds on a terminal landed record whatever the worktree copy reads, and
     deletes only listed project notes under the owner's .harness/notes/."""
@@ -1303,7 +1411,7 @@ def case_clean_short_id_and_root(root):
           c.returncode == 0 and _working_present(dest, rel_dir) == [],
           f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
     # The landed record reaches the worktree, as ship's does, so GATE 3 grades a landed tree.
-    _commit_record(dest, rel_dir, "done", "landed record")
+    _commit_record(dest, rel_dir, "done", "landed record", branch="feat/FEAT-72")
     r = run_cli(["remove", "--repo", "harness", "--id", "FEAT-72"], fx)
     check("after clean, remove --id FEAT-72 succeeds",
           r.returncode == 0 and not os.path.isdir(dest),
@@ -1762,6 +1870,10 @@ _CASES = (
     (case_clean_refuses_side_branch_done, ("fx",)),
     (case_clean_abandoned_on_feature_branch, ("fx",)),
     (case_clean_claims_from_committed_record, ("fx",)),
+    (case_clean_abandoned_short_named_worktree, ("fx",)),
+    (case_clean_refuses_stale_short_branch, ("fx",)),
+    (case_clean_origin_ref, ("fx",)),
+    (case_clean_refuses_failed_origin_read, ("fx",)),
     (case_clean_at_terminal_stations, ("fx",)),
     (case_clean_refuses_directory_note, ("fx",)),
     (case_clean_short_id_and_root, ("root",)),

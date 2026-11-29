@@ -40,7 +40,9 @@ _STATUS_LINE = re.compile(r"^status:[ \t]*(['\"]?)([A-Za-z][\w-]*)\1[ \t]*(?:#.*
 _PLAN_PATH = re.compile(r"^\.harness/(?:[^/]+/)?features/[^/]+/plan\.yaml$")
 
 # (top level, ref) -> (commit, {repo-relative plan.yaml path: station}), or None when the ref
-# does not resolve. One ls-tree and one cat-file --batch per entry, whatever the feature count.
+# does not resolve. A ref whose read FAILED is (None, {}): it resolves and reads no station, so it
+# can never be mistaken for an absent ref (OQ-C6-SHIPPED). One ls-tree and one cat-file --batch
+# per entry, whatever the feature count.
 _SNAPSHOTS = {}
 # directory holding feature directories -> its git top level (realpath), or None.
 _TOPS = {}
@@ -94,14 +96,28 @@ def cache_clear():
     _BRANCH.clear()
 
 
-def _git(cwd, args, stdin=None):
-    """git's stdout bytes, or None on a non-zero exit, a launch failure or a timeout."""
+def _run(cwd, args, stdin=None):
+    """git's CompletedProcess (bytes), or None on a launch failure or a timeout."""
     try:
-        r = subprocess.run(["git", *args], cwd=cwd, input=stdin, capture_output=True,
-                           timeout=_GIT_TIMEOUT)
+        return subprocess.run(["git", *args], cwd=cwd, input=stdin, capture_output=True,
+                              timeout=_GIT_TIMEOUT)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
-    return r.stdout if r.returncode == 0 else None
+
+
+def _git(cwd, args, stdin=None):
+    """git's stdout bytes, or None on a non-zero exit, a launch failure or a timeout."""
+    r = _run(cwd, args, stdin)
+    return r.stdout if r is not None and r.returncode == 0 else None
+
+
+def _ref_commit(top, ref):
+    """The commit `ref` names; None when it does not resolve (`rev-parse --verify -q` exits 1
+    and says nothing); "" when reading it failed in any other way."""
+    r = _run(top, ["rev-parse", "--verify", "-q", ref + "^{commit}"])
+    if r is not None and r.returncode == 0:
+        return r.stdout.decode("ascii", "replace").strip()
+    return None if r is not None and r.returncode == 1 and not r.stderr.strip() else ""
 
 
 def _top_level(feature_dir):
@@ -143,11 +159,11 @@ def _parse_batch(out, paths):
 
 
 def _load_snapshot(top, ref):
-    """(commit, {plan path: station}) at `ref`, or None when the ref does not resolve."""
-    commit = _git(top, ["rev-parse", "--verify", "-q", ref + "^{commit}"])
-    if commit is None:
-        return None
-    commit = commit.decode("ascii", "replace").strip()
+    """(commit, {plan path: station}) at `ref`; None when the ref does not resolve; (None, {})
+    when reading it failed."""
+    commit = _ref_commit(top, ref)
+    if not commit:
+        return None if commit is None else (None, {})
     listing = _git(top, ["ls-tree", "-r", "--name-only", "-z", commit, "--", ".harness"])
     if listing is None:
         return commit, {}

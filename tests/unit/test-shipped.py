@@ -8,6 +8,7 @@ plan.yaml reads done AND the default branch's snapshot reads done; every doubt i
     ./test-shipped.py    -> exit 0 all pass, 1 otherwise
 """
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -190,6 +191,40 @@ def case_landed_commits_reads_committed_bytes():
               shipped.landed_commits(root, rel, "done", "main") == [])
 
 
+def case_failed_origin_read_is_a_refusal():
+    """OQ-C6-SHIPPED (a): a failure reading origin/main is a refusal, never an absent ref. With
+    origin/main at review and main at done, an origin read that fails must not leave main alone
+    to say done."""
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "review", "review")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        commit_station(root, "done", "landed")
+        fake = os.path.join(root, "fakebin")
+        os.makedirs(fake)
+        script = os.path.join(fake, "git")
+        real = shutil.which("git")
+        with open(script, "w") as fh:
+            fh.write("#!/bin/sh\n"
+                     'for a in "$@"; do\n'
+                     '  if [ "$a" = "refs/remotes/origin/main^{commit}" ]; then\n'
+                     '    echo "fatal: simulated read failure" >&2; exit 128\n  fi\ndone\n'
+                     f'exec {real} "$@"\n')
+        os.chmod(script, os.stat(script).st_mode | stat.S_IEXEC)
+        rel = FEATURE.replace(os.sep, "/") + "/plan.yaml"
+        saved = os.environ["PATH"]
+        os.environ["PATH"] = fake + os.pathsep + saved
+        try:
+            shipped.cache_clear()
+            commits = shipped.landed_commits(root, rel, "done", "main")
+            got = probe(root)
+        finally:
+            os.environ["PATH"] = saved
+        check("a failed origin/main read -> no landed commits (refusal, not an absent ref)",
+              commits == [], f"commits={commits!r}")
+        check("a failed origin/main read -> not shipped", got is False)
+
+
 def main():
     case_landed_on_both_refs()
     case_only_local_default_branch()
@@ -203,6 +238,7 @@ def main():
     case_failing_git()
     case_local_station_not_done()
     case_landed_commits_reads_committed_bytes()
+    case_failed_origin_read_is_a_refusal()
     print(f"\n{len(FAILURES)} failure(s)")
     return 1 if FAILURES else 0
 

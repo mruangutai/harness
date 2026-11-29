@@ -592,20 +592,26 @@ def _clean_copies(args):
     return owner, branch, f".harness/{segment}/features/{name}", owner_copy, held
 
 
-def _authorising_commits(owner, branch, feature_rel, branch_name):
+def _authorising_commits(owner, branch, feature_rel, resolved):
     """The commits whose committed record authorises clean, from committed bytes only (DEC-263):
     every resolving default-branch ref reading `done` or `abandoned`, derived as shipped.py
-    derives "shipped"; else the feature branch `feat/<branch_name>` when its commit reads
-    `abandoned`, which a post-signature abandon commits before any merge; else []. The working
-    tree, HEAD and the index of either checkout are never read."""
+    derives "shipped"; else, when the feature directory `resolved` on disk, the feature's own
+    branch `feat/<feature directory name>` when its commit reads `abandoned`, which a
+    post-signature abandon commits before any merge; else []. The working tree, HEAD and the
+    index of either checkout are never read."""
     import shipped
     plan_rel = f"{feature_rel}/plan.yaml"
     for station in ("done", "abandoned"):
         commits = shipped.landed_commits(owner, plan_rel, station, branch)
         if commits:
             return commits
-    r = _run_git(["rev-parse", "--verify", "-q", f"refs/heads/feat/{branch_name}^{{commit}}"],
-                 owner)
+    if not resolved:
+        return []
+    # The feature's recorded branch is feat/<its resolved directory name>: gh-sync.py's
+    # _identity_cause refuses any other, so abandon commits `abandoned` only there. Never the
+    # worktree directory's or the --id spelling, which a stale feat/<short> could answer (MF-C6-1).
+    own = f"feat/{feature_rel.rsplit('/', 1)[1]}"
+    r = _run_git(["rev-parse", "--verify", "-q", f"refs/heads/{own}^{{commit}}"], owner)
     if r.returncode != 0:
         return []
     commit = r.stdout.strip()
@@ -654,13 +660,13 @@ def _clean_authority(args):
     """(owner, feature directory to clean, claimed project notes), or exit 7 when no committed
     terminal record authorises the cleanup."""
     owner, branch, feature_rel, owner_copy, held = _clean_copies(args)
-    commits = _authorising_commits(owner, branch, feature_rel,
-                                   os.path.basename(held[0]) if held else args.id)
+    copy = held[1] if held else owner_copy
+    commits = _authorising_commits(owner, branch, feature_rel, os.path.isdir(copy))
     if not commits:
         _refuse_clean(f"{args.id} has no committed terminal record: {branch} does not read done "
                       f"or abandoned and its feature branch's commit does not read abandoned; "
                       f"working files are cleaned only once a terminal record is committed")
-    return owner, (held[1] if held else owner_copy), _committed_claims(owner, commits, feature_rel)
+    return owner, copy, _committed_claims(owner, commits, feature_rel)
 
 
 def cmd_clean(args):
