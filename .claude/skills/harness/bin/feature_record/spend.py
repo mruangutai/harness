@@ -5,8 +5,8 @@ import json
 import re
 import sys
 from datetime import datetime
-from feature_record.judgements import _judgements_of
-from feature_record.read import _read_doc, _runs
+from feature_record.judgements import judgements_of
+from feature_record.read import read_doc, runs_of
 
 
 def _parse_iso(value):
@@ -62,7 +62,7 @@ DISTILL_RUN = re.compile(r"(?:^|-)distill-")
 
 def _regate_stamps(doc):
     """The parsed `at` of every `regate` judgement; an unparsable stamp is left out."""
-    stamps = (_parse_iso(j.get("at")) for j in _judgements_of(doc, "regate"))
+    stamps = (_parse_iso(j.get("at")) for j in judgements_of(doc, "regate"))
     return [at for at in stamps if at is not None]
 
 
@@ -101,7 +101,7 @@ def spend_for(doc):
     `fix-` run, still counts (#2222). A window holding no regate — a ledger from before regates
     were recorded — keeps the count of its `fix-` runs. The two are never summed.
     """
-    runs = [entry for entry in _runs(doc) if isinstance(entry, dict)]
+    runs = [entry for entry in runs_of(doc) if isinstance(entry, dict)]
     seconds = _elapsed_seconds(runs)
     first_validate = next((i for i, entry in enumerate(runs)
                            if VALIDATE_RUN.search(str(entry.get("id", "")))), None)
@@ -136,5 +136,5 @@ def _rework_window(runs, first_validate):
 
 
 def cmd_spend(args):
-    print(json.dumps(spend_for(_read_doc(args.file))))
+    print(json.dumps(spend_for(read_doc(args.file))))
     sys.exit(0)

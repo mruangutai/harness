@@ -5,7 +5,7 @@ The library half (FEATURE_JSON_TAIL, schema_checked_transform, write_feature_jso
 gate: it never calls sys.exit, is never registered as a hook, and raises
 harness_merge.MergeRefusal for every kind of refusal, exactly like harness_merge.py itself, so a
 caller can inspect the refusal instead of losing it to a bare process exit. The CLI half
-(REFUSAL_CODE, _refuse, _exit_refused, _apply) serves feature-record.py's verbs: _apply converts
+(REFUSAL_CODE, refuse, exit_refused, apply) serves feature-record.py's verbs: apply converts
 a refusal into the process exit the CLI reports.
 
 WHAT THIS CLOSES, AND WHAT IT DOES NOT. The incident this exists for was a line-anchored
@@ -176,11 +176,11 @@ def write_feature_json(path, transform, timeout=None, tail_regex=None):
 REFUSAL_CODE = 2
 
 
-def _refuse(lines):
+def refuse(lines):
     raise harness_merge.MergeRefusal(REFUSAL_CODE, lines)
 
 
-def _exit_refused(lines):
+def exit_refused(lines):
     for line in lines:
         print(line, file=sys.stderr)
     sys.exit(REFUSAL_CODE)
@@ -192,7 +192,7 @@ def _missing_lines(path):
             "  .agents/skills/harness/templates/feature.json first."]
 
 
-def _apply(path, mutate):
+def apply(path, mutate):
     """Load `path`'s document, apply `mutate(doc) -> doc`, and write the result under the
     lock. A `path` whose document does not exist is refused: this CLI records onto an
     existing feature.json only — it is never the tool that instantiates one. The refusal
