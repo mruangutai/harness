@@ -8,7 +8,7 @@ import yaml
 
 import factory_config
 from feature_record import read as record_read, write as record_write
-from feature_record.budget import _require_decision_file
+from feature_record.budget import require_decision_file
 import harness_merge
 import harness_yaml
 import panel_findings
@@ -505,7 +505,7 @@ def _rework_ruling(args, resolved):
         _die(2, f"plan-merge: {feature_json} does not exist, so the rework ruling has nowhere "
                 "to go — REFUSING to sign. Create the feature's feature.json first.")
     try:
-        _require_decision_file(feature_json, ruling["decision"], "sign-approval --rework")
+        require_decision_file(feature_json, ruling["decision"], "sign-approval --rework")
     except harness_merge.MergeRefusal as refusal:
         _die(2, *refusal.lines)
     return ruling, feature_json

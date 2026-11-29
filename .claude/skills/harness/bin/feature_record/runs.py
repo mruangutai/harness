@@ -10,9 +10,9 @@ import sys
 import digest_record
 from harness_boundary import CONTRACT_REFUSAL_CODE
 from feature_record import evidence
-from feature_record.judgements import JUDGEMENT_KINDS, _append_judgement, _judgement, _kind_count, now_iso
-from feature_record.read import _read_doc, _runs
-from feature_record.write import _apply, _exit_refused, _refuse
+from feature_record.judgements import JUDGEMENT_KINDS, append_judgement, make_judgement, kind_count, now_iso
+from feature_record.read import read_doc, runs_of
+from feature_record.write import apply, exit_refused, refuse
 
 
 def _find_run(runs, run_id):
@@ -24,7 +24,7 @@ def _find_run(runs, run_id):
 
 def _cycle_count(value, label):
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        _refuse([f"REFUSED: {label} must be a non-negative integer, got {value!r}."])
+        refuse([f"REFUSED: {label} must be a non-negative integer, got {value!r}."])
     return value
 
 
@@ -32,7 +32,7 @@ def _attributed_cycles(runs):
     total = 0
     for index, entry in enumerate(runs):
         if not isinstance(entry, dict):
-            _refuse([f"REFUSED: runs[{index}] must be a mapping, got {type(entry).__name__}."])
+            refuse([f"REFUSED: runs[{index}] must be a mapping, got {type(entry).__name__}."])
         label = f"run {entry.get('id', index)!r} cycles_used"
         total += _cycle_count(entry.get("cycles_used", 0), label)
     return total
@@ -43,7 +43,7 @@ def _owed_regate(doc, runs):
     matching: the k-th FAIL run a later run follows takes the k-th regate entry."""
     followed = [str(e.get("id", "")).strip() for e in runs
                 if isinstance(e, dict) and str(e.get("verdict", "")).strip().upper() == "FAIL"]
-    have = _kind_count(doc, "regate")
+    have = kind_count(doc, "regate")
     return followed[have] if len(followed) > have else None
 
 
@@ -67,7 +67,7 @@ def _owed_succession(feature_json, doc, runs):
     seqs = [(_handoff_seq(os.path.join(notes_dir, name)), name) for name in names
             if name.startswith("handoff-") and name.endswith(".md")]
     owed = sorted((seq, name) for seq, name in seqs if seq is not None and seq <= len(runs))
-    have = _kind_count(doc, "succession")
+    have = kind_count(doc, "succession")
     return owed[have][1] if len(owed) > have else None
 
 
@@ -76,11 +76,11 @@ def _reconcile_owed(kind, owed_to, decision):
     if owed_to and not decision:
         what = (f"run {owed_to!r} has verdict FAIL and this run follows it" if kind == "regate"
                 else f"notes/{owed_to} is a handoff this run succeeds")
-        _refuse([f"REFUSED: {what}, and judgements[] carries no {kind} for it.",
+        refuse([f"REFUSED: {what}, and judgements[] carries no {kind} for it.",
                  f"  The open owes that judgement (INV-40); supply --by, --reason and "
                  f"--{kind} <decision> to record it and start the run in one write."])
     if decision and not owed_to:
-        _refuse([f"REFUSED: --{kind} given, but this run owes no {kind}: "
+        refuse([f"REFUSED: --{kind} given, but this run owes no {kind}: "
                  f"the ledger records decisions that happened."])
 
 
@@ -88,7 +88,7 @@ def cmd_run_start(args):
     from digest_destination import LEAD_SQUADS
     expected_squad = LEAD_SQUADS.get(args.agent)
     if expected_squad is not None and args.squad != expected_squad:
-        _exit_refused([f"REFUSED: {args.agent} requires --squad {expected_squad!r}; "
+        exit_refused([f"REFUSED: {args.agent} requires --squad {expected_squad!r}; "
                        f"got {args.squad!r}."])
     # THE RUN AND WHAT ITS OPEN OWES ARE ONE WRITE (#1881), the posture set-mission takes for
     # the mission and close-run takes for the close. What the open owes is DERIVED from the
@@ -101,21 +101,21 @@ def cmd_run_start(args):
     # ledger already spells (references/ledger.md); `--reason` is the one line both share.
     supplied = {"regate": args.regate, "succession": args.succession}
     if any(supplied.values()) and not (args.by and args.reason):
-        _refuse(["REFUSED: --regate/--succession record a judgement and need --by and --reason."])
+        refuse(["REFUSED: --regate/--succession record a judgement and need --by and --reason."])
     judgements = []
 
     def mutate(doc):
         judgements.clear()
-        runs = _runs(doc)
+        runs = runs_of(doc)
         if _find_run(runs, args.id) is not None:
-            _refuse([f"REFUSED: runs[] already carries an entry with id {args.id!r}.",
+            refuse([f"REFUSED: runs[] already carries an entry with id {args.id!r}.",
                      "  run-start appends a NEW run; close the existing one with run-end."])
         owed = {"regate": _owed_regate(doc, runs),
                 "succession": _owed_succession(args.file, doc, runs)}
         for kind, owed_to in owed.items():
             _reconcile_owed(kind, owed_to, supplied[kind])
             if owed_to:
-                judgements.append(_judgement(args.by, kind, supplied[kind], args.reason))
+                judgements.append(make_judgement(args.by, kind, supplied[kind], args.reason))
         entry = {"id": args.id, "squad": args.squad}
         if args.agent:
             entry["agent"] = args.agent
@@ -124,10 +124,10 @@ def cmd_run_start(args):
         runs.append(entry)
         doc["runs"] = runs
         for record in judgements:
-            _append_judgement(doc, record)
+            append_judgement(doc, record)
         return doc
 
-    _apply(args.file, mutate)
+    apply(args.file, mutate)
     print(f"STARTED run {args.id!r}")
     for record in judgements:
         print(f"RECORDED judgement {record['kind']}: {record['decision']}")
@@ -153,14 +153,14 @@ def _history_evidence(doc, entry, args, effect):
             raise ValueError("historical recovery requires --by and --yes")
         return digest, authorization
     except (OSError, ValueError, KeyError, TypeError) as error:
-        _refuse([f"REFUSED: {error}"])
+        refuse([f"REFUSED: {error}"])
 
 
 def _history_run(doc, args):
     """The closed run a historical effect is recorded on, once the effect may apply to it."""
-    entry = _find_run(_runs(doc), args.id)
+    entry = _find_run(runs_of(doc), args.id)
     if entry is None or not entry.get("ended_at"):
-        _refuse(["REFUSED: historical recovery requires an existing closed run."])
+        refuse(["REFUSED: historical recovery requires an existing closed run."])
     if args.cmd == "record-refusal":
         _check_refusal_history(entry)
     else:
@@ -170,9 +170,9 @@ def _history_run(doc, args):
 
 def _check_refusal_history(entry):
     if entry.get("verdict") != "BLOCKED":
-        _refuse(["REFUSED: refusal provenance requires a historical BLOCKED run."])
+        refuse(["REFUSED: refusal provenance requires a historical BLOCKED run."])
     if "return_disposition" in entry:
-        _refuse(["REFUSED: the run already carries the frozen legacy refused marker; "
+        refuse(["REFUSED: the run already carries the frozen legacy refused marker; "
                  "an entry never holds both it and refusal provenance."])
 
 
@@ -205,11 +205,11 @@ def cmd_record_history(args):
         existing = entry.get(field)
         if existing:
             if _history_conflicts(existing, field, ref, authorization, args):
-                _refuse(["REFUSED: historical evidence conflicts with the recorded receipt."])
+                refuse(["REFUSED: historical evidence conflicts with the recorded receipt."])
             return doc
         entry[field] = _history_receipt(field, ref, authorization, args)
         return doc
-    _apply(args.file, mutate)
+    apply(args.file, mutate)
     print(f"RECORDED {args.cmd} run {args.id!r}")
     sys.exit(0)
 
@@ -226,7 +226,7 @@ def _run_end_digest(args, entry, changed, runs):
             ref["previous"] = previous
         return ref
     except (OSError, ValueError, KeyError, TypeError, digest_record.DigestRecordError) as error:
-        _refuse([f"REFUSED: {error}"])
+        refuse([f"REFUSED: {error}"])
 
 
 def _prior_digest_claims(directory, entry, ref, changed, runs):
@@ -267,11 +267,11 @@ def _is_refused(entry):
 def _replay_refused(entry, args):
     """An already-refused run keeps its terminal record: BLOCKED, its count and its tokens."""
     if args.verdict != "BLOCKED":
-        _refuse(["REFUSED: a refused return cannot be upgraded to an accepted verdict."])
+        refuse(["REFUSED: a refused return cannot be upgraded to an accepted verdict."])
     if args.cycles_used != entry.get("cycles_used", 0):
-        _refuse(["REFUSED: a refused run's recorded cycles_used cannot be rewritten."])
+        refuse(["REFUSED: a refused run's recorded cycles_used cannot be rewritten."])
     if getattr(args, "tokens", None) is not None and args.tokens != entry.get("tokens"):
-        _refuse(["REFUSED: a refused run's measured tokens cannot be rewritten."])
+        refuse(["REFUSED: a refused run's measured tokens cannot be rewritten."])
 
 
 def _ledger_cycles(doc, runs):
@@ -279,7 +279,7 @@ def _ledger_cycles(doc, runs):
     feature_cycles = _cycle_count(doc.get("cycles_used"), "feature cycles_used")
     attributed_cycles = _attributed_cycles(runs)
     if attributed_cycles > feature_cycles:
-        _refuse([
+        refuse([
             f"REFUSED: attributed cycles_used={attributed_cycles} exceeds "
             f"feature cycles_used={feature_cycles}.",
             "  repair the inconsistent ledger before recording another run result.",
@@ -290,7 +290,7 @@ def _ledger_cycles(doc, runs):
 def _record_attribution(entry, args, runs, previous_cycles):
     changed = "cycles_used" not in entry or previous_cycles != args.cycles_used
     if changed and not args.digest:
-        _refuse(["REFUSED: new/changed cycle attribution requires --digest evidence."])
+        refuse(["REFUSED: new/changed cycle attribution requires --digest evidence."])
     if args.digest:
         _attach_digest(entry, args, runs, changed)
     entry["cycles_used"] = args.cycles_used
@@ -308,10 +308,10 @@ def _attach_digest(entry, args, runs, changed):
 
 def _record_run_end(args):
     def mutate(doc):
-        runs = _runs(doc)
+        runs = runs_of(doc)
         entry = _find_run(runs, args.id)
         if entry is None:
-            _refuse([f"REFUSED: runs[] carries no entry with id {args.id!r}.",
+            refuse([f"REFUSED: runs[] carries no entry with id {args.id!r}.",
                      "  run-end closes an entry run-start opened; start it first."])
         feature_cycles = _ledger_cycles(doc, runs)
         previous_cycles = entry.get("cycles_used", 0)
@@ -327,7 +327,7 @@ def _record_run_end(args):
         doc["runs"] = runs
         return doc
 
-    _apply(args.file, mutate)
+    apply(args.file, mutate)
 
 
 def cmd_run_end(args):
@@ -350,21 +350,21 @@ def cmd_stamp_tokens(args):
     is closed, so the orchestrator never transcribes it. Refuses anything but exactly one open
     run — with none there is nothing being measured; with several the figure is ambiguous."""
     def mutate(doc):
-        runs = _runs(doc)
+        runs = runs_of(doc)
         open_runs = _open_runs(runs)
         if not open_runs:
-            _refuse(["REFUSED: no run is open (started_at set, ended_at absent).",
+            refuse(["REFUSED: no run is open (started_at set, ended_at absent).",
                      "  stamp-tokens writes the host's figure onto the run being measured;",
                      "  run-start one first, or use `run-end --tokens N` on a closed run."])
         if len(open_runs) > 1:
             ids = ", ".join(repr(entry.get("id")) for entry in open_runs)
-            _refuse([f"REFUSED: {len(open_runs)} runs are open at once: {ids}.",
+            refuse([f"REFUSED: {len(open_runs)} runs are open at once: {ids}.",
                      "  The figure cannot be attributed; close all but one with run-end."])
         open_runs[0]["tokens"] = args.tokens
         doc["runs"] = runs
         return doc
 
-    _apply(args.file, mutate)
+    apply(args.file, mutate)
     print(f"STAMPED tokens={args.tokens}")
     print(f"APPLIED {args.file}")
     sys.exit(0)
@@ -405,7 +405,7 @@ def _stage(name, argv, refuse_on_success=None):
     inverted = refuse_on_success is not None
     expected = CONTRACT_REFUSAL_CODE if inverted else 0
     if inverted and proc.returncode == 0:
-        _exit_refused([f"REFUSED at stage {name}: later stages were not run.",
+        exit_refused([f"REFUSED at stage {name}: later stages were not run.",
                        refuse_on_success])
     if proc.returncode != expected:
         print(f"REFUSED at stage {name}: later stages were not run.", file=sys.stderr)
@@ -418,13 +418,13 @@ def _close_run_options(args):
     """Reject invalid close intent before resolving a run or touching its artifacts."""
     judgement = _parse_judgement(args.judgement) if args.judgement else None
     if (args.task is None) != (args.station is None):
-        _exit_refused(["REFUSED: --task and --station are a pair; give both or neither."])
+        exit_refused(["REFUSED: --task and --station are a pair; give both or neither."])
     if args.refused_return and args.verdict != "BLOCKED":
-        _exit_refused([f"REFUSED: --refused-return closes a run as BLOCKED only — got "
+        exit_refused([f"REFUSED: --refused-return closes a run as BLOCKED only — got "
                        f"--verdict {args.verdict!r}. No digest was validated, so no other "
                        "verdict has a record to rest on."])
     if args.judgement and judgement is None:
-        _exit_refused([f"REFUSED: --judgement must read kind=<{'|'.join(JUDGEMENT_KINDS)}>,"
+        exit_refused([f"REFUSED: --judgement must read kind=<{'|'.join(JUDGEMENT_KINDS)}>,"
                        "decision=...,reason=... — got " + repr(args.judgement)])
     return judgement
 
@@ -432,13 +432,13 @@ def _close_run_options(args):
 def _close_run_preflight(args):
     """Resolve argument shape, run persona, judgement and one digest before any stage."""
     judgement = _close_run_options(args)
-    entry = _find_run(_runs(_read_doc(args.file)), args.id)
+    entry = _find_run(runs_of(read_doc(args.file)), args.id)
     if entry is None:
-        _exit_refused([f"REFUSED at stage run-end: runs[] carries no entry with id {args.id!r}.",
+        exit_refused([f"REFUSED at stage run-end: runs[] carries no entry with id {args.id!r}.",
                        "  close-run closes an entry run-start opened; later stages were not run."])
     agent = entry.get("agent")
     if not isinstance(agent, str) or not agent:
-        _exit_refused([f"REFUSED at stage digest: run {args.id!r} records no agent, so no "
+        exit_refused([f"REFUSED at stage digest: run {args.id!r} records no agent, so no "
                        "persona can validate its digest."])
     _resolve_close_digest(args)
     return agent, judgement
@@ -456,7 +456,7 @@ def _resolve_close_digest(args):
             args._refusal_digest = ref
     except (OSError, ValueError, UnicodeError, TypeError) as error:
         stage = "refused-return" if args.refused_return else "digest"
-        _exit_refused([f"REFUSED at stage {stage}: {error}"])
+        exit_refused([f"REFUSED at stage {stage}: {error}"])
 
 
 def _close_run_stages(args, agent, judgement):
@@ -508,7 +508,7 @@ def _close_refused_run(args, agent):
     the frozen legacy marker) replays unchanged; a closed BLOCKED run without provenance is
     historical and takes it through record-refusal, never here."""
     def mutate(doc):
-        runs = _runs(doc)
+        runs = runs_of(doc)
         entry, total, previous = _refused_close_entry(doc, runs, args)
         ref = _observed_refusal_digest(args)
         _check_refusal_closable(entry, ref, args)
@@ -516,13 +516,13 @@ def _close_refused_run(args, agent):
             _replay_refused(entry, args)
             return doc
         if entry.get("verdict") == "BLOCKED" or entry.get("ended_at"):
-            _refuse(["REFUSED: this run is already closed BLOCKED; record historical refusal "
+            refuse(["REFUSED: this run is already closed BLOCKED; record historical refusal "
                      "provenance with record-refusal, not close-run."])
         _refused_cycle_evidence(doc, entry, args, previous)
         _stamp_refusal(entry, ref, args, agent)
         doc["cycles_used"] = total - previous + args.cycles_used
         return doc
-    _apply(args.file, mutate)
+    apply(args.file, mutate)
     return ""
 
 
@@ -531,10 +531,10 @@ def _refused_close_entry(doc, runs, args):
     run or an over-attributed ledger."""
     entry = _find_run(runs, args.id)
     if entry is None:
-        _refuse(["REFUSED: the run disappeared before recording its refusal."])
+        refuse(["REFUSED: the run disappeared before recording its refusal."])
     total = _cycle_count(doc.get("cycles_used"), "feature cycles_used")
     if _attributed_cycles(runs) > total:
-        _refuse(["REFUSED: cycle attribution exceeds the feature total."])
+        refuse(["REFUSED: cycle attribution exceeds the feature total."])
     previous = _cycle_count(entry.get("cycles_used", 0), f"run {args.id!r}")
     return entry, total, previous
 
@@ -547,16 +547,16 @@ def _observed_refusal_digest(args):
         if ref != args._refusal_digest:
             raise ValueError("digest bytes changed after the observed contract rejection")
     except (OSError, ValueError, TypeError) as error:
-        _refuse([f"REFUSED: {error}"])
+        refuse([f"REFUSED: {error}"])
     return ref
 
 
 def _check_refusal_closable(entry, ref, args):
     if entry.get("verdict") not in ("PENDING", "BLOCKED"):
-        _refuse(["REFUSED: a refused closure cannot rewrite an existing terminal verdict."])
+        refuse(["REFUSED: a refused closure cannot rewrite an existing terminal verdict."])
     existing = entry.get("refusal")
     if existing and (existing["digest"] != ref or existing["run_id"] != args.id):
-        _refuse(["REFUSED: refusal conflicts with the recorded provenance."])
+        refuse(["REFUSED: refusal conflicts with the recorded provenance."])
 
 
 def _refused_cycle_evidence(doc, entry, args, previous):
@@ -564,7 +564,7 @@ def _refused_cycle_evidence(doc, entry, args, previous):
     if "cycles_used" in entry and previous == args.cycles_used:
         return
     if not args.evidence or not args.by:
-        _refuse(["REFUSED: new/changed refused attribution requires --evidence and --by."])
+        refuse(["REFUSED: new/changed refused attribution requires --evidence and --by."])
     proof = argparse.Namespace(**vars(args), yes=True)
     counted = dict(entry, cycles_used=args.cycles_used)
     digest, authorization = _history_evidence(doc, counted, proof, "record-cycle-evidence")

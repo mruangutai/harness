@@ -178,7 +178,7 @@ def opt_int(value):
     return int(s) if s.isdigit() else None
 
 
-def _read_doc(path):
+def read_doc(path):
     """The parsed feature.json, or a refusal — shared by the read-only verbs."""
     try:
         with open(path, "rb") as handle:
@@ -192,6 +192,6 @@ def _read_doc(path):
         sys.exit(refusal.code)
 
 
-def _runs(doc):
+def runs_of(doc):
     runs = doc.get("runs")
     return list(runs) if isinstance(runs, list) else []
