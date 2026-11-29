@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2641-local-working-files",
   "branch": "feat/FEAT-2641-local-working-files",
   "pr": null,
-  "review_sha": "6bfed4e5a323a488298c988c04eb016b062008eb",
+  "review_sha": "52b20c3d5be5f59f87296a4b6ddb01118b64124e",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -157,6 +157,21 @@
       "cycles_used": 0,
       "tokens": null,
       "ended_at": "2026-11-29T03:25:38+00:00"
+    },
+    {
+      "id": "fix-c8-validator",
+      "squad": "validator",
+      "agent": "harness-validator-lead",
+      "verdict": "FAIL",
+      "started_at": "2026-11-29T13:26:37+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/fix-c8-validator/digest.md",
+        "sha256": "6ef9837436fa0a5cf605dbde4310cb668b712f94ec3d69c7a5f5d58de050e0e7"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-29T13:42:07+00:00"
     }
   ],
   "judgements": [
@@ -551,13 +566,20 @@
       "kind": "amendment",
       "decision": "decisions_affected.DEC-203",
       "reason": "operator ruling 2026-11-29 fix-c7 OQ-C7-FORM (notes/answers-integrate-2643.md): row for the OQ-C6-SIGNED DEC-203 dry-run edit, the post-signature pruning effect struck"
+    },
+    {
+      "at": "2026-11-29T14:37:23+00:00",
+      "by": "operator",
+      "kind": "regate",
+      "decision": "fix-c8-validator",
+      "reason": "fix-c8 FAIL MF-C8-1; operator grants round 9 scoped to MF-C8-1 + refusal-message wording; rework 240 min"
     }
   ],
   "mission": "plan",
   "rework": {
-    "rounds": 5,
-    "wall_clock_minutes": 180,
-    "decision": ".harness/harness/features/FEAT-2641-local-working-files/notes/answers-integrate-2643.md#rework"
+    "rounds": 9,
+    "wall_clock_minutes": 240,
+    "decision": "notes/answers-integrate-2643.md"
   },
   "signed_task_hashes": {
     "T-01": "164c12b18b7260faa1d0447e33c160335e90d4bf74e7b302fd1f5567eddbc67c",
