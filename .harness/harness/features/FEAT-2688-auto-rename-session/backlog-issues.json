@@ -1,0 +1,14 @@
+{
+  "bug:Session auto-rename fires on echoed or printed trigger text, not only invocations": {
+    "number": 2745,
+    "typed": true
+  },
+  "chore:Reconcile qa validate note path between validate.yaml and artifact-paths.md": {
+    "number": 2746,
+    "typed": true
+  },
+  "enhancement:Derive validate diff range from merge base at dispatch, not pre-rebase pins": {
+    "number": 2747,
+    "typed": true
+  }
+}

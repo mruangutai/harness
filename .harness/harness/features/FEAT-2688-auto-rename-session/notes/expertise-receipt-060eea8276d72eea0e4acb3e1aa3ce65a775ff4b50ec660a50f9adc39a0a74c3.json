@@ -1,0 +1,46 @@
+{
+  "batches": [
+    {
+      "after_sha256": "f522da876adb9639844bf037dfe9292f4f5e47b480fae1a671af3bc4154e5dca",
+      "before_sha256": "5ddac38bd682e853993edee07cd1b04167460d01f4a47471af17d59f81eb46da",
+      "destination": ".harness/expertise/harness-qa.md",
+      "id": "1489288b499d758c56f1a7bbcb2b1de8e75a5e92245c1ae81573152025f79b1e",
+      "ops": [
+        {
+          "entry": "WHEN a dispatch names a diff range DO confirm its base is an ancestor of the pin and resolve matrix predicates over the full feature diff (merge-base..pin) — a rebase between cycles drags main's files into a stale range, and a fix-only delta can flip production-changed predicates false.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-13",
+          "why": "Fix-cycle dispatch named both ranges from a pre-rebase pin that was no longer an ancestor; each carried ~158 main files. Broadens P-13's wrong-diff-object rule to the range's own validity without displacing a survivor (section full)."
+        },
+        {
+          "entry": "WHEN rating a finding's exposure DO settle vs_today against the feature's base, not the prior cycle, first — a regression keeps normal severity however contrived its trigger, since the discount needs contrived AND no_worse; for a test-witness gap, rate the trigger as the routine edit hiding behind it.",
+          "op": "replace",
+          "section": "Outcomes",
+          "target": "O-02",
+          "why": "I rated a residual contrived/low while recording it as a regression vs base (no_worse only vs the prior cycle); the lead kept med because the practicality discount requires no_worse. O-02's test-witness clause is kept."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN grading a fix cycle inside a multi-cycle feature DO resolve the matrix's change-type predicates against the FULL feature diff (merge-base..HEAD), not this cycle's own delta — a fix-only cycle touching zero production files can flip a production-changed predicate false from measuring the wrong diff object, inverting the floor.",
+          "section": "Patterns",
+          "target": "P-13"
+        },
+        {
+          "original": "WHEN rating exposure of a test-witness gap DO rate the trigger as the routine edit that would hide behind it — a fixture, helper or sibling-diagnostic change — not as a production regression; in a test-heavy repo that edit is plausible, and 'contrived' under-reports it.",
+          "section": "Outcomes",
+          "target": "O-02"
+        }
+      ],
+      "recorded_at_ns": 1795901518558217000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2688-auto-rename-session",
+  "parent_id": "DistillValidator",
+  "persona": "harness-qa",
+  "runtime_id": "DistillValidator.DailyChicken",
+  "schema": 1
+}

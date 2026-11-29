@@ -1,0 +1,34 @@
+{
+  "batches": [
+    {
+      "after_sha256": "31a9224b6acb38aaecc494bb4d87f88adfc47631bf4c7b6ac91f68f7c11b70ae",
+      "before_sha256": "7353dceb96e99de6c6ba765aa79f7d5fac19cd3ef0d5ffc1833dcba538e07083",
+      "destination": ".harness/expertise/harness-product-lead.md",
+      "id": "c1d4e9f0e57ecd28efcea2327e5dd103cd11b417765ffdbfffa5b60d3c7842e8",
+      "ops": [
+        {
+          "entry": "WHEN two texts you read separately constrain one behaviour — a criterion and the intent recipe implementing it, or that recipe and its research — DO compose them clause by clause before dispatch or return. Reading both halves of a contradiction is not checking it; without readers nobody else will.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-15",
+          "why": "A patch intake I passed carried an intent recipe that gated a trigger on a condition the criterion never stated and contradicted pm's own research note, plus a substring recipe where the criterion said runs; with no plan readers both surfaced as blocking operator escalations at validate."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN two constraints you read separately could contradict DO compose them against each other before dispatch — reading both halves of a contradiction is not checking them, and the composition is where an unsatisfiable gate hides from every reader who saw only one half.",
+          "section": "Patterns",
+          "target": "P-15"
+        }
+      ],
+      "recorded_at_ns": 1795901277904221000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2688-auto-rename-session",
+  "parent_id": "Main",
+  "persona": "harness-product-lead",
+  "runtime_id": "DistillProduct",
+  "schema": 1
+}

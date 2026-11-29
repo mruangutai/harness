@@ -1,0 +1,68 @@
+{
+  "batches": [
+    {
+      "after_sha256": "dd83011d135e1f75ef67d623ba38790ca38fdceed8d1cc1e6345b6b3d07660e8",
+      "before_sha256": "f77cd2225bc52d147ef81d5c891785d2e5ef2b90893150cb44ec2101affba425",
+      "destination": ".harness/expertise/harness-code-reviewer.md",
+      "id": "7938a00bcad069d11b2323fe640a09a5f0b46b4ffc2de1859e717e4fd5899f2d",
+      "ops": [
+        {
+          "op": "drop",
+          "section": "Patterns",
+          "target": "P-05",
+          "why": "The removal-specific proof is less valuable at the cap; repository P-05 retains the exact full-revision sweep needed here."
+        },
+        {
+          "entry": "WHEN a fix-cycle dispatch names a prior pin DO check its ancestry before treating it as the fix base. After a rebase, derive the feature range from the current merge base and verify the rebased prior snapshot before using it to isolate the fix.",
+          "op": "add",
+          "section": "Patterns",
+          "target": "P-18",
+          "why": "The pre-rebase dispatch swept unrelated default-branch history into both ranges; the lead digest records both a current merge base and a verified rebased prior snapshot."
+        },
+        {
+          "op": "drop",
+          "section": "Outcomes",
+          "target": "O-08",
+          "why": "The exact-criterion check and consequence-based rating remain covered by the review protocol and O-06; the scope-routing decision is less redundant."
+        },
+        {
+          "entry": "WHEN a change fails a requirement but follows a signed implementation constraint DO cite both clauses, rate the consequence independently, and ask which governs if the remedy would change signed scope. Keep that remedy out of routine must-fix work pending the ruling.",
+          "op": "add",
+          "section": "Outcomes",
+          "target": "O-13",
+          "why": "Two validated defects followed signed trigger recipes; labeling the latter an ordinary must-fix left the lead to rediscover the scope conflict and re-route it."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a diff's deliverable is removal DO treat repo-wide sweep/grep evidence as the removal proof, not the test suite — a green suite only shows nothing broke, not that the target is gone.",
+          "section": "Patterns",
+          "target": "P-05"
+        },
+        {
+          "original": null,
+          "section": "Patterns",
+          "target": "P-18"
+        },
+        {
+          "original": "WHEN grading a must-fix closure DO map each counterexample to the exact criterion or ruling clause before rating the remaining gaps by consequence — a prescribed representation is compliant if it proves the required behavior, and witness hygiene beyond the governing requirements is advisory.",
+          "section": "Outcomes",
+          "target": "O-08"
+        },
+        {
+          "original": null,
+          "section": "Outcomes",
+          "target": "O-13"
+        }
+      ],
+      "recorded_at_ns": 1795901507963199000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2688-auto-rename-session",
+  "parent_id": "DistillValidator",
+  "persona": "harness-code-reviewer",
+  "runtime_id": "DistillValidator.AbsentReptile",
+  "schema": 1
+}

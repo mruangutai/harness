@@ -1,0 +1,58 @@
+{
+  "batches": [
+    {
+      "after_sha256": "a93bc61862cc0198059a170a1d9b79920366f72cb1db5ecdf4c6f3c462c2bd17",
+      "before_sha256": "a977fdf2eaedad5d034f8942d5c072d45035fd1967ed9fbd10829b7ee1bdffb2",
+      "destination": ".harness/expertise/harness-validator-lead.md",
+      "id": "234df75d9eccfd3553a42c55397c99e16983787b848a9d662644b16d4739be79",
+      "ops": [
+        {
+          "entry": "WHEN a dispatch hands down an equivalence, count or SHA relation you cannot check without a shell — a prior pin's ancestry after a rebase included — DO fold the measuring command into a member's step: a lead with no shell either routes the measurement or publishes an assumption.",
+          "op": "replace",
+          "section": "Patterns",
+          "target": "P-11",
+          "why": "I relayed pre-rebase diff ranges to a whole panel unchecked; the prior pin was no longer an ancestor, every reader paid to re-scope. Sharpens P-11 with its commonest instance, same length."
+        },
+        {
+          "entry": "WHEN a finding or a passing witness carries across cycles DO re-measure it at the current pin, above all after a rebase — upstream commits can fix the code under a finding or stop a named test reading the changed file; carried records are pinned to their cycle.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-09",
+          "why": "A rebase between cycles pulled a main commit that stopped a criterion's named test reading the feature file, so a carried passing witness went vacuous; G-09 covered only carried findings."
+        },
+        {
+          "entry": "WHEN writing must-fix acceptance clauses DO give every class the finding's summary names its own witness — fixture shape, mutant, observed effect — or narrow the summary, and omit clauses you would not gate on: each is read literally next cycle, and an unwitnessed named class returns as an escalation.",
+          "op": "replace",
+          "section": "Gotchas",
+          "target": "G-13",
+          "why": "A must-fix summary named three input classes but its acceptance witnessed one; the fix met the acceptance and the unwitnessed classes came back next cycle as a blocking escalation."
+        }
+      ],
+      "originals": [
+        {
+          "original": "WHEN a dispatch hands down an equivalence, count or SHA relation you cannot check without a shell DO fold the measuring command into a member's step rather than relay it — a lead with no shell either routes the measurement or publishes an assumption.",
+          "section": "Patterns",
+          "target": "P-11"
+        },
+        {
+          "original": "WHEN members carry a finding forward across cycles marked not-re-derived DO re-measure it against the current pin before it enters your rolled-up list — a carried finding is pinned to the cycle that raised it, and the code it describes can be fixed underneath it.",
+          "section": "Gotchas",
+          "target": "G-09"
+        },
+        {
+          "original": "WHEN writing must-fix acceptance clauses DO phrase each as the witness that proves it — fixture shape, mutant, observed effect — and omit any clause you would not gate on: every clause is read literally next cycle, and an aspirational one spends a rework round.",
+          "section": "Gotchas",
+          "target": "G-13"
+        }
+      ],
+      "recorded_at_ns": 1795901619140013000,
+      "seq": 1,
+      "supersedes": []
+    }
+  ],
+  "feature": "FEAT-2688-auto-rename-session",
+  "parent_id": "Main",
+  "persona": "harness-validator-lead",
+  "runtime_id": "DistillValidator",
+  "schema": 1
+}
