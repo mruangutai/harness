@@ -650,9 +650,12 @@ def _clean_authority(args):
     owner, branch, feature_rel, owner_copy, held = _clean_copies(args)
     commits = _authorising_commits(owner, branch, feature_rel)
     if not commits:
-        _refuse_clean(f"{args.id} has no committed terminal record: {branch} does not read done "
-                      f"or abandoned; working files are cleaned only once a terminal record is "
-                      f"committed on the default branch")
+        import shipped
+        said = "; ".join(f"{ref} {says}" for ref, says in
+                         shipped.ref_readings(owner, f"{feature_rel}/plan.yaml", branch))
+        _refuse_clean(f"{args.id} has no committed terminal record on the default branch "
+                      f"({said}); working files are cleaned only once every {branch} ref that "
+                      f"exists resolves and reads done, or every one reads abandoned")
     return owner, held[1] if held else owner_copy, _committed_claims(owner, commits, feature_rel)
 
 

@@ -280,6 +280,112 @@ def case_absent_origin_admits():
               shipped.landed_commits(root, PLAN_REL, "done", "main") == [head])
 
 
+def landed_done(root):
+    shipped.cache_clear()
+    return shipped.landed_commits(root, PLAN_REL, "done", "main")
+
+
+def head_of(root):
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def case_dangling_symbolic_origin_refuses():
+    """MF-C8-1 (i): a symbolic origin/main whose target is missing exists in symbolic form, so it
+    refuses; for-each-ref alone omits it and would read it as absent."""
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        git(root, "symbolic-ref", "refs/remotes/origin/main", "refs/remotes/origin/gone")
+        commits = landed_done(root)
+        check("a symbolic origin/main to a missing target, main at done -> no landed commits",
+              commits == [], f"commits={commits!r}")
+        check("a symbolic origin/main to a missing target, main at done -> not shipped",
+              probe(root) is False)
+
+
+def case_dangling_symbolic_local_refuses():
+    """MF-C8-1 (ii): a symbolic refs/heads/main whose target is missing refuses."""
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(root, "checkout", "-q", "--detach")
+        git(root, "symbolic-ref", "refs/heads/main", "refs/heads/gone")
+        commits = landed_done(root)
+        check("a symbolic refs/heads/main to a missing target, origin/main at done -> no landed "
+              "commits", commits == [], f"commits={commits!r}")
+
+
+def case_symbolic_origin_admits():
+    """MF-C8-1 control: a symbolic origin/main whose target resolves to the done commit admits."""
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        git(root, "symbolic-ref", "refs/remotes/origin/main", "refs/heads/main")
+        head = head_of(root)
+        check("control: a healthy symbolic origin/main, main at done -> both commits",
+              landed_done(root) == [head, head])
+
+
+def case_packed_dangling_origin_refuses():
+    """A packed origin/main naming a missing object refuses, as a loose one does."""
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        with open(os.path.join(root, ".git", "packed-refs"), "a") as fh:
+            fh.write("1" * 40 + " refs/remotes/origin/main\n")
+        check("a packed dangling origin/main, main at done -> no landed commits",
+              landed_done(root) == [])
+
+
+def case_non_commit_origin_refuses():
+    """An origin/main naming a tree, not a commit, refuses."""
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        tree = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=root, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        git(root, "update-ref", "refs/remotes/origin/main", tree)
+        check("an origin/main naming a tree, main at done -> no landed commits",
+              landed_done(root) == [])
+
+
+def case_unreadable_origin_refuses():
+    """An origin/main git cannot read, its loose file or its directory, refuses; it is never
+    read as absent. Skipped when running as root, which no mode bit denies."""
+    if os.geteuid() == 0:
+        print("skip  unreadable refs: running as root")
+        return
+    for label, target in (("file", "main"), ("directory", "")):
+        with tempfile.TemporaryDirectory() as root:
+            init(root)
+            commit_station(root, "done", "landed")
+            git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+            locked = os.path.join(root, ".git", "refs", "remotes", "origin", target)
+            os.chmod(locked, 0)
+            try:
+                commits = landed_done(root)
+            finally:
+                os.chmod(locked, 0o755)
+            check(f"an unreadable origin/main {label}, main at done -> no landed commits",
+                  commits == [], f"commits={commits!r}")
+
+
+def case_dwim_namespace_is_absent():
+    """No DWIM: with refs/heads/main and origin/main absent, refs/tags/refs/heads/main at done is
+    not the default branch."""
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        git(root, "checkout", "-q", "--detach")
+        git(root, "update-ref", "refs/tags/refs/heads/main", "HEAD")
+        git(root, "update-ref", "-d", "refs/heads/main")
+        commits = landed_done(root)
+        check("refs/tags/refs/heads/main at done with no exact default ref -> no landed commits",
+              commits == [], f"commits={commits!r}")
+
+
 def main():
     case_landed_on_both_refs()
     case_only_local_default_branch()
@@ -297,6 +403,13 @@ def main():
     case_dangling_origin_refuses()
     case_dangling_local_default_refuses()
     case_absent_origin_admits()
+    case_dangling_symbolic_origin_refuses()
+    case_dangling_symbolic_local_refuses()
+    case_symbolic_origin_admits()
+    case_packed_dangling_origin_refuses()
+    case_non_commit_origin_refuses()
+    case_unreadable_origin_refuses()
+    case_dwim_namespace_is_absent()
     print(f"\n{len(FAILURES)} failure(s)")
     return 1 if FAILURES else 0
 

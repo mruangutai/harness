@@ -40,10 +40,11 @@ _STATUS_LINE = re.compile(r"^status:[ \t]*(['\"]?)([A-Za-z][\w-]*)\1[ \t]*(?:#.*
 _PLAN_PATH = re.compile(r"^\.harness/(?:[^/]+/)?features/[^/]+/plan\.yaml$")
 
 # (top level, ref) -> (commit, {repo-relative plan.yaml path: station}), or None when the ref
-# has no exact entry. A ref that exists but does not resolve to a commit (dangling, unreadable,
-# not a commit), or whose read FAILED, is (None, {}): it resolves and reads no station, so it can
-# never be mistaken for an absent ref (OQ-C6-SHIPPED, MF-C7-2). One ls-tree and one cat-file
-# --batch per entry, whatever the feature count.
+# exists in no form, loose, packed or symbolic. A ref that exists but does not resolve to a
+# commit (dangling, a symbolic ref to a missing target, unreadable, not a commit), or whose read
+# FAILED, is (None, {}): it resolves and reads no station, so it can never be mistaken for an
+# absent ref (OQ-C6-SHIPPED, MF-C7-2, MF-C8-1). One ls-tree and one cat-file --batch per entry,
+# whatever the feature count.
 _SNAPSHOTS = {}
 # directory holding feature directories -> its git top level (realpath), or None.
 _TOPS = {}
@@ -112,12 +113,25 @@ def _git(cwd, args, stdin=None):
     return r.stdout if r is not None and r.returncode == 0 else None
 
 
-def _ref_commit(top, ref):
-    """The commit the full ref name `ref` names; None when no ref of exactly that name exists;
-    "" when it exists but its object does not resolve to a commit, or a read failed. Existence is
-    an exact lookup (for-each-ref, which names a dangling ref and warns on an unreadable one),
-    never rev-parse's DWIM, which reads a missing ref and a dangling one alike and falls back to
-    other namespaces (MF-C7-2)."""
+# git's own bound on a chain of symbolic refs.
+_SYMREF_DEPTH = 5
+
+
+def _symbolic_target(top, ref):
+    """The ref `ref` names symbolically; None when it is not symbolic, direct or absent
+    (`symbolic-ref -q` exits 1 and says nothing); "" when reading it failed: an unreadable ref
+    or ref directory, a malformed or looping ref."""
+    r = _run(top, ["symbolic-ref", "-q", ref])
+    if r is None or r.stderr.strip() or r.returncode not in (0, 1):
+        return ""
+    return r.stdout.decode("utf-8", "replace").strip() if r.returncode == 0 else None
+
+
+def _direct_commit(top, ref):
+    """The commit the direct (loose or packed) ref `ref` names; None when none of exactly that
+    name exists; "" when its object is not a commit or a read failed. for-each-ref names a
+    dangling direct ref and warns on an unreadable one; it omits a symbolic ref whose target is
+    missing, which is why _ref_commit asks symbolic-ref first."""
     r = _run(top, ["for-each-ref", "--format=%(refname)%00%(objectname)", ref])
     if r is None or r.returncode != 0 or r.stderr.strip():
         return ""
@@ -128,6 +142,20 @@ def _ref_commit(top, ref):
     out = _git(top, ["rev-parse", "--verify", "-q", found[0].decode("ascii", "replace")
                      + "^{commit}"])
     return out.decode("ascii", "replace").strip() if out else ""
+
+
+def _ref_commit(top, ref, depth=0):
+    """The commit the full ref name `ref` names; None only when no ref of exactly that name
+    exists in any form; "" when it exists but does not resolve to a commit, or a read failed. A
+    symbolic ref resolves through its target by the same exact lookup, and a missing target
+    refuses. Never rev-parse's DWIM, which reads a missing ref and a dangling one alike and
+    falls back to other namespaces (MF-C7-2, MF-C8-1)."""
+    target = _symbolic_target(top, ref)
+    if target is None:
+        return _direct_commit(top, ref)
+    if not target.startswith("refs/") or depth >= _SYMREF_DEPTH:
+        return ""
+    return _ref_commit(top, target, depth + 1) or ""
 
 
 def _top_level(feature_dir):
@@ -192,17 +220,39 @@ def _snapshot(top, ref):
     return _SNAPSHOTS[key]
 
 
+def _default_refs(branch):
+    """The default branch's refs, the remote-tracking ref then the local branch."""
+    return (f"refs/remotes/origin/{branch}", f"refs/heads/{branch}")
+
+
 def landed_commits(top, rel, station, branch):
     """The default-branch commits whose committed plan.yaml at `rel` (repo-relative, "/"-separated)
-    reads `station`: one per resolving ref, the remote-tracking ref then the local branch, when
-    every resolving ref reads it; [] otherwise, and when neither resolves. Committed bytes only:
-    the working tree, HEAD and the index are never read."""
-    snaps = [_snapshot(top, ref) for ref in (f"refs/remotes/origin/{branch}",
-                                             f"refs/heads/{branch}")]
-    resolved = [s for s in snaps if s is not None]
-    if not resolved or any(stations.get(rel) != station for _commit, stations in resolved):
+    reads `station`: one per existing ref, the remote-tracking ref then the local branch, when
+    every existing ref resolves and reads it; [] otherwise, and when neither exists. Committed
+    bytes only: the working tree, HEAD and the index are never read."""
+    present = [s for s in (_snapshot(top, ref) for ref in _default_refs(branch)) if s is not None]
+    if not present or any(stations.get(rel) != station for _commit, stations in present):
         return []
-    return [commit for commit, _stations in resolved]
+    return [commit for commit, _stations in present]
+
+
+def ref_readings(top, rel, branch):
+    """[(ref, what it says)] for each default-branch ref, from the snapshots landed_commits
+    reads, so a refusal names its cause: "is absent", "does not resolve to a commit", "lacks
+    <rel>" or "reads <station>"."""
+    readings = []
+    for ref in _default_refs(branch):
+        snap = _snapshot(top, ref)
+        if snap is None:
+            says = "is absent"
+        elif snap[0] is None:
+            says = "does not resolve to a commit"
+        elif rel not in snap[1]:
+            says = f"lacks {rel}"
+        else:
+            says = f"reads {snap[1][rel] or 'no single status line'}"
+        readings.append((ref, says))
+    return readings
 
 
 def committed_text(top, commit, rel):

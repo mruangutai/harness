@@ -1305,6 +1305,35 @@ def case_clean_refuses_dangling_origin(fx):
           f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
 
 
+def case_clean_refuses_dangling_symbolic_origin(fx):
+    """MF-C8-1: a symbolic origin/main whose target is missing exists, so it refuses and is never
+    read as absent; the refusal names that ref as the cause, not main."""
+    info, rel_dir = _working_fixture(fx, "FEAT-85", "FEAT-85", "done", "done")
+    git(fx["repoA"], "symbolic-ref", ORIGIN_MAIN, "refs/remotes/origin/gone-85")
+    try:
+        c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-85", "--yes"], fx)
+    finally:
+        git(fx["repoA"], "update-ref", "--no-deref", "-d", ORIGIN_MAIN)
+    check("clean: a symbolic origin/main to a missing target exits 7 and removes nothing though "
+          "main reads done", _refused_intact(c, info["dest"], rel_dir),
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+    check("clean: the refusal names origin/main as not resolving to a commit",
+          f"{ORIGIN_MAIN} does not resolve to a commit" in c.stdout + c.stderr,
+          f"stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
+def case_clean_refusal_names_each_ref(fx):
+    """The ui advisory: a refusal names what each default-branch ref says, so an absent origin
+    and a main at building are reported as such."""
+    info, rel_dir = _working_fixture(fx, "FEAT-86", "FEAT-86", "building", "building")
+    c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-86", "--yes"], fx)
+    out = c.stdout + c.stderr
+    check("clean: the refusal names origin/main absent and main reading building",
+          _refused_intact(c, info["dest"], rel_dir) and f"{ORIGIN_MAIN} is absent" in out
+          and "refs/heads/main reads building" in out,
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
 def case_clean_at_terminal_stations(fx):
     """clean --yes proceeds on a terminal landed record whatever the worktree copy reads, and
     deletes only listed project notes under the owner's .harness/notes/."""
@@ -1844,6 +1873,8 @@ _CASES = (
     (case_clean_origin_ref, ("fx",)),
     (case_clean_refuses_failed_origin_read, ("fx",)),
     (case_clean_refuses_dangling_origin, ("fx",)),
+    (case_clean_refuses_dangling_symbolic_origin, ("fx",)),
+    (case_clean_refusal_names_each_ref, ("fx",)),
     (case_clean_at_terminal_stations, ("fx",)),
     (case_clean_refuses_directory_note, ("fx",)),
     (case_clean_short_id_and_root, ("root",)),
