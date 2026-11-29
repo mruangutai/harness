@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2641-local-working-files",
   "branch": "feat/FEAT-2641-local-working-files",
   "pr": null,
-  "review_sha": "7a41c05f969e2691d4d4ed76979027962056bc05",
+  "review_sha": "47408a4a1f4cfb61a56bc0acff48d6490207cd9e",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -132,8 +132,16 @@
       "id": "fix-c6-validator",
       "squad": "validator",
       "agent": "harness-validator-lead",
-      "verdict": "PENDING",
-      "started_at": "2026-11-29T02:03:24+00:00"
+      "verdict": "FAIL",
+      "started_at": "2026-11-29T02:03:24+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/fix-c6-validator/digest.md",
+        "sha256": "f94cacbb195761bd61202ef4b19d224b6eed5621fc03ece7d68cb6480805f918"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-29T02:21:31+00:00"
     }
   ],
   "judgements": [
@@ -465,6 +473,13 @@
       "kind": "regate",
       "decision": "fix-c5-validator",
       "reason": "fix-c5 FAIL: MF-C5-1..4 and record fixed main-session-direct (519dc602..7a41c05f); operator-granted round 6 re-verifies at 7a41c05f"
+    },
+    {
+      "at": "2026-11-29T02:58:17+00:00",
+      "by": "operator",
+      "kind": "regate",
+      "decision": "fix-c6-validator",
+      "reason": "fix-c6 FAIL on MF-C6-1/2; operator grants round 7 scoped to MF-C6-1, MF-C6-2, OQ-C6-SHIPPED (a), OQ-C6-SIGNED"
     }
   ],
   "mission": "plan",
