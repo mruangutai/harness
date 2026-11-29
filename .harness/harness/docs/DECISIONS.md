@@ -3088,7 +3088,12 @@ validation boundary sends `Review`; a must-fix boundary sends `Building` before 
 projection; Ship alone sends `Done`. Every caller records local authority before attempting the
 outbound card writes and catches a failed card write without suppressing later cards. A remote
 write failure does not gate development; an invalid repository binding or unproven local mirror
-does refuse the command before any local station change or remote mutation. For a bound feature,
+does refuse the command before any local station change or remote mutation. Best effort covers the
+mirror's writes only: an enforcement gate never acts on GitHub state it cannot verify. A gh read
+that fails, times out, exits nonzero or returns nothing is unverified. `merge-gate.py` reads a PR's
+head branch from the repository the merge names (its `-R`/`--repo`, else `github.repo`) and
+denies a merge whose head it cannot read, because the head branch decides which feature's receipt
+it checks; `branch-create-gate.py` denies as DEC-144 rules. For a bound feature,
 non-null `factory.repo` is authoritative: resolve its declared fleet entry and default-branch
 `product_config`/`board_for`, never an ancestor or owner-checkout fallback. Active receipts must
 carry matching `github.repo` provenance; `factory.claims` proves neither routing nor ownership.
@@ -8742,7 +8747,9 @@ DEC-228, DEC-250, DEC-253.
 
 **Chose:** a long file splits where its functions' reads diverge, in the same change. The entry
 keeps its name and path and only parses and dispatches. The code moves into one twin package named
-for the entry, never flat siblings sharing a prefix. Modules are named for what their functions
+for the entry, never flat siblings sharing a prefix. Code that one domain needs and many entries use
+lives in one package named for the domain, with an empty `__init__.py` and no entry, such as
+`github/`. Modules are named for what their functions
 read, never by subject or by kind. Each domain has one home. A split moves code without changing
 it, migrates every caller in the same change and leaves no re-export shim. Size is judged in
 review, never capped.
@@ -8779,6 +8786,10 @@ The rule has three homes:
   (`.harness/notes/grilling-long-file-check-state-package-2026-09-28.md`, readable with
   `git show d8b139de:<path>`). FEAT-71 (`a41f7cfc`) removed it, which left delete-first's one
   split bullet as the only written rule.
+- #2699 moved four flat modules with a shared prefix (`factory_gh.py`, `gh_issues.py`,
+  `gh_issue_types.py` and `gh_board.py`) into the first shared-domain package, `github/`. It
+  deleted a fifth, `gh_cost_log.py`, and its test: #676 had turned the recorder off on
+  2026-11-22, so `HARNESS_GH_COST_LOG` does nothing.
 - `harness-codebase-design` is in the `autoloadSkills` frontmatter of every specialist that writes
   code and of eng-lead and code-reviewer, so a rule written there reaches each of them in every
   repository. DEC-149 brought the skill in, and DEC-235 keeps craft leaves unpreloaded.
@@ -8790,20 +8801,6 @@ The rule has three homes:
 **Record:** FEAT-2557 (#2557), plan decision D-01, signed by Mike Ruangutai on 2026-11-27.
 Executed main-session-direct under the operator's INV-32 ruling. Refs: DEC-149, DEC-158, DEC-202,
 DEC-205, DEC-235.
-
-**Amended by #2699 (2026-11-28) — a shared domain gets one package with no entry.** The "Chose"
-paragraph above names only one package shape: the twin of an entry. Code that one domain needs and
-many entries use had no home under it, so five flat modules (`factory_gh.py`, `gh_cost_log.py`,
-`gh_issues.py`, `gh_issue_types.py` and `gh_board.py`) stayed flat with a shared prefix, the
-shape this entry rejects. When several modules serve one domain that many entries use, they now live
-in one package named for the domain, with an empty `__init__.py` and no entry; `github/` is the
-first. A cross-cutting module that stands alone, such as `harness_boundary.py`, still stays flat.
-`LAYOUT.md` carries the mechanics. `gh_cost_log.py` did not move: its recorder had been off since
-#676 (2026-11-22), so #2699 deleted it and its test instead. That deletion is the one behaviour
-change in #2699: `try_gh` no longer wraps each call in a cost measurement, and
-`HARNESS_GH_COST_LOG` no longer does anything. The other rules of this entry are unchanged: modules are named
-for what they read, each domain has one home, code moves without changes, and every caller moves in
-the same change with no re-export shim.
 
 ## DEC-260 — The practicality rule: every reader finding states its exposure, and a contrived finding no worse than today never gates
 

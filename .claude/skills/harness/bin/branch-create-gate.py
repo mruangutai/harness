@@ -257,8 +257,9 @@ if shutil.which(GH) is None:
 
 state_result = subprocess.run(
     [GH, "issue", "view", num, "-R", REPO, "--json", "state", "-q", ".state"],
-    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-state = state_result.stdout.rstrip("\n")
+    capture_output=True, text=True)
+# #2468: a nonzero exit is unverified state, even when stdout holds a state.
+state = state_result.stdout.rstrip("\n") if state_result.returncode == 0 else ""
 if not state:
     auth_result = subprocess.run(
         [GH, "auth", "status"], stdout=subprocess.DEVNULL,
@@ -269,10 +270,18 @@ if not state:
             "(gh auth login)."
         )
         raise SystemExit(0)
-    deny(
-        f"Issue #{num} not found in {REPO}. Use a real issue number, "
-        "or create it first."
-    )
+    error = state_result.stderr.strip().splitlines()
+    detail = error[0] if error else f"gh issue view exited {state_result.returncode}"
+    if "Could not resolve to an issue" in detail:  # gh's not-found error
+        deny(
+            f"Issue #{num} not found in {REPO}. Use a real issue number, "
+            "or create it first."
+        )
+    else:
+        deny(
+            f"Cannot verify issue #{num} in {REPO}: gh could not read it ({detail}). "
+            "Retry when gh can reach GitHub."
+        )
     raise SystemExit(0)
 
 if state != "OPEN":
