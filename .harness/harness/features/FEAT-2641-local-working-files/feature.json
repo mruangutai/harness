@@ -2,7 +2,7 @@
   "feature_id": "FEAT-2641-local-working-files",
   "branch": "feat/FEAT-2641-local-working-files",
   "pr": null,
-  "review_sha": "cc0217aae6c92a417aaf4caaf359b8e98ef61943",
+  "review_sha": "6bfed4e5a323a488298c988c04eb016b062008eb",
   "cycles_used": 0,
   "max_total_cycles": 10,
   "runs": [
@@ -147,8 +147,16 @@
       "id": "fix-c7-validator",
       "squad": "validator",
       "agent": "harness-validator-lead",
-      "verdict": "PENDING",
-      "started_at": "2026-11-29T03:10:47+00:00"
+      "verdict": "FAIL",
+      "started_at": "2026-11-29T03:10:47+00:00",
+      "cycle_evidence": {
+        "source": "lead-digest",
+        "path": "runs/fix-c7-validator/digest.md",
+        "sha256": "cf4d12008b7734e1a9107e10b3a4159c6592efa0056676cc7a67fddb1edcec14"
+      },
+      "cycles_used": 0,
+      "tokens": null,
+      "ended_at": "2026-11-29T03:25:38+00:00"
     }
   ],
   "judgements": [
@@ -501,6 +509,13 @@
       "kind": "amendment",
       "decision": "D-11.choice",
       "reason": "operator ruling 2026-11-28 fix-c6 (OQ-C6-SIGNED): D-11 names distill the seventh judgement kind, not the eighth; DEC-262 struck reject's kind"
+    },
+    {
+      "at": "2026-11-29T13:13:04+00:00",
+      "by": "operator",
+      "kind": "regate",
+      "decision": "fix-c7-validator",
+      "reason": "fix-c7 FAIL; operator grants round 8, narrow route: default-branch committed records only; MF-C7-2; OQ-C7-FORM folded; SC-08 amendment approved"
     }
   ],
   "mission": "plan",
