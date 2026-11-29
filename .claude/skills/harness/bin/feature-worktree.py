@@ -8,9 +8,9 @@ deletes the worktree AND its branch of a feature whose records will never land â
 signature â€” and has no landed-artifact gate; it removes only the checkout and branch its caller
 names, so it can never delete a different one. `clean` removes a feature's local working files
 (notes/, runs/, observations/, scratch/ and its listed project notes, DEC-263) through
-bin/working_files.py once a committed record reads a terminal station: `done` or `abandoned` on
-the default branch, or `abandoned` on the feature branch. It never reads a working tree for that
-authority or for the project-note claims, which come from the same committed record.
+bin/working_files.py once a committed record on the default branch reads a terminal station:
+`done` or `abandoned`. A feature branch's commit never authorises it. It never reads a working
+tree for that authority or for the project-note claims, which come from the same committed record.
 
 --repo accepts exactly two forms:
 
@@ -592,31 +592,19 @@ def _clean_copies(args):
     return owner, branch, f".harness/{segment}/features/{name}", owner_copy, held
 
 
-def _authorising_commits(owner, branch, feature_rel, resolved):
-    """The commits whose committed record authorises clean, from committed bytes only (DEC-263):
-    every resolving default-branch ref reading `done` or `abandoned`, derived as shipped.py
-    derives "shipped"; else, when the feature directory `resolved` on disk, the feature's own
-    branch `feat/<feature directory name>` when its commit reads `abandoned`, which a
-    post-signature abandon commits before any merge; else []. The working tree, HEAD and the
-    index of either checkout are never read."""
+def _authorising_commits(owner, branch, feature_rel):
+    """The commits whose committed record authorises clean (DEC-263): every resolving
+    default-branch ref reading `done`, else every one reading `abandoned`, derived as shipped.py
+    derives "shipped"; else []. A feature branch's commit never authorises, so a post-signature
+    abandon that never merges keeps its working files until the operator deletes them (fix-c7
+    ruling). The working tree, HEAD and the index of either checkout are never read."""
     import shipped
     plan_rel = f"{feature_rel}/plan.yaml"
     for station in ("done", "abandoned"):
         commits = shipped.landed_commits(owner, plan_rel, station, branch)
         if commits:
             return commits
-    if not resolved:
-        return []
-    # The feature's recorded branch is feat/<its resolved directory name>: gh-sync.py's
-    # _identity_cause refuses any other, so abandon commits `abandoned` only there. Never the
-    # worktree directory's or the --id spelling, which a stale feat/<short> could answer (MF-C6-1).
-    own = f"feat/{feature_rel.rsplit('/', 1)[1]}"
-    r = _run_git(["rev-parse", "--verify", "-q", f"refs/heads/{own}^{{commit}}"], owner)
-    if r.returncode != 0:
-        return []
-    commit = r.stdout.strip()
-    text = shipped.committed_text(owner, commit, plan_rel)
-    return [commit] if text is not None and shipped.station_of_text(text) == "abandoned" else []
+    return []
 
 
 def _committed_claims(owner, commits, feature_rel):
@@ -660,13 +648,12 @@ def _clean_authority(args):
     """(owner, feature directory to clean, claimed project notes), or exit 7 when no committed
     terminal record authorises the cleanup."""
     owner, branch, feature_rel, owner_copy, held = _clean_copies(args)
-    copy = held[1] if held else owner_copy
-    commits = _authorising_commits(owner, branch, feature_rel, os.path.isdir(copy))
+    commits = _authorising_commits(owner, branch, feature_rel)
     if not commits:
         _refuse_clean(f"{args.id} has no committed terminal record: {branch} does not read done "
-                      f"or abandoned and its feature branch's commit does not read abandoned; "
-                      f"working files are cleaned only once a terminal record is committed")
-    return owner, copy, _committed_claims(owner, commits, feature_rel)
+                      f"or abandoned; working files are cleaned only once a terminal record is "
+                      f"committed on the default branch")
+    return owner, held[1] if held else owner_copy, _committed_claims(owner, commits, feature_rel)
 
 
 def cmd_clean(args):

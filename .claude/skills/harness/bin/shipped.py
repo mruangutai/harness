@@ -40,9 +40,10 @@ _STATUS_LINE = re.compile(r"^status:[ \t]*(['\"]?)([A-Za-z][\w-]*)\1[ \t]*(?:#.*
 _PLAN_PATH = re.compile(r"^\.harness/(?:[^/]+/)?features/[^/]+/plan\.yaml$")
 
 # (top level, ref) -> (commit, {repo-relative plan.yaml path: station}), or None when the ref
-# does not resolve. A ref whose read FAILED is (None, {}): it resolves and reads no station, so it
-# can never be mistaken for an absent ref (OQ-C6-SHIPPED). One ls-tree and one cat-file --batch
-# per entry, whatever the feature count.
+# has no exact entry. A ref that exists but does not resolve to a commit (dangling, unreadable,
+# not a commit), or whose read FAILED, is (None, {}): it resolves and reads no station, so it can
+# never be mistaken for an absent ref (OQ-C6-SHIPPED, MF-C7-2). One ls-tree and one cat-file
+# --batch per entry, whatever the feature count.
 _SNAPSHOTS = {}
 # directory holding feature directories -> its git top level (realpath), or None.
 _TOPS = {}
@@ -112,12 +113,21 @@ def _git(cwd, args, stdin=None):
 
 
 def _ref_commit(top, ref):
-    """The commit `ref` names; None when it does not resolve (`rev-parse --verify -q` exits 1
-    and says nothing); "" when reading it failed in any other way."""
-    r = _run(top, ["rev-parse", "--verify", "-q", ref + "^{commit}"])
-    if r is not None and r.returncode == 0:
-        return r.stdout.decode("ascii", "replace").strip()
-    return None if r is not None and r.returncode == 1 and not r.stderr.strip() else ""
+    """The commit the full ref name `ref` names; None when no ref of exactly that name exists;
+    "" when it exists but its object does not resolve to a commit, or a read failed. Existence is
+    an exact lookup (for-each-ref, which names a dangling ref and warns on an unreadable one),
+    never rev-parse's DWIM, which reads a missing ref and a dangling one alike and falls back to
+    other namespaces (MF-C7-2)."""
+    r = _run(top, ["for-each-ref", "--format=%(refname)%00%(objectname)", ref])
+    if r is None or r.returncode != 0 or r.stderr.strip():
+        return ""
+    want = ref.encode("utf-8") + b"\0"
+    found = [line[len(want):] for line in r.stdout.splitlines() if line.startswith(want)]
+    if not found:
+        return None
+    out = _git(top, ["rev-parse", "--verify", "-q", found[0].decode("ascii", "replace")
+                     + "^{commit}"])
+    return out.decode("ascii", "replace").strip() if out else ""
 
 
 def _top_level(feature_dir):

@@ -194,7 +194,7 @@ def case_landed_commits_reads_committed_bytes():
 def case_failed_origin_read_is_a_refusal():
     """OQ-C6-SHIPPED (a): a failure reading origin/main is a refusal, never an absent ref. With
     origin/main at review and main at done, an origin read that fails must not leave main alone
-    to say done."""
+    to say done. Every git call naming origin/main fails."""
     with tempfile.TemporaryDirectory() as root:
         init(root)
         commit_station(root, "review", "review")
@@ -207,8 +207,8 @@ def case_failed_origin_read_is_a_refusal():
         with open(script, "w") as fh:
             fh.write("#!/bin/sh\n"
                      'for a in "$@"; do\n'
-                     '  if [ "$a" = "refs/remotes/origin/main^{commit}" ]; then\n'
-                     '    echo "fatal: simulated read failure" >&2; exit 128\n  fi\ndone\n'
+                     '  case "$a" in refs/remotes/origin/main*)\n'
+                     '    echo "fatal: simulated read failure" >&2; exit 128;;\n  esac\ndone\n'
                      f'exec {real} "$@"\n')
         os.chmod(script, os.stat(script).st_mode | stat.S_IEXEC)
         rel = FEATURE.replace(os.sep, "/") + "/plan.yaml"
@@ -225,6 +225,51 @@ def case_failed_origin_read_is_a_refusal():
         check("a failed origin/main read -> not shipped", got is False)
 
 
+def dangle(root, ref):
+    """Point the loose ref `ref` at an object the repository lacks."""
+    path = subprocess.run(["git", "rev-parse", "--git-path", ref], cwd=root, capture_output=True,
+                          text=True, check=True).stdout.strip()
+    path = os.path.join(root, path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as fh:
+        fh.write("1" * 40 + "\n")
+
+
+def case_dangling_default_refs_refuse():
+    """MF-C7-2: a default-branch ref that exists but names a missing object refuses; only a ref
+    with no exact entry is absent."""
+    rel = FEATURE.replace(os.sep, "/") + "/plan.yaml"
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        dangle(root, "refs/remotes/origin/main")
+        shipped.cache_clear()
+        commits = shipped.landed_commits(root, rel, "done", "main")
+        check("a dangling origin/main with main at done -> no landed commits", commits == [],
+              f"commits={commits!r}")
+        check("a dangling origin/main with main at done -> not shipped", probe(root) is False)
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(root, "checkout", "-q", "--detach")
+        dangle(root, "refs/heads/main")
+        shipped.cache_clear()
+        commits = shipped.landed_commits(root, rel, "done", "main")
+        check("a dangling refs/heads/main with origin/main at done -> no landed commits",
+              commits == [], f"commits={commits!r}")
+        check("a dangling refs/heads/main with origin/main at done -> not shipped",
+              probe(root) is False)
+    with tempfile.TemporaryDirectory() as root:
+        init(root)
+        commit_station(root, "done", "landed")
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        shipped.cache_clear()
+        check("control: an absent origin/main with main at done -> main's commit alone",
+              shipped.landed_commits(root, rel, "done", "main") == [head])
+
+
 def main():
     case_landed_on_both_refs()
     case_only_local_default_branch()
@@ -239,6 +284,7 @@ def main():
     case_local_station_not_done()
     case_landed_commits_reads_committed_bytes()
     case_failed_origin_read_is_a_refusal()
+    case_dangling_default_refs_refuse()
     print(f"\n{len(FAILURES)} failure(s)")
     return 1 if FAILURES else 0
 

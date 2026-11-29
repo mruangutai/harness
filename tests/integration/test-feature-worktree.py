@@ -1148,9 +1148,9 @@ def _refused_intact(c, dest, rel_dir):
 
 
 def case_clean_refuses_without_terminal_station(fx):
-    """clean runs only on a committed terminal record: `done` on the default branch, `abandoned`
-    there or on the feature branch. A worktree's committed `done` never authorises it, because a
-    branch writes `done` before the merge (DEC-263)."""
+    """clean runs only on a terminal record committed on the default branch, `done` or
+    `abandoned`. A worktree's committed `done` never authorises it, because a branch writes `done`
+    before the merge (DEC-263)."""
     for wt_id, owner_station, wt_station, label in (
             ("FEAT-62", "building", "building", "both copies read building"),
             ("FEAT-63", None, "plan", "the owner copy is absent and the worktree copy reads plan"),
@@ -1193,16 +1193,18 @@ def case_clean_refuses_side_branch_done(fx):
           f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
 
 
-def case_clean_abandoned_on_feature_branch(fx):
-    """OQ-C5-ABANDON: a post-signature abandon commits `abandoned` on the feature branch, and that
-    committed record authorises clean before any merge; an uncommitted `abandoned` does not."""
+def case_clean_refuses_feature_branch_abandoned(fx):
+    """fix-c7 NARROW ruling: a post-signature abandon commits `abandoned` on the feature branch,
+    and that commit authorises nothing until it lands on the default branch; the working files of
+    an abandoned feature that never merges stay until the operator deletes them. An uncommitted
+    `abandoned` authorises nothing either."""
     for wt_id, owner_station, label in (
-            ("FEAT-52", None, "the owner copy is absent"),
+            ("FEAT-52", None, "the default branch lacks the feature"),
             ("FEAT-65", "building", "the default branch reads building")):
         info, rel_dir = _working_fixture(fx, wt_id, wt_id, owner_station, "abandoned")
         c = run_cli(["clean", "--repo", "harness", "--id", wt_id, "--yes"], fx)
-        check(f"clean --yes: abandoned committed on the feature branch succeeds when {label}",
-              c.returncode == 0 and _working_present(info["dest"], rel_dir) == [],
+        check(f"clean: abandoned committed only on feat/<dir> exits 7 and removes nothing when "
+              f"{label}", _refused_intact(c, info["dest"], rel_dir),
               f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
     info, rel_dir = _working_fixture(fx, "FEAT-53", "FEAT-53", None, "building")
     _write(os.path.join(info["dest"], rel_dir, "plan.yaml"), "status: abandoned\n")
@@ -1228,54 +1230,6 @@ def case_clean_claims_from_committed_record(fx):
           c.returncode == 0 and not os.path.exists(os.path.join(owner, listed))
           and os.path.exists(os.path.join(owner, extra))
           and _working_present(info["dest"], rel_dir) == [],
-          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
-
-
-def _renamed_branch_fixture(fx, wt_id, feature):
-    """A worktree named `wt_id` moved onto the full recorded branch feat/<feature>; its own
-    feat/<wt_id> is left behind. Returns (info, rel_dir, recorded branch)."""
-    info = create_ok(fx, "harness", wt_id)
-    dest = info["dest"]
-    _commit_ignore(dest)
-    recorded = f"feat/{feature}"
-    git(dest, "checkout", "-q", "-b", recorded)
-    return info, os.path.join(".harness", "harness", "features", feature), recorded
-
-
-def case_clean_abandoned_short_named_worktree(fx):
-    """MF-C6-1 (i): a worktree named by the short id on the full recorded branch, with abandoned
-    committed there, cleans: the abandon route reads the branch the committed feature.json names,
-    never the worktree directory's spelling."""
-    info, rel_dir, recorded = _renamed_branch_fixture(fx, "FEAT-55", "FEAT-55-probe")
-    dest = info["dest"]
-    git(dest, "branch", "-q", "-D", "feat/FEAT-55")
-    _commit_record(dest, rel_dir, "abandoned", "abandoned on the recorded branch", branch=recorded)
-    _write_working_files(dest, rel_dir)
-    c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-55", "--yes"], fx)
-    check("clean --yes: a short-named worktree with abandoned committed on its recorded branch "
-          "cleans", c.returncode == 0 and _working_present(dest, rel_dir) == [],
-          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
-
-
-def case_clean_refuses_stale_short_branch(fx):
-    """MF-C6-1 (ii): a stale feat/<short> left at an old abandoned commit authorises nothing while
-    the recorded branch reads building: exit 7, the working files and the stale claim survive."""
-    owner = fx["repoA"]
-    note = ".harness/notes/stale-claim-56.md"
-    _write(os.path.join(owner, note), "note\n")
-    info = create_ok(fx, "harness", "FEAT-56")
-    dest = info["dest"]
-    _commit_ignore(dest)
-    rel_dir = os.path.join(".harness", "harness", "features", "FEAT-56-probe")
-    _commit_record(dest, rel_dir, "abandoned", "stale abandoned", [note], branch="feat/FEAT-56")
-    git(dest, "checkout", "-q", "-b", "feat/FEAT-56-probe")
-    _commit_record(dest, rel_dir, "building", "recorded branch building",
-                   branch="feat/FEAT-56-probe")
-    _write_working_files(dest, rel_dir)
-    c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-56", "--yes"], fx)
-    check("clean: a stale feat/<short> at abandoned while the recorded branch reads building exits "
-          "7 and removes nothing, the stale claim included",
-          _refused_intact(c, dest, rel_dir) and os.path.exists(os.path.join(owner, note)),
           f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
 
 
@@ -1312,14 +1266,15 @@ def case_clean_origin_ref(fx):
 
 def case_clean_refuses_failed_origin_read(fx):
     """OQ-C6-SHIPPED (a): a failure reading origin/main is a refusal, never an absent ref: with
-    origin/main at review, main at done and the origin read failing, clean deletes nothing."""
+    origin/main at review, main at done and every git call naming origin/main failing, clean
+    deletes nothing."""
     info, rel_dir = _origin_review_main_done(fx, "FEAT-58")
     shim = os.path.join(os.path.dirname(fx["repoA"]), "git-shim-58")
     _write(os.path.join(shim, "git"),
            "#!/bin/sh\n"
            'for a in "$@"; do\n'
-           f'  if [ "$a" = "{ORIGIN_MAIN}^{{commit}}" ]; then\n'
-           '    echo "fatal: simulated origin read failure" >&2; exit 128\n  fi\ndone\n'
+           f'  case "$a" in {ORIGIN_MAIN}*)\n'
+           '    echo "fatal: simulated origin read failure" >&2; exit 128;;\n  esac\ndone\n'
            f'exec {shutil.which("git")} "$@"\n')
     os.chmod(os.path.join(shim, "git"), 0o755)
     env = dict(os.environ, HARNESS_PROJECT_DIR=fx["repoA"],
@@ -1330,6 +1285,22 @@ def case_clean_refuses_failed_origin_read(fx):
     finally:
         git(fx["repoA"], "update-ref", "-d", ORIGIN_MAIN)
     check("clean: a failed origin/main read exits 7 and removes nothing",
+          _refused_intact(c, info["dest"], rel_dir),
+          f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
+
+
+def case_clean_refuses_dangling_origin(fx):
+    """MF-C7-2: an origin/main that exists but names a missing object refuses, never reads as an
+    absent ref that would leave main's `done` alone to authorise: exit 7, nothing removed."""
+    info, rel_dir = _working_fixture(fx, "FEAT-59", "FEAT-59", "done", "done")
+    loose = os.path.join(fx["repoA"], git(fx["repoA"], "rev-parse", "--git-path",
+                                          ORIGIN_MAIN).stdout.strip())
+    _write(loose, "1" * 40 + "\n")
+    try:
+        c = run_cli(["clean", "--repo", "harness", "--id", "FEAT-59", "--yes"], fx)
+    finally:
+        os.remove(loose)
+    check("clean: a dangling origin/main exits 7 and removes nothing though main reads done",
           _refused_intact(c, info["dest"], rel_dir),
           f"rc={c.returncode} stdout={c.stdout!r} stderr={c.stderr!r}")
 
@@ -1868,12 +1839,11 @@ _CASES = (
     (case_clean_refuses_without_terminal_station, ("fx",)),
     (case_clean_refuses_uncommitted_owner_done, ("fx",)),
     (case_clean_refuses_side_branch_done, ("fx",)),
-    (case_clean_abandoned_on_feature_branch, ("fx",)),
+    (case_clean_refuses_feature_branch_abandoned, ("fx",)),
     (case_clean_claims_from_committed_record, ("fx",)),
-    (case_clean_abandoned_short_named_worktree, ("fx",)),
-    (case_clean_refuses_stale_short_branch, ("fx",)),
     (case_clean_origin_ref, ("fx",)),
     (case_clean_refuses_failed_origin_read, ("fx",)),
+    (case_clean_refuses_dangling_origin, ("fx",)),
     (case_clean_at_terminal_stations, ("fx",)),
     (case_clean_refuses_directory_note, ("fx",)),
     (case_clean_short_id_and_root, ("root",)),
