@@ -2,7 +2,7 @@
 ## Patterns (max 15)
 ## Gotchas (max 15)
 - G-01: WHEN gating a change to `team-config.yaml`'s per-agent repository-tier grants DO know the only regression protection is a one-shot task `verify:` block — `run-unit-tests.py` never re-runs `check-domain.py --resolve` across all agents, so a dropped grant will not redden CI.
-- G-02: WHEN citing `check-expertise.py`'s live-corpus `verify:` (greps `.harness/expertise/` for `ADVISORY`) DO note it is coupled to the craft tier still holding token-carrying entries — nothing pins that corpus state, so a full migration to the repository tier would silently drop this check's only positive signal.
+- G-02: WHEN a feature changes .harness/team-config.yaml grants DO record integration receipts from a standalone clone at the pin (`git clone -b <branch>` whose tip is the pin) — linked pins read the owner checkout's config, so test-check-plan-routes reds structurally until merge.
 - G-03: WHEN running `test-check-expertise.py` DO know it registers under `run-unit-tests.py`'s `--kind integration` only, not `unit` — even when the task touching it is flagged `cross_module` (which obligates both kinds), the unit half is not separately exercised by any standing script.
 - G-04: WHEN citing run-unit-tests.py's printed PASS-line count as a test-case total DO discount it — line ~139 emits exactly one PASS per script regardless of internal case count, so a script using its own ok/FAIL convention contributes one line for dozens of real cases, deflating any cross-run comparison.
 - G-05: WHEN a merge from `main` creates a Harness layout violation DO expect the runner to exit 2 for `--kind unit`, `--kind integration`, and `--check-layout` alike — layout validation precedes kind dispatch, so no selected kind avoids it.
@@ -14,7 +14,7 @@
 - G-11: WHEN check-state exits 1 on INV-26 at a review pin DO rerun it at the feature tip before reporting a defect — INV-26 reads the live GitHub board, so a pin predating a station-move commit shows a false projection mismatch.
 - G-12: WHEN running the integration kind in a fresh managed pin DO run `bun install --frozen-lockfile` in the pin first — the pin has no node_modules, so tests/integration/test-typescript-typecheck.py reds on missing tsc, a false environment failure.
 - G-13: WHEN writing, copying or deleting under bash-write-guard DO use literal absolute targets — variable-bearing redirect, cp or rm targets are blocked even under /tmp or notes/; clean up inside a python driver. `git checkout` is refused even in a /tmp clone: use `git archive <sha> | tar -x`.
-- G-14: WHEN a mutant or old blob must drive test-plan-merge.py or the check-domain integration tests DO set PLAN_MERGE_BIN / CHECK_DOMAIN_BIN to a /tmp scratch tree mirroring bin/, schemas/ and .harness/team-config.yaml — those tests honour the overrides, and root resolution needs team-config.
+- G-14: WHEN a mutant or old blob must drive a bin/ script under its test DO grep the test for its `<SCRIPT>_BIN` env override and point it at a /tmp scratch tree mirroring bin/, schemas/ and .harness/team-config.yaml — most bin tests honour one, and root resolution needs team-config.
 - G-15: WHEN calling check-integration-shards helpers directly to check a runner receipt DO copy the call shape from validate-digest.py's own call site — discover_expected returns a (paths, error) tuple, and a stale call yields a misleading wall of unexpected/omitted defects, not a real receipt defect.
 ## Outcomes (max 10)
 ## Open (max 5)
