@@ -573,6 +573,13 @@
       "kind": "regate",
       "decision": "fix-c8-validator",
       "reason": "fix-c8 FAIL MF-C8-1; operator grants round 9 scoped to MF-C8-1 + refusal-message wording; rework 240 min"
+    },
+    {
+      "at": "2026-11-29T14:40:52.341512+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-03.intent",
+      "reason": "operator ruling fix-c8 (notes/answers-integrate-2643.md): MF-C8-1 symbolic refs exist, a missing target refuses; the clean refusal names each default-branch ref's reading"
     }
   ],
   "mission": "plan",
