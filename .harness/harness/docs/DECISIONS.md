@@ -9009,13 +9009,14 @@ after `gh-sync.py ship` has run for a shipped feature (ship's ship-review note i
 working file) or for a landed `abandoned` record, and before it removes the worktree.
 `gh-sync.py abandon --yes` runs it before signature, once every required GitHub write landed and
 before it discards the worktree; `gh-sync.py skip-distill` after it commits the declined distill.
-`feature-worktree.py clean` authorises itself from committed bytes only: `done` or `abandoned` on
-the default branch, read as `bin/shipped.py` derives shipped (every resolving default-branch ref
-must read it, and a ref that fails to read refuses), or `abandoned` committed on the feature's own
-branch `feat/<feature directory name>`, the branch abandon's identity check requires and a
-post-signature abandon writes, never a worktree's or the `--id` spelling. It reads the
-project-note claims from that same committed record, and never reads a working tree, HEAD or the
-index for either. No terminal command deletes before the merge:
+`feature-worktree.py clean` authorises itself from committed bytes on the default branch only:
+`done` or `abandoned`, read as `bin/shipped.py` derives shipped (every default-branch ref that
+exists, looked up by its exact name, must resolve and read it; a ref that exists but is dangling
+or fails to read refuses, and only a ref with no exact entry is absent). A commit on the feature
+branch never authorises it, so a post-signature abandon that never merges keeps its working files
+until the operator deletes them. It reads the project-note claims from that same committed
+record, and never reads a working tree, HEAD or the index for either. No terminal command
+deletes before the merge:
 `finalize` and a post-signature abandon commit their record on the feature branch and remove
 nothing, and `merge-gate.py merge-distill` removes nothing, because ship reads the ship-review
 note after it. A cleanup that fails names what was removed and the command that finishes the job
@@ -9030,7 +9031,8 @@ sequence prunes no run evidence and commits the feature's record files, not the 
 directory, and the sweep ships, then cleans the feature's working files, then removes the
 worktree. A pre-signature abandon removes the working files once its GitHub writes land and
 before `feature-worktree.py discard`; a post-signature abandon commits `abandoned` with no `runs/`
-prune, and the merge and the sweep land it, clean its working files and remove the worktree. Of
+prune, and only once the merge lands it does the sweep clean its working files and remove the
+worktree; until then they stay. Of
 what DEC-262 leaves unchanged, abandon's prune after signature (DEC-238), retained run evidence
 (DEC-257) and the `abandoned` check (INV-51) no longer hold: nothing prunes or commits `runs/`,
 DEC-257 is struck and INV-51 is retired.

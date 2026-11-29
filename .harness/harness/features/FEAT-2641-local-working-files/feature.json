@@ -516,6 +516,41 @@
       "kind": "regate",
       "decision": "fix-c7-validator",
       "reason": "fix-c7 FAIL; operator grants round 8, narrow route: default-branch committed records only; MF-C7-2; OQ-C7-FORM folded; SC-08 amendment approved"
+    },
+    {
+      "at": "2026-11-29T13:18:49.717808+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-03.intent",
+      "reason": "operator ruling 2026-11-29 fix-c7 NARROW (notes/answers-integrate-2643.md): clean authorises only on a done or abandoned record committed on the default branch, refs looked up exactly; no feature-branch route"
+    },
+    {
+      "at": "2026-11-29T13:18:51.868330+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "T-04.intent",
+      "reason": "operator ruling 2026-11-29 fix-c7 OQ-C7-FORM (notes/answers-integrate-2643.md): distill is JUDGEMENT_KINDS' seventh member, after amendment, not the eighth after reject (DEC-262 struck reject)"
+    },
+    {
+      "at": "2026-11-29T13:19:06+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "SC-08",
+      "reason": "operator approval 2026-11-29 fix-c7 NARROW (notes/answers-integrate-2643.md): SC-08 deletes only on a done or abandoned record committed on the default branch; a feature-branch copy refuses"
+    },
+    {
+      "at": "2026-11-29T13:19:08+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "D-05.choice",
+      "reason": "operator ruling 2026-11-29 fix-c7 NARROW (notes/answers-integrate-2643.md): clean authorises from the default branch only; no feature-branch abandon route"
+    },
+    {
+      "at": "2026-11-29T13:19:10+00:00",
+      "by": "main-session",
+      "kind": "amendment",
+      "decision": "decisions_affected.DEC-203",
+      "reason": "operator ruling 2026-11-29 fix-c7 OQ-C7-FORM (notes/answers-integrate-2643.md): row for the OQ-C6-SIGNED DEC-203 dry-run edit, the post-signature pruning effect struck"
     }
   ],
   "mission": "plan",
