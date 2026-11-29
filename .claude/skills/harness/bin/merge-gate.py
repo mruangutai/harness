@@ -182,6 +182,34 @@ def merge_ref(command, depth=0):
     return direct_merge(tokens) or nested_merge(tokens, depth)
 
 
+def _repo_option(tokens):
+    """The value of gh's -R/--repo among tokens, or None when they name no repository."""
+    for index, token in enumerate(tokens):
+        if token in {"-R", "--repo"}:
+            return tokens[index + 1] if index + 1 < len(tokens) else None
+        for prefix in ("--repo=", "-R"):
+            if token.startswith(prefix) and len(token) > len(prefix):
+                return token[len(prefix):]
+    return None
+
+
+def merge_repo(command, depth=0):
+    """The repository a gh pr merge names with -R/--repo, or None when it names none. It walks
+    the same direct and nested forms as merge_ref."""
+    tokens = words(command)
+    for index, token in enumerate(tokens):
+        if is_bin(token, "gh") and tokens[index + 1:index + 3] == ["pr", "merge"]:
+            return _repo_option(tokens[index + 3:])
+    if depth >= 3:
+        return None
+    for token in tokens:
+        if len(token.split()) > 1:
+            found = merge_repo(token, depth + 1)
+            if found:
+                return found
+    return None
+
+
 def local_branch(cwd):
     result = subprocess.run(["git", "-C", cwd, "rev-parse", "--abbrev-ref", "HEAD"],
                             capture_output=True, text=True)
@@ -193,12 +221,20 @@ def gh_head(number, repo):
         result = subprocess.run(
             [os.environ.get("GH_BIN", "gh"), "pr", "view", number, "--repo", repo,
              "--json", "headRefName", "-q", ".headRefName"],
-            capture_output=True, text=True,
+            capture_output=True, text=True, timeout=SUBPROCESS_TIMEOUT_SECONDS,
         )
+    except subprocess.TimeoutExpired:
+        return "", f"gh pr view did not answer within {SUBPROCESS_TIMEOUT_SECONDS}s"
     except OSError as exc:
         return "", str(exc)
+    branch = result.stdout.strip()
+    if result.returncode == 0 and branch:
+        return branch, None
+    if result.returncode == 0:
+        return "", "gh pr view returned no head branch"
+    # #2468: a nonzero exit is unverified state, even when stdout holds a branch name.
     text = (result.stderr or result.stdout).strip()
-    return result.stdout.strip(), text.splitlines()[0] if text else "gh pr view failed"
+    return "", text.splitlines()[0] if text else f"gh pr view exited {result.returncode}"
 
 
 def head_branch(command, cwd, repo):
@@ -207,8 +243,7 @@ def head_branch(command, cwd, repo):
         return value.removeprefix("origin/"), None
     if kind != "gh" or not value:
         return local_branch(cwd), None
-    branch, failure = gh_head(value, repo)
-    return (branch, None) if branch else (local_branch(cwd), failure)
+    return gh_head(value, repo)
 
 
 # Only readable JSON objects with the matching branch can own a merge. Unattributable records are
@@ -252,12 +287,6 @@ def _read_command():
     except artifact_accessors.ArtifactAccessError:
         return None
     return (payload.get("tool_input") or {}).get("command") or ""
-
-
-def _print_unverified(branch, failure):
-    """Explain an allowed merge whose GitHub head could not be resolved."""
-    if failure:
-        print(f"merge-gate: could not verify this merge - the head branch could not be resolved through gh ({failure}) and the local branch {branch} owes no build-entry receipt; allowing it, because GitHub is a mirror and never a gate (DEC-138).", file=sys.stderr)
 
 
 def _enforce_receipt(record_binding, record_schema, gh_config, feat_dir, document, root):
@@ -344,11 +373,11 @@ def _distill_command(kind, value, owners):
     return DISTILL_COMMAND.format(root="<feature-worktree>", feature=feature, pr=pr)
 
 
-def _distill_refusal(kind, value, gh_config, owners):
+def _distill_refusal(kind, value, repo, owners):
     """The raw-merge refusal for a distill candidate, or None for an ordinary merge."""
     command = _distill_command(kind, value, owners)
     try:
-        changed = expertise_paths(candidate_paths(kind, value, gh_config.get("repo") or "", os.getcwd()))
+        changed = expertise_paths(candidate_paths(kind, value, repo, os.getcwd()))
     except DistillRefusal as exc:
         return (f"merge-gate: the changed paths of this {kind} merge could not be read ({exc}), so it "
                 f"is denied rather than guessed to be an ordinary merge; a merge that changes "
@@ -364,8 +393,16 @@ def _evaluate_merge(command, gh_config):
     """Resolve the merge owner, then route its receipt and distill-candidate outcome."""
     from feature_record import binding as record_binding, schema as record_schema
     kind, value = merge_ref(command)
-    branch, failure = head_branch(
-        command, os.getcwd(), gh_config.get("repo") or "")
+    # The repository the merge names wins over the configured one (#2468).
+    repo = merge_repo(command) or gh_config.get("repo") or ""
+    branch, failure = head_branch(command, os.getcwd(), repo)
+    if failure:
+        # #2468 (DEC-138): without the PR's head branch the gate cannot tell which
+        # feature owns this merge, so it cannot check that feature's receipt. It denies.
+        deny(f"merge-gate: the head branch of PR {value} could not be read through gh "
+             f"({failure}), so this merge cannot be attributed to a feature and is denied. "
+             f"Check gh (gh auth status) and re-run the merge.")
+        return
     try:
         owners = feature_for(branch, ROOT)
     except feature_corpus.CorpusError as exc:
@@ -373,11 +410,9 @@ def _evaluate_merge(command, gh_config):
              f"denied rather than attributed to a guess: {exc}")
         return
     reason = (_handle_owners(record_binding, record_schema, gh_config, branch, owners, ROOT)
-              or _distill_refusal(kind, value, gh_config, owners))
+              or _distill_refusal(kind, value, repo, owners))
     if reason:
         deny(reason)
-        return
-    _print_unverified(branch, failure)
 
 
 # ---- merge-distill executor ------------------------------------------------------------------
